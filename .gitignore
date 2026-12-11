@@ -1,0 +1,10 @@
+# Minimal ignore list from T-01; T-03 completes it.
+
+# Python and uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Each product's app repository lives here with its own git (RN-102)
+app/
