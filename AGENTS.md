@@ -14,6 +14,8 @@ The product's code lives in a separate public repository, cloned in `app/` with 
 
 Always open your coding agent at the root of this scaffold. Project hooks load from the folder where the session starts; a session opened in `app/` or a subfolder runs without them.
 
+Claude Code runs every shell command in its sandbox and refuses to start where the sandbox cannot run. On Linux and WSL2 the sandbox needs `bubblewrap` and `socat`; native Windows is not supported.
+
 ## Folder map
 
 | Path | Holds |
