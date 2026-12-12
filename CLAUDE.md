@@ -2,4 +2,12 @@
 
 If `_trama_dev/` exists, you are in the Trama development repository: read `_trama_dev/CLAUDE.md` first.
 
-This file becomes the template instructions for every product scaffold in roadmap task T-02.
+@AGENTS.md
+
+## Commands
+
+Run every command from the root of this scaffold.
+
+```bash
+uv sync --project tools/trama    # install the trama package and its tools
+```
