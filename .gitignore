@@ -1,5 +1,3 @@
-# Minimal ignore list from T-01; T-03 completes it.
-
 # Python and uv
 .venv/
 __pycache__/
@@ -8,3 +6,14 @@ __pycache__/
 
 # Each product's app repository lives here with its own git (RN-102)
 app/
+
+# Secrets never enter git (RN-703)
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Personal Claude Code settings
+.claude/settings.local.json
