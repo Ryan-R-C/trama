@@ -1,0 +1,10 @@
+[importlinter]
+root_package = trama
+
+[importlinter:contract:layers]
+name = Trama layers: cli -> core -> contracts
+type = layers
+layers =
+    (trama.cli)
+    (trama.core)
+    (trama.contracts)

@@ -90,16 +90,24 @@ trama/
 
 ## Commands
 
-These are the planned commands; update this section when they exist.
+Available now:
 
 ```bash
 uv sync --project tools/trama
-make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks, trama validate, trama sync --check
+make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks
 uv run --project tools/trama pytest _trama_dev/tests -q
+uv run --project tools/trama pre-commit install   # once per clone: gitleaks and ruff on every commit
+```
+
+`make check` needs `gitleaks` on the PATH (https://github.com/gitleaks/gitleaks). The Makefile is for developing Trama only; what scaffolds get is still open (see `trama-init`).
+
+Planned; move them up when they exist:
+
+```bash
 python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
 uv run --project tools/trama trama --help
-uv run --project tools/trama trama validate
-uv run --project tools/trama trama sync --check
+uv run --project tools/trama trama validate   # joins make check
+uv run --project tools/trama trama sync --check   # joins make check
 make evals TASK=<id>                         # phase 4 (T-41)
 ```
 
