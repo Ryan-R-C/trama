@@ -9,9 +9,9 @@
 - Sandbox do Claude Code: no Linux e no WSL2, `bubblewrap` e `socat`. Com `failIfUnavailable: true`, o Claude Code se recusa a abrir o projeto sem eles. No Windows nativo o sandbox não roda.
 - Uma vez por clone: `uv run --project tools/trama pre-commit install`.
 
-### Próxima tarefa: Concluído
+### Fase 1b: Hooks e subagentes (semana 4)
 
-Todas as habilidades (T-06 a T-13) foram implementadas e commitadas na branch `t-06-contracts`.
+Habilidades (T-06 a T-13) implementadas e testadas ✅
 - T-06: Contratos em código (Pydantic models + CLI validate) ✅
 - T-07: Templates de especificação (briefing, objectives, rules, plan, adr, pr) ✅
 - T-08: Skill `trama-entrevista` (geração a partir de gravações) ✅
@@ -20,5 +20,10 @@ Todas as habilidades (T-06 a T-13) foram implementadas e commitadas na branch `t
 - T-11: Skill `trama-plano` (geração de planos a partir de specs aprovadas) ✅
 - T-12: Skill `trama-aprovar` (fluxo de aprovação + verificação de RN) ✅
 - T-13: Skill `trama-quadro` (máquina de estados do quadro Kanban) ✅
+
+**Novos itens da Fase 1b:**
+- T-14: Skill `trama-hooks` — hooks de validação de edição (.trama/hooks/)
+- T-15: Subagentes automatizados para revisão de PRs
+- T-16: Integração completa `trama init` do briefing ao esqueleto pronto
 
 **Workflow criado:** `.github/workflows/check.yml` na branch `t-05-ci-workflow`.
