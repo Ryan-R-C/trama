@@ -9,13 +9,13 @@
 - Sandbox do Claude Code: no Linux e no WSL2, `bubblewrap` e `socat`. Com `failIfUnavailable: true`, o Claude Code se recusa a abrir o projeto sem eles. No Windows nativo o sandbox não roda.
 - Uma vez por clone: `uv run --project tools/trama pre-commit install`.
 
-### Próxima tarefa: T-11
+### Próxima tarefa: T-12
 
-Skill `trama-plano` (geração de planos a partir de specs aprovadas).
-- `src/trama/skills/trama-plano/SKILL.md` a criar.
-- Integração com contratos Pydantic (T-06) e templates (T-07).
-- Geração de `docs/plans/NNN-slug.md` a partir de `Spec` aprovado.
-- Validar com `trama validate plan <arquivo>`.
-- Pendentes: skill `trama-aprovar` (T-12) e `trama-quadro` (T-13).
+Skill `trama-aprovar` (fluxo de aprovação + verificação de RN).
+- `src/trama/skills/trama-aprovar/SKILL.md` a criar.
+- Integração com contratos Pydantic (T-06) e templates (T-07, T-11).
+- Fluxo: `trama validate` → `trama plan` → aprovação humana → `trama approve`.
+- Gerenciar status de aprovação via `.claude/settings.json` e permissoes de sandbox.
+- Pendentes: skill `trama-quadro` (T-13).
 
 **Workflow criado:** `.github/workflows/check.yml` na branch `t-05-ci-workflow`.
