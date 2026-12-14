@@ -1,6 +1,6 @@
 """Spec contract (docs/spec/ collection)."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 
 
@@ -11,6 +11,14 @@ class RegraNegocio(BaseModel):
     exemplo: str = Field(..., description="Exemplo concreto")
     teste_esperado: str = Field(..., description="Nome do teste esperado")
     origem: str = Field(..., description="Origem: entrevista | arquivo:linha")
+
+    @field_validator("id")
+    @classmethod
+    def validate_rn_id(cls, v: str) -> str:
+        import re
+        if not re.match(r"^RN-\d{1,3}$", v):
+            raise ValueError("id deve seguir o padrão RN-XXX (ex: RN-001)")
+        return v
 
 
 class Spec(BaseModel):
@@ -23,3 +31,17 @@ class Spec(BaseModel):
     suposicoes: List[str] = Field(default_factory=list, description="Suposições")
     regras: List[RegraNegocio] = Field(default_factory=list, description="Regras de negócio")
     fora_de_escopo: List[str] = Field(default_factory=list, description="Fora de escopo")
+
+    @field_validator("briefing")
+    @classmethod
+    def validate_briefing(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("briefing é obrigatório")
+        return v
+
+    @field_validator("objetivos")
+    @classmethod
+    def validate_objetivos(cls, v: List[str]) -> List[str]:
+        if not v:
+            raise ValueError("objetivos deve conter ao menos um item")
+        return v

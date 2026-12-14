@@ -1,6 +1,6 @@
 """Plan contract (docs/plans/NNN-slug.md frontmatter)."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List
 
 
@@ -12,6 +12,14 @@ class Task(BaseModel):
     arquivos: List[str] = Field(..., description="Lista de arquivos permitidos (aceita glob)")
     aceite: List[str] = Field(default_factory=list, description="Critérios de aceite")
     testes: List[str] = Field(default_factory=list, description="Nomes dos testes de RN")
+
+    @field_validator("camada")
+    @classmethod
+    def validate_camada(cls, v: str) -> str:
+        allowed = {"model", "repository", "service", "controller", "view"}
+        if v not in allowed:
+            raise ValueError(f"camada deve ser um de: {', '.join(sorted(allowed))}")
+        return v
 
 
 class Plan(BaseModel):
