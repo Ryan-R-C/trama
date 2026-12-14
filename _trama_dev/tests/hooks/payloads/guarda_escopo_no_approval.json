@@ -1,0 +1,10 @@
+{
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/home/user/project/app/services/card_service.py",
+    "old_string": "def move_card(card_id, column_id):",
+    "new_string": "def move_card(card_id, column_id, user_id):"
+  },
+  "cwd": "/home/user/project",
+  "session_id": "test-session-3"
+}

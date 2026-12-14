@@ -10,7 +10,6 @@ Uso: O hook recebe variaveis de ambiente ACTION, FILE_PATH, CARD_ID,
 FROM_COLUMN, TO_COLUMN. Retorna 0 se permitida, 1 se bloqueada.
 """
 
-import json
 import os
 import sys
 
@@ -29,8 +28,8 @@ TRANSITIONS = {
 
 def main():
     # Ler variaveis de ambiente
-    action = os.environ.get("ACTION", "edit")
-    file_path = os.environ.get("FILE_PATH", "")
+    os.environ.get("ACTION", "edit")
+    os.environ.get("FILE_PATH", "")
     card_id = os.environ.get("CARD_ID", "")
     from_column = os.environ.get("FROM_COLUMN", "")
     to_column = os.environ.get("TO_COLUMN", "")

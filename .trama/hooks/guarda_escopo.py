@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Hook: Guarda-escopo (PreToolUse para Edit|Write).
+"""Hook: guarda-escopo (PreToolUse para Edit|Write) — T-14.
 
-Este hook impede edicoes fora do escopo da tarefa aprovada.
-Ele e invocado pelo sandbox do Claude Code via .claude/settings.json
-e verifica se o arquivo editado esta na lista de arquivos permitidos
-pelo plano aprovado da tarefa atual.
+Impede edições fora do escopo da tarefa aprovada. O escopo vem do
+arquivo de aprovação do plano (``.trama/approvals/``), gravado por
+``trama approve plano``: cada tarefa com seus ``arquivos`` permitidos.
 
-Entrada: JSON via stdin com tool_name, tool_input, cwd, session_id.
-Saida: exit code 0 (permitir), 2 (bloquear com mensagem no stderr).
+Somente biblioteca padrão (hooks rodam em < 200 ms no projeto que
+usa a Trama, sem depender do pacote instalado).
+
+Entrada: JSON via stdin (tool_name, tool_input, cwd, session_id).
+Saída: exit 0 (permitir), 2 (bloquear com mensagem no stderr).
 """
 
+import fnmatch
+import hashlib
 import json
 import os
 import re
-import sys
 import subprocess
+import sys
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Any
 
-
-# Padrões de arquivos que sempre passam (config, docs, etc.)
+# Padrões que sempre passam (config, docs do fluxo).
 ALWAYS_ALLOWED_PATTERNS = [
     r"\.claude/.*",
     r"\.trama/approvals/.*",
@@ -41,15 +44,20 @@ ALWAYS_ALLOWED_PATTERNS = [
 
 
 def is_always_allowed(file_path: str) -> bool:
-    """Verifica se o arquivo esta na lista de sempre permitidos."""
-    for pattern in ALWAYS_ALLOWED_PATTERNS:
-        if re.match(pattern, file_path):
-            return True
-    return False
+    return any(re.match(p, file_path) for p in ALWAYS_ALLOWED_PATTERNS)
 
 
-def get_current_branch(cwd: str) -> Optional[str]:
-    """Obtem o nome da branch atual do git."""
+def normalize_hash(path: Path) -> str:
+    """Hash SHA-256 normalizado (LF, sem espaços no fim das linhas)."""
+    raw = path.read_bytes().decode("utf-8", errors="replace")
+    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+    normalized = "\n".join(line.rstrip() for line in raw.splitlines())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def get_current_branch(cwd: str) -> str | None:
+    if os.environ.get("TRAMA_TEST_BRANCH"):
+        return os.environ["TRAMA_TEST_BRANCH"]
     try:
         result = subprocess.run(
             ["git", "branch", "--show-current"],
@@ -57,197 +65,131 @@ def get_current_branch(cwd: str) -> Optional[str]:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             branch = result.stdout.strip()
-            return branch if branch else None
-    except Exception:
+            return branch or None
+    except (subprocess.SubprocessError, OSError):
         pass
     return None
 
 
-def extract_task_id_from_branch(branch: str) -> Optional[str]:
-    """Extrai o ID da tarefa do nome da branch (ex: t-003-2-coluna-cheia -> T-003-2)."""
-    # Padrao: t-XXX-N ou T-XXX-N
+def extract_task_id_from_branch(branch: str) -> str | None:
     match = re.search(r"[tT]-(\d{1,3}-\d+)", branch)
-    if match:
-        return f"T-{match.group(1).upper()}"
-    return None
+    return f"T-{match.group(1).upper()}" if match else None
 
 
-def find_plan_approval(task_id: str, cwd: str) -> Optional[Dict[str, Any]]:
-    """Procura a aprovacao mais recente do plano para a tarefa."""
+def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
+    """Aprovação de plano mais recente cuja tarefa bate (ou sem tarefa)."""
     approvals_dir = Path(cwd) / ".trama" / "approvals"
     if not approvals_dir.exists():
         return None
-
-    approvals = []
-    for file in approvals_dir.glob("*.json"):
+    candidates: list[tuple[str, dict[str, Any]]] = []
+    for file in approvals_dir.glob("plano-*.json"):
         try:
-            with open(file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if data.get("tipo") == "plano" and data.get("tarefa") == task_id:
-                    approvals.append((file.stat().st_mtime, data, file))
-        except Exception:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
             continue
-
-    if not approvals:
+        if data.get("tipo") != "plano":
+            continue
+        if data.get("tarefa") in (None, "", task_id) or _approval_covers(data, task_id):
+            candidates.append((str(data.get("em", "")), data))
+    if not candidates:
         return None
-
-    # Retorna a mais recente
-    approvals.sort(key=lambda x: x[0], reverse=True)
-    return approvals[0][1]
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
 
-def calculate_file_hash(file_path: str, cwd: str) -> Optional[str]:
-    """Calcula o hash SHA-256 do arquivo normalizado (LF, sem espacos finais)."""
-    full_path = Path(cwd) / file_path
-    if not full_path.exists():
-        return None
-
-    try:
-        import hashlib
-        content = full_path.read_bytes()
-        # Normalizar: LF, remover espacos em branco no fim das linhas
-        normalized = b"\n".join(line.rstrip() for line in content.splitlines())
-        return hashlib.sha256(normalized).hexdigest()
-    except Exception:
-        return None
+def _approval_covers(approval: dict[str, Any], task_id: str) -> bool:
+    return any(t.get("id") == task_id for t in approval.get("escopo_tarefas", []) or [])
 
 
-def get_allowed_globs_from_plan(approval: Dict[str, Any]) -> List[str]:
-    """Extrai a lista de globs permitidos do plano aprovado."""
-    # O plano esta no campo 'documento' da aprovacao
-    plan_path = approval.get("documento", "")
-    if not plan_path:
-        return []
-
-    # Ler o plano e extrair os arquivos das tarefas
-    full_plan_path = Path(plan_path)
-    if not full_plan_path.is_absolute():
-        # Assumir relativo ao cwd do projeto (pode precisar ajuste)
-        full_plan_path = Path.cwd() / plan_path
-
-    if not full_plan_path.exists():
-        return []
-
-    try:
-        import yaml
-        content = full_plan_path.read_text(encoding="utf-8")
-        # Extrair YAML frontmatter
-        if content.startswith("---"):
-            parts = content.split("---", 2)
-            if len(parts) >= 3:
-                frontmatter = yaml.safe_load(parts[1])
-                tarefas = frontmatter.get("tarefas", [])
-                globs = []
-                for tarefa in tarefas:
-                    arquivos = tarefa.get("arquivos", [])
-                    globs.extend(arquivos)
-                return globs
-    except Exception:
-        pass
-
-    return []
+def allowed_globs_for_task(approval: dict[str, Any], task_id: str) -> list[str]:
+    """Globs da tarefa na aprovação; fallback: todos os arquivos do escopo."""
+    escopo = approval.get("escopo_tarefas") or []
+    for tarefa in escopo:
+        if tarefa.get("id") == task_id:
+            return list(tarefa.get("arquivos", []) or [])
+    globs: list[str] = []
+    for tarefa in escopo:
+        globs.extend(tarefa.get("arquivos", []) or [])
+    return globs
 
 
-def path_matches_globs(file_path: str, globs: List[str]) -> bool:
-    """Verifica se o caminho casa com algum dos globs permitidos."""
-    import fnmatch
-    for glob in globs:
-        if fnmatch.fnmatch(file_path, glob) or fnmatch.fnmatch(file_path, f"*/{glob}"):
-            return True
-    return False
+def path_matches_globs(file_path: str, globs: list[str]) -> bool:
+    posix = file_path.replace("\\", "/")
+    return any(
+        fnmatch.fnmatch(posix, g) or fnmatch.fnmatch(posix, f"*/{g}") for g in globs
+    )
 
 
-def main():
-    # Ler JSON do stdin
+def main() -> None:
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        print("❌ Guarda-escopo: JSON invalido na entrada", file=sys.stderr)
+        print("❌ Guarda-escopo: JSON inválido na entrada", file=sys.stderr)
         sys.exit(2)
 
     tool_name = input_data.get("tool_name", "")
-    tool_input = input_data.get("tool_input", {})
+    tool_input = input_data.get("tool_input", {}) or {}
     cwd = input_data.get("cwd", os.getcwd())
-    session_id = input_data.get("session_id", "")
 
-    # So interceptar Edit e Write
     if tool_name not in ("Edit", "Write"):
         sys.exit(0)
-
     file_path = tool_input.get("file_path", "")
     if not file_path:
         sys.exit(0)
 
-    # Converter para caminho relativo se for absoluto
     try:
-        file_path = str(Path(file_path).relative_to(Path(cwd)))
+        rel = str(Path(file_path).relative_to(Path(cwd)))
     except ValueError:
-        # Fora do cwd, passar
+        sys.exit(0)
+    rel = rel.replace("\\", "/")
+
+    if is_always_allowed(rel):
+        sys.exit(0)
+    if not rel.startswith("app/"):
         sys.exit(0)
 
-    # 1. Arquivos fora de app/ passam direto (a menos que sejam configs do projeto)
-    if not file_path.startswith("app/"):
-        # Verificar se e um arquivo de configuracao do proprio projeto Trama
-        if is_always_allowed(file_path):
-            sys.exit(0)
-        # Fora de app/ e nao e config conhecido - permitir (pode ser doc, test, etc)
-        sys.exit(0)
-
-    # 2. Descobrir a tarefa pela branch atual
     branch = get_current_branch(cwd)
     if not branch:
-        print("❌ Guarda-escopo: Nao foi possivel determinar a branch atual.", file=sys.stderr)
+        print("❌ Guarda-escopo: não foi possível determinar a branch atual.", file=sys.stderr)
         sys.exit(2)
-
     task_id = extract_task_id_from_branch(branch)
     if not task_id:
-        print(f"❌ Guarda-escopo: Branch '{branch}' nao segue o padrao de tarefa (ex: t-003-2-nome).", file=sys.stderr)
-        print("   Crie a branch da tarefa antes de editar codigo em app/.", file=sys.stderr)
+        print(f"❌ Guarda-escopo: branch '{branch}' não segue o padrão de tarefa (t-NNN-N-nome).", file=sys.stderr)
+        print("   Crie a branch da tarefa antes de editar código em app/.", file=sys.stderr)
         sys.exit(2)
 
-    # 3. Procurar a aprovacao do plano
     approval = find_plan_approval(task_id, cwd)
     if not approval:
-        print(f"❌ Guarda-escopo: Nenhuma aprovacao de plano encontrada para a tarefa {task_id}.", file=sys.stderr)
-        print(f"   Aprove o plano com: /trama-aprovar plano docs/plans/XXX-slug.md", file=sys.stderr)
+        print(f"❌ Guarda-escopo: nenhuma aprovação de plano válida para a tarefa {task_id}.", file=sys.stderr)
+        print("   Aprove o plano com: /trama-aprovar plano docs/plans/NNN-slug.md", file=sys.stderr)
         sys.exit(2)
 
-    # Verificar hash do plano (se mudou, aprovacao invalida)
-    plan_path = approval.get("documento", "")
-    if plan_path:
-        full_plan_path = Path(cwd) / plan_path
-        if full_plan_path.exists():
-            import hashlib
-            content = full_plan_path.read_bytes()
-            normalized = b"\n".join(line.rstrip() for line in content.splitlines())
-            current_hash = hashlib.sha256(normalized).hexdigest()
-            approved_hash = approval.get("sha256", "")
-            if current_hash != approved_hash:
-                print(f"❌ Guarda-escopo: O plano foi modificado apos a aprovacao (hash nao confere).", file=sys.stderr)
-                print(f"   Reaprove o plano com: /trama-aprovar plano {plan_path}", file=sys.stderr)
-                sys.exit(2)
+    plan_rel = approval.get("documento", "")
+    if plan_rel:
+        plan_path = Path(cwd) / plan_rel
+        if plan_path.exists() and normalize_hash(plan_path) != approval.get("sha256", ""):
+            print("❌ Guarda-escopo: o plano foi modificado após a aprovação (hash não confere).", file=sys.stderr)
+            print(f"   Reaprove o plano com: /trama-aprovar plano {plan_rel}", file=sys.stderr)
+            sys.exit(2)
 
-    # 4. Obter globs permitidos do plano
-    allowed_globs = get_allowed_globs_from_plan(approval)
-    if not allowed_globs:
-        print(f"❌ Guarda-escopo: Plano aprovado nao contem lista de arquivos (campo 'arquivos' nas tarefas).", file=sys.stderr)
+    allowed = allowed_globs_for_task(approval, task_id)
+    if not allowed:
+        print("❌ Guarda-escopo: aprovação sem escopo de arquivos (reprove o plano).", file=sys.stderr)
         sys.exit(2)
+    if path_matches_globs(rel, allowed):
+        sys.exit(0)
 
-    # 5. Verificar se o arquivo esta no escopo
-    if path_matches_globs(file_path, allowed_globs):
-        sys.exit(0)  # Permitido
-    else:
-        # Bloquear listando arquivos permitidos
-        print(f"❌ Guarda-escopo: Edicao bloqueada para '{file_path}'.", file=sys.stderr)
-        print(f"   Tarefa: {task_id}", file=sys.stderr)
-        print(f"   Arquivos permitidos no plano:", file=sys.stderr)
-        for glob in sorted(set(allowed_globs)):
-            print(f"     - {glob}", file=sys.stderr)
-        print(f"   Para editar este arquivo, atualize o plano e reaprove com /trama-aprovar.", file=sys.stderr)
-        sys.exit(2)
+    print(f"❌ Guarda-escopo: edição bloqueada para '{rel}'.", file=sys.stderr)
+    print(f"   Tarefa: {task_id}", file=sys.stderr)
+    print("   Arquivos permitidos no plano:", file=sys.stderr)
+    for glob in sorted(set(allowed)):
+        print(f"     - {glob}", file=sys.stderr)
+    print("   Para editar este arquivo, atualize o plano e reaprove com /trama-aprovar.", file=sys.stderr)
+    sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+# Template (T-15): copie para a raiz do projeto como
+# .pre-commit-config.yaml e rode `pre-commit install`.
+# O gitleaks barra o commit se um segredo for staged.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.23.0
+    hooks:
+      - id: gitleaks

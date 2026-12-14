@@ -1,0 +1,6 @@
+# Padrões extras de segredo do projeto (T-15).
+# Um regex por linha; linhas começando com # são comentários.
+# Estes padrões somam-se aos embutidos no hook guarda-segredos
+# (.env, *.pem, *.key, id_rsa, secrets/, .aws/credentials, .ssh/).
+# Exemplo (descomente e ajuste):
+# internal-token\.txt$

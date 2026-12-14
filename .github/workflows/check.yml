@@ -41,5 +41,5 @@ jobs:
           uv run --project tools/trama ruff format --check tools/trama _trama_dev
           uv run --project tools/trama mypy --config-file tools/trama/pyproject.toml tools/trama/src _trama_dev/tests
           uv run --project tools/trama pytest _trama_dev/tests -q
-          uv run --project tools/trama lint-imports
+          (cd tools/trama && uv run lint-imports)
           gitleaks git --no-banner --redact

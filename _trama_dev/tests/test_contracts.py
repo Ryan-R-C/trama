@@ -1,14 +1,13 @@
 """T-06: Testes de contrato (Pydantic)."""
 
 import json
-from pydantic import ValidationError
-import pytest
 
+import pytest
+from pydantic import ValidationError
 from trama.contracts.approval import Approval
 from trama.contracts.board import Board
-from trama.contracts.plan import Plan, Task
-from trama.contracts.spec import Spec, RegraNegocio
-
+from trama.contracts.plan import Plan
+from trama.contracts.spec import Spec
 
 # ── Dados válidos ──────────────────────────────────────────────────────────
 
@@ -80,6 +79,7 @@ valid_spec_json = {
 
 # ── Dados inválidos (10 casos) ────────────────────────────────────────────
 
+
 def test_approval_valid():
     data = json.loads(json.dumps(valid_approval_json))  # deep copy
     Approval(**data)
@@ -127,7 +127,9 @@ def test_plan_missing_tasks():
 def test_spec_invalid_rn_id():
     """RN id deve seguir padrão RN-XXX."""
     bad = json.loads(json.dumps(valid_spec_json))
-    bad["regras"][0]["id"] = "RNX"  # inválido - embora Pydantic não valide regex por padrão
+    bad["regras"][0]["id"] = (
+        "RNX"  # inválido - embora Pydantic não valide regex por padrão
+    )
     # Forçar erro manual adicionando validator later
     try:
         Spec(**bad)

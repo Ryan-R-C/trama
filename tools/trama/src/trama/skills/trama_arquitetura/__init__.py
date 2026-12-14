@@ -1,15 +1,14 @@
 """Skill trama-arquitetura: Gera esqueleto FastAPI-MVC para o projeto."""
 
-from pathlib import Path
 from trama.contracts.spec import Spec
 
 
 def generate_skeleton(spec: Spec, project_name: str = "MinhaAplicacao") -> dict:
     """Gera o dicionário de arquivos do esqueleto FastAPI-MVC."""
     pkg_name = project_name.lower().replace(" ", "_")
-    
+
     files = {}
-    
+
     # main.py
     files[f"src/{pkg_name}/main.py"] = f'''from fastapi import FastAPI
 

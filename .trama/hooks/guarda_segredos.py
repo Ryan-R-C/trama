@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Hook: Guarda-segredos (PreToolUse para Read|Edit|Write|Bash).
+"""Hook: Guarda-segredos (PreToolUse para Read|Edit|Write|Bash) — T-15.
 
-Este hook impede leitura/escrita de arquivos sensiveis e comandos perigosos.
-Ele e invocado pelo sandbox do Claude Code via .claude/settings.json.
+Impede leitura/escrita de arquivos sensíveis (``.env``, ``*.pem``,
+chaves SSH, ``secrets/``), de ``.trama/approvals/`` (aprovação só pela
+skill ou pelo terminal do humano) e comandos Bash que citem segredos
+ou ``trama approve``. Padrões extras do projeto vivem em
+``.trama/segredos.txt`` (um regex por linha; ``#`` começa comentário).
 
-Entrada: JSON via stdin com tool_name, tool_input, cwd, session_id.
-Saida: exit code 0 (permitir), 2 (bloquear com mensagem no stderr).
+Somente biblioteca padrão (hooks rodam em < 200 ms).
+
+Entrada: JSON via stdin (tool_name, tool_input, cwd, session_id).
+Saída: exit 0 (permitir), 2 (bloquear com mensagem no stderr).
+Exceção inesperada também sai com 2: sem conseguir decidir, bloqueia.
 """
 
 import json
@@ -14,98 +20,152 @@ import re
 import sys
 from pathlib import Path
 
-
-# Padroes de arquivos/paths que sao SEMPRE bloqueados
+# Padrões de caminho sempre bloqueados (regex, sem case-sensitive).
 BLOCKED_PATH_PATTERNS = [
-    r"\.env(\..*)?$",           # .env, .env.local, .env.production, etc
-    r"\.env$",                  # .env exato
-    r".*\.pem$",                # chaves PEM
-    r".*id_rsa(\.pub)?$",       # chaves SSH
-    r".*id_ed25519(\.pub)?$",   # chaves SSH ed25519
-    r"secrets/.*",              # pasta secrets/
-    r"\.trama/approvals/.*",    # aprovacoes (so via skill/trama approve)
-    r"\.aws/credentials",       # AWS credentials
-    r"\.ssh/.*",                # pasta SSH
-    r".*\.key$",                # arquivos .key
-    r".*\.crt$",                # certificados
+    r"\.env(\..*)?$",  # .env, .env.local, .env.production, ...
+    r".*\.pem$",
+    r".*\.key$",
+    r".*\.crt$",
+    r"id_rsa(\.pub)?$",
+    r"id_ed25519(\.pub)?$",
+    r"id_ecdsa(\.pub)?$",
+    r"secrets/",
+    r"\.aws/credentials$",
+    r"\.ssh/",
+    r"\.trama/approvals/",
 ]
 
-# Padroes de arquivos que SAO permitidos (excecoes)
+# Exceções liberadas (exemplos versionáveis).
 ALLOWED_PATH_PATTERNS = [
-    r"\.env\.example$",         # .env.example permitido
-    r"\.env\.sample$",          # .env.sample permitido
-    r"\.env\.template$",        # .env.template permitido
+    r"\.env\.example$",
+    r"\.env\.sample$",
+    r"\.env\.template$",
 ]
 
-# Padroes de comandos Bash perigosos
-BLOCKED_BASH_PATTERNS = [
-    r"trama\s+approve\s",       # trama approve so via skill
-    r"cat\s+.*\.env",           # cat .env
-    r"echo\s+.*>\s*\.env",      # escrever .env
-    r"cp\s+.*\.env",            # copiar .env
-    r"mv\s+.*\.env",            # mover .env
+# Nomes de arquivo .env liberados — removidos do comando antes de
+# testar o Bash, para "cat .env.example" passar e "cat .env" não.
+ALLOWED_ENV_NAMES = (".env.example", ".env.sample", ".env.template")
+
+# Trechos que, citados num comando Bash, significam acesso a segredo.
+BLOCKED_BASH_TOKENS = [
+    r"\.env\b",
+    r"\.env\.",
+    r"\.pem\b",
+    r"\.key\b",
+    r"id_rsa\b",
+    r"id_ed25519\b",
+    r"secrets/",
+    r"\.aws/credentials\b",
 ]
 
-
-def is_blocked_path(file_path: str) -> bool:
-    """Verifica se o caminho esta na lista de bloqueados."""
-    # Normalizar: remover diretorio base se presente
-    path = file_path
-    if path.startswith("/"):
-        path = path.lstrip("/")
-
-    # Verificar excecoes primeiro
-    for pattern in ALLOWED_PATH_PATTERNS:
-        if re.search(pattern, path, re.IGNORECASE):
-            return False
-
-    # Verificar padroes bloqueados
-    for pattern in BLOCKED_PATH_PATTERNS:
-        if re.search(pattern, path, re.IGNORECASE):
-            return True
-
-    return False
+APPROVE_PATTERN = r"\btrama\s+approve\b"
 
 
-def is_blocked_bash(command: str) -> bool:
-    """Verifica se o comando Bash esta na lista de bloqueados."""
-    for pattern in BLOCKED_BASH_PATTERNS:
-        if re.search(pattern, command, re.IGNORECASE):
-            return True
-    return False
+def load_extra_patterns(cwd: str) -> list[str]:
+    """Regexes extras de ``.trama/segredos.txt`` (ignora vazios/comentários)."""
+    path = Path(cwd) / ".trama" / "segredos.txt"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    patterns = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#"):
+            patterns.append(stripped)
+    return patterns
 
 
-def main():
-    # Ler JSON do stdin
+def first_match(text: str, patterns: list[str]) -> str | None:
+    for pattern in patterns:
+        try:
+            if re.search(pattern, text, re.IGNORECASE):
+                return pattern
+        except re.error:
+            continue
+    return None
+
+
+def is_allowed_path(path: str) -> bool:
+    return first_match(path, ALLOWED_PATH_PATTERNS) is not None
+
+
+def blocked_reason_for_path(file_path: str, extra_patterns: list[str]) -> str | None:
+    """Motivo do bloqueio do caminho, ou None se pode passar."""
+    normalized = file_path.replace("\\", "/")
+    if is_allowed_path(normalized):
+        return None
+    pattern = first_match(normalized, BLOCKED_PATH_PATTERNS)
+    if pattern:
+        return pattern
+    return first_match(normalized, extra_patterns)
+
+
+def blocked_reason_for_bash(command: str, extra_patterns: list[str]) -> str | None:
+    """Motivo do bloqueio do comando Bash, ou None se pode passar."""
+    if re.search(APPROVE_PATTERN, command, re.IGNORECASE):
+        return "trama approve"
+    cleaned = command
+    for name in ALLOWED_ENV_NAMES:
+        cleaned = cleaned.replace(name, "")
+    pattern = first_match(cleaned, BLOCKED_BASH_TOKENS)
+    if pattern:
+        return pattern
+    return first_match(cleaned, extra_patterns)
+
+
+def block(message_lines: list[str]) -> None:
+    for line in message_lines:
+        print(line, file=sys.stderr)
+    sys.exit(2)
+
+
+def main() -> None:
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        print("❌ Guarda-segredos: JSON invalido na entrada", file=sys.stderr)
-        sys.exit(2)
+        block(["❌ Guarda-segredos: JSON inválido na entrada"])
 
     tool_name = input_data.get("tool_name", "")
-    tool_input = input_data.get("tool_input", {})
+    tool_input = input_data.get("tool_input", {}) or {}
+    cwd = input_data.get("cwd", os.getcwd())
+    extra_patterns = load_extra_patterns(cwd)
 
-    # Read, Edit, Write: verificar file_path
     if tool_name in ("Read", "Edit", "Write"):
         file_path = tool_input.get("file_path", "")
-        if file_path and is_blocked_path(file_path):
-            print(f"❌ Guarda-segredos: Acesso bloqueado a arquivo sensivel: {file_path}", file=sys.stderr)
-            print("   Arquivos .env, chaves, segredos e aprovacoes nao podem ser lidos/editados diretamente.", file=sys.stderr)
-            print("   Use .env.example para exemplos e /trama-aprovar para aprovacoes.", file=sys.stderr)
-            sys.exit(2)
-
-    # Bash: verificar comando
+        if file_path:
+            reason = blocked_reason_for_path(file_path, extra_patterns)
+            if reason:
+                block(
+                    [
+                        f"❌ Guarda-segredos: acesso bloqueado a arquivo sensível: {file_path}",
+                        f"   Padrão que casou: {reason}",
+                        "   Arquivos .env, chaves, segredos e aprovações não podem ser"
+                        " lidos/editados diretamente.",
+                        "   Use .env.example para exemplos e /trama-aprovar para aprovações.",
+                    ]
+                )
     elif tool_name == "Bash":
         command = tool_input.get("command", "")
-        if command and is_blocked_bash(command):
-            print(f"❌ Guarda-segredos: Comando bloqueado: {command}", file=sys.stderr)
-            print("   Comandos que acessam segredos ou aprovacoes nao sao permitidos.", file=sys.stderr)
-            sys.exit(2)
+        if command:
+            reason = blocked_reason_for_bash(command, extra_patterns)
+            if reason:
+                block(
+                    [
+                        f"❌ Guarda-segredos: comando bloqueado ({reason}): {command}",
+                        "   Comandos que acessam segredos ou aprovam direto não são permitidos.",
+                        "   Aprovação é só pela skill /trama-aprovar ou pelo seu terminal.",
+                    ]
+                )
 
-    # Permitir
     sys.exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # sem conseguir decidir, bloqueia
+        print(f"❌ Guarda-segredos: erro inesperado ({exc}); bloqueando por segurança.", file=sys.stderr)
+        sys.exit(2)

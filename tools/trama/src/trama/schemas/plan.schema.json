@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "Task": {
+      "description": "Tarefa individual de um plano.",
+      "properties": {
+        "id": {
+          "description": "ID da tarefa, ex: T-003-1",
+          "title": "Id",
+          "type": "string"
+        },
+        "titulo": {
+          "description": "Título da tarefa",
+          "title": "Titulo",
+          "type": "string"
+        },
+        "camada": {
+          "description": "Camada: model | repository | service | controller | view",
+          "title": "Camada",
+          "type": "string"
+        },
+        "arquivos": {
+          "description": "Lista de arquivos permitidos (aceita glob)",
+          "items": {
+            "type": "string"
+          },
+          "title": "Arquivos",
+          "type": "array"
+        },
+        "aceite": {
+          "description": "Critérios de aceite",
+          "items": {
+            "type": "string"
+          },
+          "title": "Aceite",
+          "type": "array"
+        },
+        "testes": {
+          "description": "Nomes dos testes de RN",
+          "items": {
+            "type": "string"
+          },
+          "title": "Testes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "titulo",
+        "camada",
+        "arquivos"
+      ],
+      "title": "Task",
+      "type": "object"
+    }
+  },
+  "description": "Plano de tarefas gerado a partir de uma especificação aprovada.",
+  "properties": {
+    "id": {
+      "description": "ID do plano",
+      "title": "Id",
+      "type": "string"
+    },
+    "titulo": {
+      "description": "Título do plano",
+      "title": "Titulo",
+      "type": "string"
+    },
+    "spec_sha256": {
+      "description": "SHA-256 do spec aprovado",
+      "title": "Spec Sha256",
+      "type": "string"
+    },
+    "rn": {
+      "description": "Regras de negócio implementadas",
+      "items": {
+        "type": "string"
+      },
+      "title": "Rn",
+      "type": "array"
+    },
+    "tarefas": {
+      "description": "Tarefas do plano",
+      "items": {
+        "$ref": "#/$defs/Task"
+      },
+      "title": "Tarefas",
+      "type": "array"
+    },
+    "riscos": {
+      "description": "Riscos identificados",
+      "items": {
+        "type": "string"
+      },
+      "title": "Riscos",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "titulo",
+    "spec_sha256",
+    "tarefas"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

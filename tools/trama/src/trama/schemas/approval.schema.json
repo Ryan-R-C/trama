@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "EscopoTarefa": {
+      "description": "Escopo gravado na aprovação de plano (consumido pelo hook T-14).",
+      "properties": {
+        "id": {
+          "description": "ID da tarefa do plano (T-NNN-N)",
+          "title": "Id",
+          "type": "string"
+        },
+        "arquivos": {
+          "description": "Globs permitidos para a tarefa",
+          "items": {
+            "type": "string"
+          },
+          "title": "Arquivos",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "arquivos"
+      ],
+      "title": "EscopoTarefa",
+      "type": "object"
+    }
+  },
+  "description": "Aprovação humana de um spec, plano ou PR.",
+  "properties": {
+    "versao": {
+      "description": "Versão da aprovação",
+      "title": "Versao",
+      "type": "integer"
+    },
+    "tipo": {
+      "default": "plano",
+      "description": "spec | plano | pr",
+      "title": "Tipo",
+      "type": "string"
+    },
+    "documento": {
+      "description": "Caminho do documento",
+      "title": "Documento",
+      "type": "string"
+    },
+    "sha256": {
+      "description": "Hash SHA-256 normalizado (LF, sem espaços no fim)",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "aprovado_por": {
+      "description": "Nome e e-mail do aprovador",
+      "title": "Aprovado Por",
+      "type": "string"
+    },
+    "em": {
+      "description": "Timestamp ISO 8601",
+      "title": "Em",
+      "type": "string"
+    },
+    "origem": {
+      "description": "local | github-label | runner",
+      "title": "Origem",
+      "type": "string"
+    },
+    "observacoes": {
+      "default": "",
+      "description": "Observações",
+      "title": "Observacoes",
+      "type": "string"
+    },
+    "tarefa": {
+      "default": "",
+      "description": "Tarefa aprovada (T-NNN-N); vazio = documento inteiro",
+      "title": "Tarefa",
+      "type": "string"
+    },
+    "escopo_tarefas": {
+      "description": "Escopo por tarefa gravado na aprovação do plano (T-14)",
+      "items": {
+        "$ref": "#/$defs/EscopoTarefa"
+      },
+      "title": "Escopo Tarefas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "versao",
+    "documento",
+    "sha256",
+    "aprovado_por",
+    "em",
+    "origem"
+  ],
+  "title": "Approval",
+  "type": "object"
+}
