@@ -4,8 +4,11 @@ version = "0.1.0.dev0"
 description = "Agent skills that take a conversation or a task description to an approved pull request."
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = []
-
+dependencies = ["pydantic", "click", "pyyaml"]
+ 
+[project.scripts]
+trama = "trama.cli:main"
+ 
 [dependency-groups]
 dev = ["pytest>=8"]
 
