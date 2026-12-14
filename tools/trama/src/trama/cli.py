@@ -62,7 +62,7 @@ def init(briefing, name, dest):
     """
     from trama.skills.trama_entrevista import extract_spec_from_briefing
     from trama.skills.trama_plano import generate_plan
-    from trama.skills.trama_arquitetura.generate_skeleton import generate_skeleton
+    from trama.skills.trama_arquitetura import generate_skeleton
     from trama.skills.trama_quadro import init_board
 
     briefing_path = Path(briefing).resolve()
@@ -70,11 +70,16 @@ def init(briefing, name, dest):
     # Step 1: Extrair spec do briefing
     click.echo("📝 Step 1/5: Extraindo especificação do briefing...")
     spec = extract_spec_from_briefing(briefing_path, name)
-    click.echo(f"  ✅ Spec gerada: {spec.id}")
+    click.echo(f"  ✅ Spec gerada com {len(spec.regras)} regras")
 
     # Step 2: Validar spec
     click.echo("✅ Step 2/5: Validando especificação...")
-    validate("spec", spec.model_dump_json())
+    try:
+        CONTRACTS["spec"](**spec.model_dump())
+        click.echo("  ✅ Spec válida")
+    except ValidationError as e:
+        click.echo(f"❌ Spec inválida: {e}", err=True)
+        raise click.Abort()
 
     # Step 3: Gerar plano
     click.echo("📋 Step 3/5: Gerando plano de implementação...")
