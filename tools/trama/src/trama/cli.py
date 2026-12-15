@@ -322,5 +322,89 @@ def init_cmd(briefing, name, dest):
 init = init_cmd
 
 
+# --- T-22: implementar + task show ----------------------------------------
+
+
+@click.group("task")
+def task_cmd():
+    """Mostrar e gerenciar status de tarefas (T-22)."""
+
+
+@task_cmd.command("show")
+@click.argument("task_id")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+def task_show(task_id, plan_path, board_path):
+    """Show the status of a task by ID."""
+    import json
+
+    from trama.contracts.plan import Plan
+    from trama.implementar import show_task_status
+
+    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    board_file = Path(board_path)
+    result = show_task_status(
+        task_id, plan, board_file if board_file.exists() else None
+    )
+
+    if not result.get("encontrado"):
+        click.echo(f"❌ {result.get('erro')}", err=True)
+        sys.exit(1)
+
+    click.echo(f"[{result['id']}] {result['titulo']}")
+    click.echo(f"  Camada: {result['camada']}")
+    click.echo(f"  Status: {result['status']}")
+    click.echo(f"  Arquivos: {', '.join(result['arquivos'])}")
+
+
+@click.group("implement")
+def implement_cmd():
+    """Implementar tarefas do plano (T-22)."""
+
+
+@implement_cmd.command("task")
+@click.argument("task_id")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--project-root", "root", default=".", type=click.Path())
+def implement_task_cmd(task_id, plan_path, root):
+    """Implement a single task by ID."""
+    import json
+
+    from trama.implementar import implement_task
+
+    plan_path = Path(plan_path)
+    project_root = Path(root)
+
+    plan_json = json.loads(plan_path.read_text())
+    from trama.contracts.plan import Plan
+
+    plan = Plan(**plan_json)
+    task = next((t for t in plan.tarefas if t.id == task_id), None)
+
+    if not task:
+        click.echo(f"❌ Tarefa {task_id} não encontrada no plano", err=True)
+        sys.exit(1)
+
+    created = implement_task(task, project_root)
+    if created:
+        click.echo(f"✅ {task_id} implementado:")
+        for f in created:
+            click.echo(f"   - {f}")
+    else:
+        click.echo(f"✅ {task_id} já implementado (arquivos já existentes)")
+
+
 if __name__ == "__main__":
     main()
