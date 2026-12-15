@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """T-14: plan approval records scope per task (hook contract).
 
 Roadmap criteria: ``trama approve plan`` writes scope per task to approval file;

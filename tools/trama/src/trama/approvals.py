@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """T-12: human approvals (RN-503).
 
 Each approval is a JSON file in ``.trama/approvals/`` storing the

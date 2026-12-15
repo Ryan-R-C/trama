@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Approval contract (RN-503).
 
 Human approval for spec, plan, or PR documents.

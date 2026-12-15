@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """T-15: secrets guard hook + pre-commit template with gitleaks.
 
 Roadmap criteria: reading ``.env``, ``*.pem`` or SSH keys blocked;

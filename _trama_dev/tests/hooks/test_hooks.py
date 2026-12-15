@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests for Trama project hooks.
 
 Tests verify that hooks correctly enforce scope restrictions,
