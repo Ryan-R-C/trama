@@ -1,8 +1,9 @@
-"""T-14: aprovação de plano grava o escopo por tarefa (contrato do hook).
+#!/usr/bin/env python3
+"""T-14: plan approval records scope per task (hook contract).
 
-Critério do roadmap: ``trama approve plano`` passa a gravar o escopo de
-cada tarefa no arquivo de aprovação; edição fora da lista é bloqueada
-com a lista permitida na mensagem (hook guarda-escopo, PreToolUse).
+Roadmap criteria: ``trama approve plan`` writes scope per task to approval file;
+edits outside the allowed list are blocked with the list in message
+(hook scope_guard, PreToolUse).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import yaml
 from trama.approvals import record_approval
 from trama.cli_helpers import load_plan_document
 
-HOOK = Path(__file__).resolve().parents[2] / ".trama" / "hooks" / "guarda_escopo.py"
+HOOK = Path(__file__).resolve().parents[2] / ".trama" / "hooks" / "scope_guard.py"
 PLAN_REL = "docs/plans/003-limitar-cartoes-por-coluna.md"
 APPROVED_AT = "2026-12-14T16:40:00-03:00"
 
@@ -27,26 +28,26 @@ def _write_plan(root: Path) -> Path:
     plan.parent.mkdir(parents=True, exist_ok=True)
     doc = {
         "id": "003",
-        "titulo": "Limitar cartões por coluna",
+        "title": "Limit cartões por coluna",
         "spec_sha256": "a" * 64,
         "rn": ["RN-07"],
-        "tarefas": [
+        "tasks": [
             {
                 "id": "T-003-1",
-                "titulo": "Recusar cartão em coluna cheia",
-                "camada": "service",
-                "arquivos": [
+                "title": "Recusar cartão em coluna cheia",
+                "layer": "service",
+                "files": [
                     "app/services/column_service.py",
                     "tests/services/test_column_service.py",
                 ],
-                "aceite": ["mover para coluna cheia falha com mensagem"],
-                "testes": ["test_rn07_coluna_cheia_recusa"],
+                "acceptance": ["mover para coluna cheia falha com mensagem"],
+                "tests": ["test_rn07_coluna_cheia_recusa"],
             }
         ],
-        "riscos": [],
+        "risks": [],
     }
     plan.write_text(
-        "---\n" + yaml.safe_dump(doc, sort_keys=False) + "---\n\n# Plano\n",
+        "---\n" + yaml.safe_dump(doc, sort_keys=False) + "---\n\n# Plan\n",
         encoding="utf-8",
     )
     return plan
@@ -55,11 +56,11 @@ def _write_plan(root: Path) -> Path:
 def _record_plan_approval(root: Path) -> Path:
     return record_approval(
         root=root,
-        tipo="plano",
-        documento=PLAN_REL,
-        aprovado_por="Ryan <r@exemplo.com>",
-        origem="local",
-        em=APPROVED_AT,
+        type="plan",
+        document=PLAN_REL,
+        approved_by="Ryan <r@exemplo.com>",
+        origin="local",
+        at=APPROVED_AT,
     )
 
 
@@ -80,7 +81,7 @@ def _run_hook(payload: dict, cwd: Path) -> subprocess.CompletedProcess[str]:
 def test_load_plan_document_extracts_scope(tmp_path: Path) -> None:
     plan_path = _write_plan(tmp_path)
     plano = load_plan_document(plan_path)
-    assert plano["tarefas"][0]["arquivos"] == [
+    assert plano["tasks"][0]["files"] == [
         "app/services/column_service.py",
         "tests/services/test_column_service.py",
     ]
@@ -90,15 +91,15 @@ def test_plan_approval_records_scope_per_task(tmp_path: Path) -> None:
     _write_plan(tmp_path)
     path = _record_plan_approval(tmp_path)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["tipo"] == "plano"
-    escopo = {t["id"]: t["arquivos"] for t in data["escopo_tarefas"]}
-    assert escopo == {
+    assert data["type"] == "plan"
+    scope = {t["id"]: t["files"] for t in data["scope_tasks"]}
+    assert scope == {
         "T-003-1": [
             "app/services/column_service.py",
             "tests/services/test_column_service.py",
         ]
     }
-    assert data["tarefa"] == "T-003-1"
+    assert data["task"] == "T-003-1"
 
 
 def test_hook_allows_edit_in_scope(tmp_path: Path) -> None:
@@ -136,7 +137,7 @@ def test_hook_blocks_when_plan_changed_after_approval(tmp_path: Path) -> None:
     plan_path = _write_plan(tmp_path)
     _record_plan_approval(tmp_path)
     plan_path.write_text(
-        plan_path.read_text(encoding="utf-8") + "\nMudou.\n", encoding="utf-8"
+        plan_path.read_text(encoding="utf-8") + "\nChanged.\n", encoding="utf-8"
     )
     result = _run_hook(
         {
@@ -149,4 +150,4 @@ def test_hook_blocks_when_plan_changed_after_approval(tmp_path: Path) -> None:
         cwd=tmp_path,
     )
     assert result.returncode == 2
-    assert "modificado" in result.stderr.lower() or "hash" in result.stderr.lower()
+    assert "modified" in result.stderr.lower() or "hash" in result.stderr.lower()

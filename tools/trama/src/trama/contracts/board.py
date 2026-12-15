@@ -1,49 +1,51 @@
-"""Board contract (Quadro)."""
+"""Board contract (Kanban board)."""
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Card(BaseModel):
-    """Cartão do quadro."""
+    """Board card."""
 
-    id: str = Field(..., description="ID da tarefa, ex: T-003-2")
-    titulo: str = Field(..., description="Título do cartão")
-    coluna: str = Field(..., description="Coluna atual")
-    plano: str = Field(..., description="Caminho do plano")
-    rn: list[str] = Field(
-        default_factory=list, description="Regras de negócio relacionadas"
-    )
-    branch: str = Field(default="", description="Branch git")
-    pr: str | None = Field(default=None, description="Link do PR")
-    atualizado_em: str = Field(..., description="Timestamp ISO 8601")
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(..., description="Task ID, e.g., T-003-2")
+    title: str = Field(..., description="Card title")
+    column: str = Field(..., description="Current column")
+    plan: str = Field(..., description="Plan path")
+    rn: list[str] = Field(default_factory=list, description="Related business rules")
+    branch: str = Field(default="", description="Git branch")
+    pr: str | None = Field(default=None, description="PR link")
+    updated_at: str = Field(..., description="ISO 8601 timestamp")
 
 
 class Board(BaseModel):
-    """Quadro Kanban do projeto."""
+    """Project Kanban board."""
 
-    versao: int = Field(default=1, description="Versão do formato")
-    colunas: list[str] = Field(
-        default=["Ideias", "Spec", "Plano", "Aprovado", "Fazendo", "Revisão", "Feito"],
-        description="Ordem das colunas",
+    model_config = ConfigDict(populate_by_name=True)
+
+    version: int = Field(default=1, description="Format version")
+    columns: list[str] = Field(
+        default=["Ideas", "Spec", "Plan", "Approved", "In Progress", "Review", "Done"],
+        description="Column order",
     )
-    cartoes: list[Card] = Field(default_factory=list, description="Cartões ativos")
+    cards: list[Card] = Field(default_factory=list, description="Active cards")
 
     @model_validator(mode="after")
     def validate_board(self) -> "Board":
         required_cols = {
-            "Ideias",
+            "Ideas",
             "Spec",
-            "Plano",
-            "Aprovado",
-            "Fazendo",
-            "Revisão",
-            "Feito",
+            "Plan",
+            "Approved",
+            "In Progress",
+            "Review",
+            "Done",
         }
-        missing = required_cols - set(self.colunas)
+        missing = required_cols - set(self.columns)
         if missing:
             raise ValueError(
-                f"colunas deve conter ao menos: {', '.join(sorted(required_cols))}"
+                f"columns must contain at least: {', '.join(sorted(required_cols))}"
             )
-        if not self.cartoes:
-            raise ValueError("cartoes deve conter ao menos um cartão")
+        if not self.cards:
+            raise ValueError("cards must contain at least one card")
         return self

@@ -1,26 +1,26 @@
-<!-- Template T-07. Copie para docs/adr/NNNN-titulo.md. Uma ADR por decisão
-     que tenha alternativa real. Máximo de uma página. -->
+<!-- T-07 template. Copy to docs/adr/NNNN-title.md. One ADR per decision
+     that had a real alternative. Maximum one page. -->
 
-# ADR NNNN — <título da decisão>
+# ADR NNNN — <decision title>
 
-Status: proposta
+Status: proposed
 
-## Contexto
+## Context
 
-<O problema, as forças em jogo e o que acontece se nada for decidido.>
+<The problem, the forces at play, and what happens if nothing is decided.>
 
-## Opções consideradas
+## Options considered
 
-1. <opção A> — <prós e contras em uma linha cada>
-2. <opção B>
-3. <opção C>
+1. <option A> — <pros and cons, one line each>
+2. <option B>
+3. <option C>
 
-## Decisão
+## Decision
 
-<Escolha adotada e por quê.>
+<The adopted choice and why.>
 
-## Consequências
+## Consequences
 
-- Positivas: <o que melhora>
-- Negativas / custos: <o que piora ou o que passa a ser dívida>
-- A revisitar quando: <condição que reabre a decisão>
+- Positive: <what improves>
+- Negative / costs: <what gets worse or becomes debt>
+- Revisit when: <condition that reopens the decision>

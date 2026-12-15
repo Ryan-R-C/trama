@@ -1,30 +1,30 @@
 {
   "$defs": {
     "Card": {
-      "description": "Cartão do quadro.",
+      "description": "Board card.",
       "properties": {
         "id": {
-          "description": "ID da tarefa, ex: T-003-2",
+          "description": "Task ID, e.g., T-003-2",
           "title": "Id",
           "type": "string"
         },
-        "titulo": {
-          "description": "Título do cartão",
-          "title": "Titulo",
+        "title": {
+          "description": "Card title",
+          "title": "Title",
           "type": "string"
         },
-        "coluna": {
-          "description": "Coluna atual",
-          "title": "Coluna",
+        "column": {
+          "description": "Current column",
+          "title": "Column",
           "type": "string"
         },
-        "plano": {
-          "description": "Caminho do plano",
-          "title": "Plano",
+        "plan": {
+          "description": "Plan path",
+          "title": "Plan",
           "type": "string"
         },
         "rn": {
-          "description": "Regras de negócio relacionadas",
+          "description": "Related business rules",
           "items": {
             "type": "string"
           },
@@ -33,7 +33,7 @@
         },
         "branch": {
           "default": "",
-          "description": "Branch git",
+          "description": "Git branch",
           "title": "Branch",
           "type": "string"
         },
@@ -47,57 +47,57 @@
             }
           ],
           "default": null,
-          "description": "Link do PR",
+          "description": "PR link",
           "title": "Pr"
         },
-        "atualizado_em": {
-          "description": "Timestamp ISO 8601",
-          "title": "Atualizado Em",
+        "updated_at": {
+          "description": "ISO 8601 timestamp",
+          "title": "Updated At",
           "type": "string"
         }
       },
       "required": [
         "id",
-        "titulo",
-        "coluna",
-        "plano",
-        "atualizado_em"
+        "title",
+        "column",
+        "plan",
+        "updated_at"
       ],
       "title": "Card",
       "type": "object"
     }
   },
-  "description": "Quadro Kanban do projeto.",
+  "description": "Project Kanban board.",
   "properties": {
-    "versao": {
+    "version": {
       "default": 1,
-      "description": "Versão do formato",
-      "title": "Versao",
+      "description": "Format version",
+      "title": "Version",
       "type": "integer"
     },
-    "colunas": {
+    "columns": {
       "default": [
-        "Ideias",
+        "Ideas",
         "Spec",
-        "Plano",
-        "Aprovado",
-        "Fazendo",
-        "Revisão",
-        "Feito"
+        "Plan",
+        "Approved",
+        "In Progress",
+        "Review",
+        "Done"
       ],
-      "description": "Ordem das colunas",
+      "description": "Column order",
       "items": {
         "type": "string"
       },
-      "title": "Colunas",
+      "title": "Columns",
       "type": "array"
     },
-    "cartoes": {
-      "description": "Cartões ativos",
+    "cards": {
+      "description": "Active cards",
       "items": {
         "$ref": "#/$defs/Card"
       },
-      "title": "Cartoes",
+      "title": "Cards",
       "type": "array"
     }
   },

@@ -1,28 +1,28 @@
 ---
 name: trama-revisar
-description: Revisa um PR ou diff de tarefa por arquitetura e segurança, gerando relatório em docs/reviews/<ID>.md. Use depois de implementar uma tarefa e antes de abrir o PR.
+description: Reviews a PR or task diff for architecture and security, generating a report in docs/reviews/<ID>.md. Use after implementing a task and before opening the PR.
 disable-model-invocation: true
-argument-hint: "[ID da tarefa]"
+argument-hint: "[task ID]"
 allowed-tools: Bash(uv run trama revisar *), Bash(uv run trama task show *)
 ---
 
 !`uv run trama task show $0`
 
-1. Se a tarefa não estiver em "Fazendo", pare e diga o que falta para começar.
-2. Rode `uv run trama revisar $0` para revisar o diff da branch da tarefa.
-3. O comando escreve `docs/reviews/<ID>.md` com três níveis: **bloqueia**, **corrigir**, **sugestão**.
-4. Se houver achado "bloqueia", não siga para o PR: corrija primeiro e peça nova revisão.
-5. Se não houver bloqueio, reúna os achados "corrigir" e "sugestão" e apresente ao aprovador antes de seguir para `/trama-publicar`.
+1. If the task is not in "In Progress", stop and say what is missing to start.
+2. Run `uv run trama revisar $0` to review the task branch diff.
+3. The command writes `docs/reviews/<ID>.md` with three levels: **block**, **fix**, **suggestion**.
+4. If there is a "block" finding, do not move to the PR: fix first and ask for a new review.
+5. If there are no blocks, gather the "fix" and "suggestion" findings and present them to the approver before moving to `/trama-publicar`.
 
-Checklist de segurança aplicado a todos os achados:
-- Entrada validada nas views (schemas Pydantic, nunca confiar no corpo bruto)
-- Autorização checada no service (quem pode fazer o quê)
-- Nenhum SQL montado com texto do usuário (sempre parâmetros)
-- Nenhum segredo em log, erro ou resposta
-- Erros sem stack trace para o cliente
-- Dependência nova justificada em uma linha no PR
+Security checklist applied to all findings:
+- Input validated in views (Pydantic schemas, never trust the raw body)
+- Authorization checked in the service (who can do what)
+- No SQL assembled from user text (always parameters)
+- No secrets in logs, errors, or responses
+- Errors without stack trace for the client
+- New dependency justified in one line in the PR
 
-Resultado esperado:
-- Arquivo docs/reviews/<ID>.md com a seção "# Revisão de <ID>"
-- Tabela de achados: nível, arquivo, linha, descrição, ação
-- Linha final: "VEREDITO: aprovado para PR" ou "VEREDITO: bloqueado — corrigir antes de publicar"
+Expected result:
+- File docs/reviews/<ID>.md with the "# Review of <ID>" section
+- Findings table: level, file, line, description, action
+- Final line: "VERDICT: approved for PR" or "VERDICT: blocked — fix before publishing"

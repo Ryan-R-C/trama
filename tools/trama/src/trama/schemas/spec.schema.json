@@ -1,106 +1,106 @@
 {
   "$defs": {
-    "RegraNegocio": {
-      "description": "Uma regra de negócio numerada.",
+    "BusinessRule": {
+      "description": "A numbered business rule.",
       "properties": {
         "id": {
           "description": "RN-XXX",
           "title": "Id",
           "type": "string"
         },
-        "regra": {
-          "description": "Descrição da regra",
-          "title": "Regra",
+        "rule": {
+          "description": "Rule description",
+          "title": "Rule",
           "type": "string"
         },
-        "exemplo": {
-          "description": "Exemplo concreto",
-          "title": "Exemplo",
+        "example": {
+          "description": "Concrete example",
+          "title": "Example",
           "type": "string"
         },
-        "teste_esperado": {
-          "description": "Nome do teste esperado",
-          "title": "Teste Esperado",
+        "expected_test": {
+          "description": "Expected test name",
+          "title": "Expected Test",
           "type": "string"
         },
-        "origem": {
-          "description": "Origem: entrevista | arquivo:linha",
-          "title": "Origem",
+        "source": {
+          "description": "Source: interview | file:line",
+          "title": "Source",
           "type": "string"
         }
       },
       "required": [
         "id",
-        "regra",
-        "exemplo",
-        "teste_esperado",
-        "origem"
+        "rule",
+        "example",
+        "expected_test",
+        "source"
       ],
-      "title": "RegraNegocio",
+      "title": "BusinessRule",
       "type": "object"
     }
   },
-  "description": "Especificação completa do projeto/feature.",
+  "description": "Complete project/feature specification.",
   "properties": {
-    "versao": {
+    "version": {
       "default": 1,
-      "description": "Versão do formato",
-      "title": "Versao",
+      "description": "Format version",
+      "title": "Version",
       "type": "integer"
     },
     "briefing": {
-      "description": "Pedido original",
+      "description": "Original request",
       "title": "Briefing",
       "type": "string"
     },
-    "objetivos": {
-      "description": "Objetivos em ordem de prioridade",
+    "objectives": {
+      "description": "Objectives in priority order",
       "items": {
         "type": "string"
       },
-      "title": "Objetivos",
+      "title": "Objectives",
       "type": "array"
     },
-    "publico": {
+    "audience": {
       "default": "",
-      "description": "Público-alvo",
-      "title": "Publico",
+      "description": "Target audience",
+      "title": "Audience",
       "type": "string"
     },
-    "prazo": {
+    "deadline": {
       "default": "",
-      "description": "Prazo estimado",
-      "title": "Prazo",
+      "description": "Estimated deadline",
+      "title": "Deadline",
       "type": "string"
     },
-    "suposicoes": {
-      "description": "Suposições",
+    "assumptions": {
+      "description": "Assumptions",
       "items": {
         "type": "string"
       },
-      "title": "Suposicoes",
+      "title": "Assumptions",
       "type": "array"
     },
-    "regras": {
-      "description": "Regras de negócio",
+    "rules": {
+      "description": "Business rules",
       "items": {
-        "$ref": "#/$defs/RegraNegocio"
+        "$ref": "#/$defs/BusinessRule"
       },
-      "title": "Regras",
+      "title": "Rules",
       "type": "array"
     },
-    "fora_de_escopo": {
-      "description": "Fora de escopo",
+    "out_of_scope": {
+      "description": "Out of scope",
       "items": {
         "type": "string"
       },
-      "title": "Fora De Escopo",
+      "title": "Out Of Scope",
       "type": "array"
     }
   },
   "required": [
     "briefing",
-    "objetivos"
+    "objectives"
   ],
   "title": "Spec",
   "type": "object"

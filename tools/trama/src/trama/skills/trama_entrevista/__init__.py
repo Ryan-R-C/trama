@@ -1,65 +1,65 @@
-"""Skill trama-entrevista: Extrai especificação estruturada (Spec) a partir de um briefing em Markdown."""
+"""Skill trama-entrevista: Extract structured spec (Spec) from a Markdown briefing."""
 
 import re
 from pathlib import Path
 
-from trama.contracts.spec import RegraNegocio, Spec
+from trama.contracts.spec import BusinessRule, Spec
 
 
 def extract_spec_from_briefing(
-    briefing_path: Path, project_name: str = "MinhaAplicacao"
+    briefing_path: Path, project_name: str = "MyApplication"
 ) -> Spec:
-    """Lê um arquivo de briefing Markdown e extrai ID, briefing, objetivos e regras de negócio."""
+    """Read a Markdown briefing file and extract ID, briefing, objectives, and business rules."""
     content = briefing_path.read_text(encoding="utf-8")
 
-    # Extrair título ou usar default
+    # Extract title or use default
     title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
     title_match.group(1).strip() if title_match else project_name
 
-    # Extrair objetivos (seções com 'Objetivo' ou 'Goals')
-    objetivos = []
+    # Extract objectives (sections with 'Objectives' or 'Goals')
+    objectives = []
     for match in re.finditer(
-        r"##\s+Objetivos?\n(.*?)(?=\n##|\Z)", content, re.DOTALL | re.IGNORECASE
+        r"##\s+Objectives?\n(.*?)(?=\n##|\Z)", content, re.DOTALL | re.IGNORECASE
     ):
         lines = match.group(1).strip().split("\n")
         for line in lines:
             cleaned = re.sub(r"^[-*]\s*", "", line).strip()
             if cleaned:
-                objetivos.append(cleaned)
+                objectives.append(cleaned)
 
-    if not objetivos:
-        objetivos = ["Desenvolver a aplicação conforme briefing."]
+    if not objectives:
+        objectives = ["Develop the application according to the briefing."]
 
-    # Extrair regras de negócio (padrão RN-001 ou similar)
-    regras = []
+    # Extract business rules (pattern RN-001 or similar)
+    rules = []
     rn_matches = re.finditer(r"(RN-\d{1,3}):\s*(.*)", content)
     for m in rn_matches:
         rn_id = m.group(1)
         descricao = m.group(2).strip()
-        regras.append(
-            RegraNegocio(
+        rules.append(
+            BusinessRule(
                 id=rn_id,
-                regra=descricao,
-                exemplo=f"Exemplo de {rn_id}",
-                teste_esperado=f"test_{rn_id.lower()}",
-                origem="briefing",
+                rule=descricao,
+                example=f"Example of {rn_id}",
+                expected_test=f"test_{rn_id.lower()}",
+                source="briefing",
             )
         )
 
-    if not regras:
-        regras.append(
-            RegraNegocio(
+    if not rules:
+        rules.append(
+            BusinessRule(
                 id="RN-01",
-                regra="A aplicação deve funcionar corretamente.",
-                exemplo="Usuário acessa a página inicial",
-                teste_esperado="test_rn01_basico",
-                origem="gerado",
+                rule="The application must work correctly.",
+                example="User accesses the home page",
+                expected_test="test_rn01_basic",
+                source="generated",
             )
         )
 
     return Spec(
-        versao=1,
-        briefing=content[:500],  # Primeiros 500 chars como resumo do briefing
-        objetivos=objetivos,
-        regras=regras,
+        version=1,
+        briefing=content[:500],  # First 500 chars as briefing summary
+        objectives=objectives,
+        rules=rules,
     )

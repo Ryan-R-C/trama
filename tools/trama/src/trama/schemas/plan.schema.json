@@ -1,105 +1,105 @@
 {
   "$defs": {
     "Task": {
-      "description": "Tarefa individual de um plano.",
+      "description": "Individual task in a plan.",
       "properties": {
         "id": {
-          "description": "ID da tarefa, ex: T-003-1",
+          "description": "Task ID, e.g., T-003-1",
           "title": "Id",
           "type": "string"
         },
-        "titulo": {
-          "description": "Título da tarefa",
-          "title": "Titulo",
+        "title": {
+          "description": "Task title",
+          "title": "Title",
           "type": "string"
         },
-        "camada": {
-          "description": "Camada: model | repository | service | controller | view",
-          "title": "Camada",
+        "layer": {
+          "description": "Layer: model | repository | service | controller | view",
+          "title": "Layer",
           "type": "string"
         },
-        "arquivos": {
-          "description": "Lista de arquivos permitidos (aceita glob)",
+        "files": {
+          "description": "List of allowed files (accepts glob)",
           "items": {
             "type": "string"
           },
-          "title": "Arquivos",
+          "title": "Files",
           "type": "array"
         },
-        "aceite": {
-          "description": "Critérios de aceite",
+        "acceptance": {
+          "description": "Acceptance criteria",
           "items": {
             "type": "string"
           },
-          "title": "Aceite",
+          "title": "Acceptance",
           "type": "array"
         },
-        "testes": {
-          "description": "Nomes dos testes de RN",
+        "tests": {
+          "description": "Names of RN tests",
           "items": {
             "type": "string"
           },
-          "title": "Testes",
+          "title": "Tests",
           "type": "array"
         }
       },
       "required": [
         "id",
-        "titulo",
-        "camada",
-        "arquivos"
+        "title",
+        "layer",
+        "files"
       ],
       "title": "Task",
       "type": "object"
     }
   },
-  "description": "Plano de tarefas gerado a partir de uma especificação aprovada.",
+  "description": "Plan of tasks generated from an approved spec.",
   "properties": {
     "id": {
-      "description": "ID do plano",
+      "description": "Plan ID",
       "title": "Id",
       "type": "string"
     },
-    "titulo": {
-      "description": "Título do plano",
-      "title": "Titulo",
+    "title": {
+      "description": "Plan title",
+      "title": "Title",
       "type": "string"
     },
     "spec_sha256": {
-      "description": "SHA-256 do spec aprovado",
+      "description": "SHA-256 of approved spec",
       "title": "Spec Sha256",
       "type": "string"
     },
     "rn": {
-      "description": "Regras de negócio implementadas",
+      "description": "Business rules implemented",
       "items": {
         "type": "string"
       },
       "title": "Rn",
       "type": "array"
     },
-    "tarefas": {
-      "description": "Tarefas do plano",
+    "tasks": {
+      "description": "Plan tasks",
       "items": {
         "$ref": "#/$defs/Task"
       },
-      "title": "Tarefas",
+      "title": "Tasks",
       "type": "array"
     },
-    "riscos": {
-      "description": "Riscos identificados",
+    "risks": {
+      "description": "Identified risks",
       "items": {
         "type": "string"
       },
-      "title": "Riscos",
+      "title": "Risks",
       "type": "array"
     }
   },
   "required": [
     "id",
-    "titulo",
+    "title",
     "spec_sha256",
-    "tarefas"
+    "tasks"
   ],
   "title": "Plan",
   "type": "object"

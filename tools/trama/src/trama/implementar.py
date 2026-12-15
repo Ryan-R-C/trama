@@ -1,7 +1,7 @@
-"""T-22: trama implementar - motor de implementação de tarefas.
+"""T-22: trama implementar - task implementation engine.
 
-Fornece `implement_task` que cria os arquivos de uma tarefa a partir do
-plano, gerando scaffolds vazios (tests vazios, stubs de classe, etc.).
+Provides `implement_task` that creates task files from plan,
+generating empty scaffolds (empty tests, class stubs, etc.).
 """
 
 from __future__ import annotations
@@ -13,21 +13,21 @@ from trama.contracts.plan import Plan, Task
 
 
 def implement_task(task: Task, project_root: Path) -> list[Path]:
-    """Implementa os arquivos de uma tarefa.
+    """Implement the files of a task.
 
-    Cria os arquivos listados em ``task.arquivos`` com código de esqueleto
-    apropriado para a camada. Devolve a lista de caminhos criados.
+    Creates the files listed in ``task.files`` with appropriate skeleton
+    code for the layer. Returns list of created paths.
     """
     created: list[Path] = []
     project_root = Path(project_root)
 
-    for file_pattern in task.arquivos:
-        slug = _slugify(task.titulo)
+    for file_pattern in task.files:
+        slug = _slugify(task.title)
         formatted = file_pattern.replace("{slug}", slug)
 
         file_path = project_root / formatted
         if file_path.exists():
-            continue  # já existe, pular
+            continue  # already exists, skip
 
         file_path.parent.mkdir(parents=True, exist_ok=True)
         content = _scaffold_content(task, slug, file_path)
@@ -38,36 +38,36 @@ def implement_task(task: Task, project_root: Path) -> list[Path]:
 
 
 def show_task_status(task_id: str, plan: Plan, board_path: Path | None = None) -> dict:
-    """Retorna o status de uma tarefa a partir do plano e board.
+    """Return task status from plan and board.
 
-    Se board for None, o status é apenas baseado no plano (não implementado
-    = pendente, implementado = concluído).
+    If board is None, status is based only on plan (not implemented = pending,
+    implemented = done).
     """
-    task = next((t for t in plan.tarefas if t.id == task_id), None)
+    task = next((t for t in plan.tasks if t.id == task_id), None)
     if not task:
         return {
-            "encontrado": False,
-            "erro": f"Tarefa {task_id} não encontrada no plano",
+            "found": False,
+            "error": f"Task {task_id} not found in plan",
         }
 
-    status = "pendente"
+    status = "pending"
     if board_path and board_path.exists():
         import json
 
         board = json.loads(board_path.read_text())
         card = next(
-            (c for c in board.get("cartoes", []) if c.get("id") == task_id),
+            (c for c in board.get("cards", []) if c.get("id") == task_id),
             None,
         )
         if card:
-            status = card.get("coluna", "pendente")
+            status = card.get("column", "pending")
 
     return {
-        "encontrado": True,
+        "found": True,
         "id": task.id,
-        "titulo": task.titulo,
-        "camada": task.camada,
-        "arquivos": task.arquivos,
+        "title": task.title,
+        "layer": task.layer,
+        "files": task.files,
         "status": status,
     }
 
@@ -90,11 +90,11 @@ def _is_test_file(file_path: Path) -> bool:
 
 
 def _scaffold_content(task: Task, slug: str, file_path: Path) -> str:
-    """Gera o conteúdo scaffolido para um arquivo de tarefa."""
+    """Generate scaffold content for a task file."""
     class_name = _class_name_from_slug(slug)
     is_test = _is_test_file(file_path)
 
-    if task.camada == "model":
+    if task.layer == "model":
         if is_test:
             return _scaffold_test_model(class_name, slug)
         return (
@@ -104,7 +104,7 @@ def _scaffold_content(task: Task, slug: str, file_path: Path) -> str:
             + class_name
             + "Model(BaseModel):\n    pass\n"
         )
-    if task.camada == "repository":
+    if task.layer == "repository":
         if is_test:
             return _scaffold_test_repository(class_name, slug)
         return (
@@ -114,7 +114,7 @@ def _scaffold_content(task: Task, slug: str, file_path: Path) -> str:
             + class_name
             + "Repository:\n    pass\n"
         )
-    if task.camada == "service":
+    if task.layer == "service":
         if is_test:
             return _scaffold_test_service(class_name, slug)
         return (
@@ -124,7 +124,7 @@ def _scaffold_content(task: Task, slug: str, file_path: Path) -> str:
             + class_name
             + "Service:\n    pass\n"
         )
-    if task.camada == "controller":
+    if task.layer == "controller":
         if is_test:
             return _scaffold_test_controller(class_name, slug)
         return (
@@ -132,7 +132,7 @@ def _scaffold_content(task: Task, slug: str, file_path: Path) -> str:
             + slug
             + '.\n"""\n\nfrom fastapi import APIRouter\n\nrouter = APIRouter()\n\n\n@router.get("/")\ndef endpoint():\n    pass\n'
         )
-    if task.camada == "view":
+    if task.layer == "view":
         if is_test:
             return "# Template tests placeholder\n"
         return "<!-- Template " + slug + " -->\n<div></div>\n"
@@ -149,7 +149,7 @@ def _scaffold_test_model(class_name: str, slug: str) -> str:
         + slug
         + " import "
         + class_name
-        + 'Model\n\n\ndef test_model_created():\n    """Test that the model can be instantiated."""\n    # TODO: add tests based on acceptance criteria\n    assert '
+        + 'Model\n\ndef test_model_created():\n    """Test that the model can be instantiated. TODO: add tests based on acceptance criteria"""\n    assert '
         + class_name
         + "Model is not None\n\ndef "
         + test_name

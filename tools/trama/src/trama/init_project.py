@@ -1,10 +1,10 @@
-"""T-21: ``trama init`` como módulo (engine reutilizada pelo CLI).
+"""T-21: ``trama init`` as a module (engine reused by CLI).
 
-``init_project`` é o motor do comando ``trama init``: extrai o spec do
-briefing, gera o plano (``docs/plans/NNN-slug.md`` com frontmatter e
-hash do spec), grava o esqueleto fastapi-mvc (T-20) e inicializa o
-quadro em ``.trama/board.json``. Idempotente: rodar de novo pula o
-número do plano e reaproveita o quadro existente.
+``init_project`` is the engine for ``trama init``: extracts spec from
+briefing, generates plan (``docs/plans/NNN-slug.md`` with frontmatter and
+spec hash), writes fastapi-mvc skeleton (T-20) and initializes board
+in ``.trama/board.json``. Idempotent: running again skips plan number
+and reuses existing board.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from trama.skills.trama_entrevista import extract_spec_from_briefing
 
 @dataclass(frozen=True)
 class InitResult:
-    """Resumo do que ``init_project`` criou."""
+    """Summary of what ``init_project`` created."""
 
     spec: Spec
     plan_path: Path
@@ -30,19 +30,19 @@ class InitResult:
 
 
 def init_project(dest: Path, briefing_path: Path, name: str) -> InitResult:
-    """Gera o projeto completo em ``dest`` a partir do briefing."""
+    """Generate complete project in ``dest`` from briefing."""
     dest = Path(dest)
     spec = extract_spec_from_briefing(Path(briefing_path), name)
 
     plans_dir = dest / "docs" / "plans"
-    plan = create_plan(spec, plans_dir, titulo=name)
+    plan = create_plan(spec, plans_dir, title=name)
     plan_path = write_plan_file(plan, plans_dir)
 
     files = generate_skeleton(spec, name)
-    for rel, conteudo in files.items():
-        alvo = dest / rel
-        alvo.parent.mkdir(parents=True, exist_ok=True)
-        alvo.write_text(conteudo, encoding="utf-8")
+    for rel, content in files.items():
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
 
     board_path = dest / ".trama" / "board.json"
     init_board(board_path)

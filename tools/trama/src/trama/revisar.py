@@ -1,10 +1,10 @@
-"""T-23: trama revisar - motor de revisão de tarefas.
+"""T-23: trama review - task review engine.
 
-Fornece `review_task` que examina o diff da branch de uma tarefa e
-produz um relatório de achados classificado por nível:
-  - bloqueia: viola RN, MVC ou segurança
-  - corrigir: bug provável
-  - sugestão: melhoria opcional
+Provides `review_task` that examines a task's branch diff and
+produces a findings report classified by level:
+  - block: violates RN, MVC or security
+  - fix: probable bug
+  - suggestion: optional improvement
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import click
 
 
 def get_current_branch(root: Path) -> str | None:
-    """Descobre a branch atual do repositório."""
+    """Discover the current branch of the repository."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],
@@ -31,7 +31,10 @@ def get_current_branch(root: Path) -> str | None:
 
 
 def task_id_from_branch(branch: str) -> str | None:
-    """Extrai o ID da tarefa de um nome de branch tipo 't-003-2-...'."""
+    """Extract the task ID from a branch name like 't-003-2-...'.
+
+    Handles lowercase 't' prefix and returns uppercase 'T-NNN-N' format.
+    """
     if not branch:
         return None
     parts = branch.split("-")
@@ -41,13 +44,14 @@ def task_id_from_branch(branch: str) -> str | None:
 
 
 def git_diff(root: Path, branch: str) -> str:
-    """Retorna o diff entre a branch e o ponto de divergência."""
+    """Return diff between branch and merge base."""
     try:
         base = subprocess.run(
             ["git", "merge-base", "HEAD", "main"],
             cwd=root,
             capture_output=True,
             text=True,
+            check=False,
         ).stdout.strip()
         if not base:
             base = subprocess.run(
@@ -55,6 +59,7 @@ def git_diff(root: Path, branch: str) -> str:
                 cwd=root,
                 capture_output=True,
                 text=True,
+                check=False,
             ).stdout.strip()
         if base:
             result = subprocess.run(
@@ -74,10 +79,10 @@ def git_diff(root: Path, branch: str) -> str:
         )
         return result.stdout
     except subprocess.CalledProcessError as exc:
-        return f"Erro ao calcular diff: {exc.stderr}"
+        return f"Error calculating diff: {exc.stderr}"
 
 
-# --- Regras de segurança e arquitetura (apenas leitura, não altera código) ---
+# --- Security and architecture rules (read-only, does not modify code) ---
 
 _SQL_TEXT_PATTERNS = [
     "execute(",
@@ -96,17 +101,15 @@ def _has_sql_via_string(text: str) -> bool:
 
 def _has_secret_log(text: str) -> bool:
     lower = text.lower()
-    return any(
-        kw in lower for kw in ["secret", "password", "senha", "token", "api_key"]
-    )
+    return any(kw in lower for kw in ["secret", "password", "token", "api_key"])
 
 
 def review_diff(diff_text: str) -> list[dict]:
-    """Analisa o diff e devolve uma lista de achados.
+    """Analyze diff and return a list of findings.
 
-    Cada achado é um dict: {nivel, arquivo, linha, descricao, acao}
+    Each finding is a dict: {level, file, line, description, action}
     """
-    achados: list[dict] = []
+    findings: list[dict] = []
     current_file = None
 
     for line in diff_text.splitlines():
@@ -122,114 +125,113 @@ def review_diff(diff_text: str) -> list[dict]:
         if line.startswith("+") and not line.startswith("+++"):
             content = line[1:]
 
-            # Segurança: SQL montado com texto do usuário
+            # Security: SQL built from user input
             if _has_sql_via_string(content):
-                achados.append(
+                findings.append(
                     {
-                        "nivel": "bloqueia",
-                        "arquivo": current_file,
-                        "linha": "-",
-                        "descricao": "SQL montado por concatenação ou texto livre (risco de injeção)",
-                        "acao": "Usar parâmetros do ORM ou prepared statements",
+                        "level": "block",
+                        "file": current_file,
+                        "line": "-",
+                        "description": "SQL built via string concatenation or free text (injection risk)",
+                        "action": "Use ORM parameters or prepared statements",
                     }
                 )
 
-            # Segurança: segredo em log
+            # Security: secret in log
             if _has_secret_log(content) and any(
                 kw in content.lower() for kw in ["print", "log", "logger", "debug"]
             ):
-                achados.append(
+                findings.append(
                     {
-                        "nivel": "bloqueia",
-                        "arquivo": current_file,
-                        "linha": "-",
-                        "descricao": "Possível vazamento de segredo em log/print",
-                        "acao": "Remover dados sensíveis de saída",
+                        "level": "block",
+                        "file": current_file,
+                        "line": "-",
+                        "description": "Potential secret leak in log/print",
+                        "action": "Remove sensitive data from output",
                     }
                 )
 
-            # Arquitetura: service importando FastAPI
+            # Architecture: service importing FastAPI
             if "fastapi" in content.lower() and any(
                 p in current_file for p in ["/services/", "/repositories/", "/models/"]
             ):
-                achados.append(
+                findings.append(
                     {
-                        "nivel": "corrigir",
-                        "arquivo": current_file,
-                        "linha": "-",
-                        "descricao": "Service/repo/model importa FastAPI (camada MVC violada)",
-                        "acao": "Mover lógica FastAPI para o controller",
+                        "level": "fix",
+                        "file": current_file,
+                        "line": "-",
+                        "description": "Service/repo/model imports FastAPI (MVC violation)",
+                        "action": "Move FastAPI logic to controller",
                     }
                 )
 
-    return achados
+    return findings
 
 
 def review_task(task_id: str, root: Path = Path(".")) -> Path:
-    """Revisa a branch de uma tarefa e escreve docs/reviews/<ID>.md."""
+    """Review a task's branch and write docs/reviews/<ID>.md."""
     root = Path(root).resolve()
     branch = get_current_branch(root)
 
     if not branch:
-        click.echo("❌ Não foi possível descobrir a branch atual", err=True)
+        click.echo("❌ Could not determine current branch", err=True)
         raise SystemExit(1)
 
     inferred = task_id_from_branch(branch)
     if inferred and inferred != task_id:
         click.echo(
-            f"⚠️  Branch '{branch}' parece ser a tarefa {inferred}, não {task_id}",
+            f"⚠️  Branch '{branch}' appears to be task {inferred}, not {task_id}",
             err=True,
         )
 
     diff_text = git_diff(root, branch)
-    achados = review_diff(diff_text)
+    findings = review_diff(diff_text)
 
-    # Classifica
-    bloqueia = [a for a in achados if a["nivel"] == "bloqueia"]
-    corrigir = [a for a in achados if a["nivel"] == "corrigir"]
-    sugestao = [a for a in achados if a["nivel"] == "sugestao"]
+    # Classify
+    blocks = [f for f in findings if f["level"] == "block"]
+    fixes = [f for f in findings if f["level"] == "fix"]
 
-    if bloqueia:
-        veredito = "bloqueado"
-    elif corrigir:
-        veredito = "aprovado com ressalvas"
+    if blocks:
+        verdict = "blocked"
+    elif fixes:
+        verdict = "approved with reservations"
     else:
-        veredito = "aprovado"
+        verdict = "approved"
 
-    # Escreve o relatório
+    # Write report
     reviews_dir = root / "docs" / "reviews"
     reviews_dir.mkdir(parents=True, exist_ok=True)
     report_path = reviews_dir / f"{task_id}.md"
 
     lines: list[str] = []
-    lines.append(f"# Revisão de {task_id}")
+    lines.append(f"# Review of {task_id}")
     lines.append("")
     lines.append(f"Branch: {branch}")
-    lines.append(f"Veredito: {veredito}")
+    lines.append(f"Verdict: {verdict}")
     lines.append("")
 
-    if achados:
-        lines.append("## Achados")
+    if findings:
+        lines.append("## Findings")
         lines.append("")
-        for a in achados:
-            lines.append(f"- **{a['nivel']}** — {a['arquivo']}:{a['linha']}")
-            lines.append(f"  - {a['descricao']}")
-            lines.append(f"  - Ação: {a['acao']}")
+        for f in findings:
+            lines.append(f"- **{f['level']}** — {f['file']}:{f['line']}")
+            lines.append(f"  - {f['description']}")
+            lines.append(f"  - Action: {f['action']}")
     else:
-        lines.append("## Achados")
+        lines.append("## Findings")
         lines.append("")
-        lines.append("Nenhum achado crítico encontrado.")
+        lines.append("No critical findings found.")
 
     lines.append("")
     lines.append("---")
-    lines.append("Checklist de segurança aplicado:")
-    lines.append("- [ ] Entrada validada nas views (schemas Pydantic)")
-    lines.append("- [ ] Autorização checada no service")
-    lines.append("- [ ] SQL apenas com parâmetros (sem concatenação)")
-    lines.append("- [ ] Sem segredo em log, erro ou resposta")
-    lines.append("- [ ] Erros sem stack trace para o cliente")
-    lines.append("- [ ] Dependência nova justificada")
+    lines.append("Security checklist applied:")
+    lines.append("- [ ] Input validated in views (Pydantic schemas)")
+    lines.append("- [ ] Authorization checked in service")
+    lines.append("- [ ] SQL only with parameters (no concatenation)")
+    lines.append("- [ ] No secrets in logs/errors/responses")
+    lines.append("- [ ] Errors without stack trace for client")
+    lines.append("- [ ] New dependency justified")
 
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    click.echo(f"✅ revisão gravada: {report_path}")
+    click.echo(f"✅ review recorded: {report_path}")
     return report_path

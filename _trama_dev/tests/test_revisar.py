@@ -8,8 +8,8 @@ from trama.revisar import review_diff, task_id_from_branch
 
 
 def test_task_id_from_branch() -> None:
-    assert task_id_from_branch("t-003-2-limite-coluna") == "T-003-2"
-    assert task_id_from_branch("t-001-1-nome") == "T-001-1"
+    assert task_id_from_branch("t-003-2-column-limit") == "T-003-2"
+    assert task_id_from_branch("t-001-1-name") == "T-001-1"
     assert task_id_from_branch("main") is None
     assert task_id_from_branch("feature-x") is None
 
@@ -23,10 +23,10 @@ index 1234567..abcdefg 100644
 +def get_user(name):
 +    return execute("SELECT * FROM users WHERE name = '" + name + "'")
 """
-    achados = review_diff(diff)
-    bloqueios = [a for a in achados if a["nivel"] == "bloqueia"]
-    assert len(bloqueios) >= 1
-    assert "SQL" in bloqueios[0]["descricao"]
+    findings = review_diff(diff)
+    blocks = [f for f in findings if f["level"] == "block"]
+    assert len(blocks) >= 1
+    assert "SQL" in blocks[0]["description"]
 
 
 def test_review_diff_blocks_secret_log(tmp_path: Path) -> None:
@@ -35,12 +35,12 @@ index 1234567..abcdefg 100644
 --- a/app/controllers/auth_controller.py
 +++ b/app/controllers/auth_controller.py
 @@ -1,3 +1,4 @@
-+print(f"Senha do usuario: {senha}")
++print(f"User password: {password}")
 """
-    achados = review_diff(diff)
-    bloqueios = [a for a in achados if a["nivel"] == "bloqueia"]
-    assert len(bloqueios) >= 1
-    assert "segredo" in bloqueios[0]["descricao"].lower()
+    findings = review_diff(diff)
+    blocks = [f for f in findings if f["level"] == "block"]
+    assert len(blocks) >= 1
+    assert "secret" in blocks[0]["description"].lower()
 
 
 def test_review_diff_flags_fastapi_in_service(tmp_path: Path) -> None:
@@ -51,10 +51,10 @@ index 1234567..abcdefg 100644
 @@ -1,3 +1,4 @@
 +from fastapi import HTTPException
 """
-    achados = review_diff(diff)
-    corrigir = [a for a in achados if a["nivel"] == "corrigir"]
-    assert len(corrigir) >= 1
-    assert "MVC" in corrigir[0]["descricao"]
+    findings = review_diff(diff)
+    fixes = [f for f in findings if f["level"] == "fix"]
+    assert len(fixes) >= 1
+    assert "MVC" in fixes[0]["description"]
 
 
 def test_review_diff_clean_code(tmp_path: Path) -> None:
@@ -67,5 +67,5 @@ index 1234567..abcdefg 100644
 +    name: str
 +    email: str
 """
-    achados = review_diff(diff)
-    assert len(achados) == 0
+    findings = review_diff(diff)
+    assert len(findings) == 0

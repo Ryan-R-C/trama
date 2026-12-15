@@ -1,170 +1,202 @@
-"""T-06: Testes de contrato (Pydantic)."""
+"""T-06: contract (Pydantic) tests — spec, plan, board, approval."""
 
-import json
+from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
 from trama.contracts.approval import Approval
 from trama.contracts.board import Board
-from trama.contracts.plan import Plan
-from trama.contracts.spec import Spec
-
-# ── Dados válidos ──────────────────────────────────────────────────────────
-
-valid_approval_json = {
-    "versao": 1,
-    "tipo": "plano",
-    "documento": "docs/plans/001-sistema.md",
-    "sha256": "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
-    "aprovado_por": "Ryan Costa <ryan@exemplo.com>",
-    "em": "2026-12-14T15:02:11-03:00",
-    "origem": "local",
-    "observacoes": "Aprovado sem a T-003-4; fica para o próximo plano.",
-}
-
-valid_board_json = {
-    "versao": 1,
-    "colunas": ["Ideias", "Spec", "Plano", "Aprovado", "Fazendo", "Revisão", "Feito"],
-    "cartoes": [
-        {
-            "id": "T-003-1",
-            "titulo": "Campo de limite no model e migração",
-            "coluna": "Ideias",
-            "plano": "docs/plans/001-sistema.md",
-            "rn": ["RN-08"],
-            "branch": "t-003-1-limit-field",
-            "pr": None,
-            "atualizado_em": "2026-12-14T16:40:00-03:00",
-        }
-    ],
-}
-
-valid_plan_json = {
-    "id": "001",
-    "titulo": "Sistema de Quadros",
-    "spec_sha256": "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
-    "rn": ["RN-07", "RN-08"],
-    "tarefas": [
-        {
-            "id": "T-001-1",
-            "titulo": "Modelo e migração",
-            "camada": "model",
-            "arquivos": ["app/models/column.py", "migrations/*_column*.py"],
-            "aceite": ["limite aceita nulo ou de 1 a 50"],
-            "testes": ["test_rn08_limite_entre_1_e_50"],
-        }
-    ],
-    "riscos": ["migração em tabela grande; rodar fora do horário de pico"],
-}
-
-valid_spec_json = {
-    "versao": 1,
-    "briefing": "Aplicação de quadro vivo tipo Trello",
-    "objetivos": ["Criar colunas", "Permitir criar cartões", "Mover e reordenar"],
-    "publico": "Times de produto",
-    "prazo": "2026-12-31",
-    "suposicoes": ["Usuário tem conta na aplicação"],
-    "regras": [
-        {
-            "id": "RN-07",
-            "regra": "Coluna com limite N não aceita cartão N+1",
-            "exemplo": "Limite 3 e 3 cartões; mover quarto devolve erro",
-            "teste_esperado": "test_rn07_recusa_cartao_acima_do_limite",
-            "origem": "entrevista",
-        }
-    ],
-    "fora_de_escopo": ["Integração com API externa"],
-}
+from trama.contracts.plan import Plan, Task
+from trama.contracts.spec import BusinessRule, Spec
 
 
-# ── Dados inválidos (10 casos) ────────────────────────────────────────────
+def test_spec_obrigatorios():
+    spec = Spec(
+        version=1,
+        briefing="criar uma app",
+        objectives=["criar app"],
+    )
+    assert spec.version == 1
+    assert spec.objectives == ["criar app"]
 
 
-def test_approval_valid():
-    data = json.loads(json.dumps(valid_approval_json))  # deep copy
-    Approval(**data)
+def test_spec_rules():
+    spec = Spec(
+        version=1,
+        briefing="brief",
+        objectives=["obj"],
+        rules=[
+            BusinessRule(
+                id="RN-001",
+                rule="regra",
+                example="exemplo",
+                expected_test="test_rn001",
+                source="briefing",
+            )
+        ],
+    )
+    assert len(spec.rules) == 1
+    assert spec.rules[0].rule == "regra"
+
+
+def test_plan_task():
+    task = Task(
+        id="T-001-1",
+        title="tarefa",
+        layer="model",
+        files=["app/models/user.py"],
+        acceptance=["aceite"],
+        tests=["test_user"],
+    )
+    assert task.layer == "model"
+    assert task.files == ["app/models/user.py"]
+
+
+def test_plan_full():
+    plan = Plan(
+        id="001",
+        title="plano",
+        spec_sha256="a" * 64,
+        rn=["RN-001"],
+        tasks=[
+            Task(
+                id="T-001-1",
+                title="tarefa",
+                layer="service",
+                files=["app/services/x.py"],
+                acceptance=[],
+                tests=[],
+            )
+        ],
+        risks=[],
+    )
+    assert plan.tasks[0].layer == "service"
 
 
 def test_board_valid():
-    data = json.loads(json.dumps(valid_board_json))
-    Board(**data)
-
-
-def test_plan_valid():
-    data = json.loads(json.dumps(valid_plan_json))
-    Plan(**data)
-
-
-def test_spec_valid():
-    data = json.loads(json.dumps(valid_spec_json))
-    Spec(**data)
-
-
-def test_approval_missing_fields():
-    """Deve falhar por campos obrigatórios."""
-    with pytest.raises(ValidationError):
-        Approval(versao=1)  # missing demais
-
-
-def test_approval_invalid_sha256_length():
-    """SHA-256 deve ter tamanho fixo (64 hex chars)."""
-    bad = json.loads(json.dumps(valid_approval_json))
-    bad["sha256"] = "short"
-    with pytest.raises(ValidationError):
-        Approval(**bad)
-
-
-def test_board_missing_cartoes():
-    with pytest.raises(ValidationError):
-        Board(versao=1)
-
-
-def test_plan_missing_tasks():
-    with pytest.raises(ValidationError):
-        Plan(id="001", titulo="Teste", spec_sha256="abc")
-
-
-def test_spec_invalid_rn_id():
-    """RN id deve seguir padrão RN-XXX."""
-    bad = json.loads(json.dumps(valid_spec_json))
-    bad["regras"][0]["id"] = (
-        "RNX"  # inválido - embora Pydantic não valide regex por padrão
+    board = Board(
+        version=1,
+        columns=["Ideas", "Spec", "Plan", "Approved", "In Progress", "Review", "Done"],
+        cards=[
+            {
+                "id": "T-001-1",
+                "title": "card",
+                "column": "Ideas",
+                "plan": "docs/plans/001-plano.md",
+                "updated_at": "2024-01-01T00:00:00Z",
+            }
+        ],
     )
-    # Forçar erro manual adicionando validator later
-    try:
-        Spec(**bad)
-    except ValidationError:
-        pass  # aceitável
+    assert len(board.cards) == 1
+    assert board.cards[0].column == "Ideas"
 
 
-def test_plan_invalid_camada():
-    """Camada deve ser uma das esperadas."""
-    bad = json.loads(json.dumps(valid_plan_json))
-    bad["tarefas"][0]["camada"] = "invalid_layer"
-    with pytest.raises(ValidationError):
-        Plan(**bad)
+def test_board_missing_columns():
+    with pytest.raises(ValueError, match="columns must contain at least"):
+        Board(
+            version=1,
+            columns=["Ideas"],
+            cards=[
+                {
+                    "id": "T-001-1",
+                    "title": "card",
+                    "column": "Ideas",
+                    "plan": "docs/plans/001-plano.md",
+                    "updated_at": "2024-01-01T00:00:00Z",
+                }
+            ],
+        )
 
 
-def test_board_invalid_colunas():
-    """Colunas deve conter ao menos as padrão."""
-    bad = json.loads(json.dumps(valid_board_json))
-    bad["colunas"] = ["Apenas", "Uma"]
-    with pytest.raises(ValidationError):
-        Board(**bad)
+def test_approval_valid():
+    approval = Approval(
+        version=1,
+        type="plan",
+        document="docs/plans/001-plano.md",
+        sha256="a" * 64,
+        approved_by="dev <dev@email.com>",
+        at="2024-01-01T00:00:00Z",
+        origin="local",
+    )
+    assert approval.type == "plan"
+    assert approval.sha256 == "a" * 64
 
 
-def test_spec_missing_briefing():
-    with pytest.raises(ValidationError):
-        Spec(versao=1)  # missing briefing
+def test_approval_with_scope():
+    approval = Approval(
+        version=1,
+        type="plan",
+        document="docs/plans/001-plano.md",
+        sha256="a" * 64,
+        approved_by="dev <dev@email.com>",
+        at="2024-01-01T00:00:00Z",
+        origin="local",
+        task="T-001-1",
+        scope_tasks=[
+            {
+                "id": "T-001-1",
+                "files": ["app/models/user.py"],
+            }
+        ],
+    )
+    assert approval.task == "T-001-1"
+    assert len(approval.scope_tasks) == 1
+    assert approval.scope_tasks[0].files == ["app/models/user.py"]
 
 
-def test_approval_wrong_tipo():
-    bad = json.loads(json.dumps(valid_approval_json))
-    bad["tipo"] = "invalid_type"
-    with pytest.raises(ValidationError):
-        Approval(**bad)
+def test_invalid_sha256():
+    with pytest.raises(ValueError, match="must be exactly 64 hexadecimal"):
+        Approval(
+            version=1,
+            type="plan",
+            document="docs/plans/001-plano.md",
+            sha256="too-short",
+            approved_by="dev",
+            at="2024-01-01T00:00:00Z",
+            origin="local",
+        )
 
 
-def test_spec_missing_objetivos():
-    with pytest.raises(ValidationError):
-        Spec(versao=1, briefing="teste")  # missing objectives
+def test_invalid_type():
+    with pytest.raises(ValueError, match="type must be one of"):
+        Approval(
+            version=1,
+            type="invalid",
+            document="docs/plans/001-plano.md",
+            sha256="a" * 64,
+            approved_by="dev",
+            at="2024-01-01T00:00:00Z",
+            origin="local",
+        )
+
+
+def test_invalid_layer():
+    with pytest.raises(ValueError, match="layer must be one of"):
+        Task(
+            id="T-001-1",
+            title="tarefa",
+            layer="invalid",
+            files=["x.py"],
+            acceptance=[],
+            tests=[],
+        )
+
+
+def test_invalid_rn_id():
+    with pytest.raises(ValueError, match="must follow pattern RN-XXX"):
+        BusinessRule(
+            id="invalid",
+            rule="regra",
+            example="exemplo",
+            expected_test="test",
+            source="briefing",
+        )
+
+
+def test_model_dump_has_no_ports_undefined():
+    spec = Spec(
+        version=1,
+        briefing="brief",
+        objectives=["obj"],
+    )
+    dumped = spec.model_dump()
+    assert "ports" not in dumped

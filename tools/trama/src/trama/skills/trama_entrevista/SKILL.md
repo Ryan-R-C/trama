@@ -1,15 +1,15 @@
 ---
 name: trama-entrevista
-description: Conduz a entrevista inicial de um projeto ou feature e grava briefing e objetivos em docs/spec/. Use quando alguém descrever uma ideia ou colar uma tarefa sem spec.
-argument-hint: "[tema do projeto]"
+description: Runs the initial interview for a project or feature and records briefing and objectives in docs/spec/. Use when someone describes an idea or pastes a task without a spec.
+argument-hint: "[project topic]"
 allowed-tools: Read Write Grep Glob Bash(uv run trama *)
 ---
 
-1. Se já existir `docs/spec/00-briefing.md`, leia e só complete as lacunas.
-2. Grave o pedido original **sem reescrever** em `docs/spec/00-briefing.md`.
-3. Pergunte em blocos de até 4 perguntas, com a recomendação como primeira opção: problema, público, objetivos em ordem, prazo, restrições.
-4. Escreva `docs/spec/01-objetivos.md` pelo template `templates/objetivos.md`.
-5. Liste as perguntas em aberto no fim do arquivo.
-6. Mova o cartão para a coluna Spec com `uv run trama board move <cartao> Spec`.
+1. If `docs/spec/00-briefing.md` already exists, read it and only fill the gaps.
+2. Record the original request **without rewriting it** in `docs/spec/00-briefing.md`.
+3. Ask in blocks of up to 4 questions, with the recommendation as the first option: problem, audience, objectives in order, deadline, constraints.
+4. Write `docs/spec/01-objectives.md` from the `templates/objectives.md` template.
+5. List the open questions at the end of the file.
+6. Move the card to the Spec column with `uv run trama board move <card> Spec`.
 
-Sem humano na sessão (servidor): não pergunte — grave a suposição marcada como "Padrão — revisar" e siga.
+Without a human in the session (server): do not ask — record the assumption marked as "Default — review" and continue.
