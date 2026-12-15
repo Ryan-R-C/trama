@@ -406,5 +406,20 @@ def implement_task_cmd(task_id, plan_path, root):
         click.echo(f"✅ {task_id} já implementado (arquivos já existentes)")
 
 
+# --- T-23: revisar ---------------------------------------------------------
+
+
+@main.command("revisar")
+@click.argument("task_id")
+@click.option(
+    "--root", "root", default=".", type=click.Path(), help="Raiz do repositório"
+)
+def review_cmd(task_id, root):
+    """Revisar o diff da branch de uma tarefa (T-23)."""
+    from trama.revisar import review_task
+
+    review_task(task_id, Path(root))
+
+
 if __name__ == "__main__":
     main()
