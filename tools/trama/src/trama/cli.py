@@ -295,7 +295,7 @@ def board_add(titulo, plano, board_path):
 @click.option("--briefing", required=True, help="Path to briefing markdown file")
 @click.option("--name", default="MinhaAplicacao", help="Nome do projeto")
 @click.option("--dest", default="src/minha_app", help="Diretorio de saida")
-def init(briefing, name, dest):
+def init_cmd(briefing, name, dest):
     """Gerar o esqueleto completo do projeto a partir de um briefing.
 
     Flow:
@@ -305,57 +305,21 @@ def init(briefing, name, dest):
     4. Gerar skeleton fastapi-mvc
     5. Criar estrutura de quadros kanban
     """
-    from trama.skills.trama_arquitetura import generate_skeleton
-    from trama.skills.trama_entrevista import extract_spec_from_briefing
-    from trama.skills.trama_plano import generate_plan
-    from trama.skills.trama_quadro import init_board
+    from trama.init_project import init_project
 
-    briefing_path = Path(briefing).resolve()
-
-    # Step 1: Extrair spec do briefing
-    click.echo("📝 Step 1/5: Extraindo especificação do briefing...")
-    spec = extract_spec_from_briefing(briefing_path, name)
-    click.echo(f"  ✅ Spec gerada com {len(spec.regras)} regras")
-
-    # Step 2: Validar spec
-    click.echo("✅ Step 2/5: Validando especificação...")
-    try:
-        CONTRACTS["spec"](**spec.model_dump())
-        click.echo("  ✅ Spec válida")
-    except ValidationError as e:
-        click.echo(f"❌ Spec inválida: {e}", err=True)
-        raise click.Abort()
-
-    # Step 3: Gerar plano
-    click.echo("📋 Step 3/5: Gerando plano de implementação...")
-    plan = generate_plan(spec, name)
-    plan_path = Path(dest) / "docs" / "plans" / plan.id
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
-    plan_path.write_text(plan.model_dump_json())
-    click.echo(f"  ✅ Plano salvo em: {plan_path}")
-
-    # Step 4: Gerar skeleton fastapi-mvc
-    click.echo("🏗️  Step 4/5: Gerando skeleton FastAPI-MVC...")
-    generate_skeleton(spec, name)
-    skeleton_path = Path(dest) / "src" / name.replace(" ", "_")
-    skeleton_path.mkdir(parents=True, exist_ok=True)
-    # Escrever files do skeleton...
-    click.echo(f"  ✅ Skeleton salvo em: {skeleton_path}")
-
-    # Step 5: Inicializar quadro kanban
-    click.echo("📊 Step 5/5: Inicializando quadro Kanban...")
-    board = init_board(name)
-    board_path = Path(dest) / "docs" / "board.json"
-    board_path.parent.mkdir(parents=True, exist_ok=True)
-    board_path.write_text(board.model_dump_json(indent=2))
-    click.echo(f"  ✅ Quadro salvo em: {board_path}")
-
-    click.echo("\n🎉 Init completo! Seu projeto está pronto.")
+    result = init_project(Path(dest), Path(briefing).resolve(), name)
+    click.echo(f"✅ projeto criado em: {dest}")
+    click.echo(f"   plano: {result.plan_path}")
+    click.echo(f"   quadro: {result.board_path}")
+    click.echo(f"   {len(result.files)} arquivos criados")
     click.echo("\nPróximos passos:")
     click.echo(f"  $ cd {dest}")
     click.echo("  $ uv sync")
     click.echo("  $ make check")
-    click.echo(f"  $ uv run {name}.main")
+
+
+# Mantém alias para compatibilidade
+init = init_cmd
 
 
 if __name__ == "__main__":

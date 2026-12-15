@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Hook: Guarda-segredos (PreToolUse para Read|Edit|Write|Bash) — T-15.
 
 Impede leitura/escrita de arquivos sensíveis (``.env``, ``*.pem``,
@@ -140,8 +139,8 @@ def main() -> None:
                     [
                         f"❌ Guarda-segredos: acesso bloqueado a arquivo sensível: {file_path}",
                         f"   Padrão que casou: {reason}",
-                        "   Arquivos .env, chaves, segredos e aprovações não podem ser"
-                        " lidos/editados diretamente.",
+                        ("   Arquivos .env, chaves, segredos e aprovações não podem ser"
+                        " lidos/editados diretamente."),
                         "   Use .env.example para exemplos e /trama-aprovar para aprovações.",
                     ]
                 )
@@ -166,6 +165,6 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except Exception as exc:  # sem conseguir decidir, bloqueia
+    except Exception as exc:  # nosec BLE001  # sem conseguir decidir, bloqueia
         print(f"❌ Guarda-segredos: erro inesperado ({exc}); bloqueando por segurança.", file=sys.stderr)
         sys.exit(2)

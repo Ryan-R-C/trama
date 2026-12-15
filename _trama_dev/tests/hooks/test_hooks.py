@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Testes rápidos dos hooks da Trama (versão simplificada - sem dependência Git)."""
 
 import json
 import shutil

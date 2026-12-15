@@ -32,7 +32,7 @@ def read_tentativas(session_id: str) -> int:
         return 0
     try:
         return int(file.read_text().strip())
-    except Exception:
+    except Exception:  # nosec BLE001
         return 0
 
 
@@ -48,12 +48,13 @@ def has_changes(cwd: str) -> bool:
         result = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=cwd,
+            check=False,
             capture_output=True,
             text=True,
             timeout=10,
         )
         return bool(result.stdout.strip())
-    except Exception:
+    except Exception:  # nosec BLE001
         return True  # Se nao conseguir verificar, assumir que ha mudancas
 
 
@@ -62,6 +63,7 @@ def run_make_check(cwd: str) -> tuple[int, str]:
     try:
         result = subprocess.run(
             ["make", "check"],
+            check=False,
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -73,7 +75,7 @@ def run_make_check(cwd: str) -> tuple[int, str]:
         return result.returncode, output
     except subprocess.TimeoutExpired:
         return -1, "Timeout: make check excedeu 5 minutos"
-    except Exception as e:
+    except Exception as e:  # nosec BLE001
         return -1, f"Erro ao executar make check: {e}"
 
 

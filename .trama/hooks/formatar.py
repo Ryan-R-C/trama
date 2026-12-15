@@ -20,8 +20,7 @@ from pathlib import Path
 def run_command(cmd: list, cwd: str, file_path: str) -> tuple[int, str, str]:
     """Executa comando e retorna (exit_code, stdout, stderr)."""
     try:
-        result = subprocess.run(
-            cmd,
+        result = subprocess.run(cmd, check=False, 
             cwd=cwd,
             capture_output=True,
             text=True,
