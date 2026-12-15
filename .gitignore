@@ -17,3 +17,6 @@ secrets/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Trama runtime scratch
+.trama/tmp/

@@ -1,0 +1,16 @@
+[importlinter]
+root_package = trama
+
+[importlinter:contract:api]
+name = API contract
+type = independence
+modules =
+    trama.contracts
+
+[importlinter:contract:layers]
+name = Layers
+type = layers
+layers =
+    trama.cli
+    trama.skills
+    trama.contracts

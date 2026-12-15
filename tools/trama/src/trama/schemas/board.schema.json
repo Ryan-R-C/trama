@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "Card": {
+      "description": "Cartão do quadro.",
+      "properties": {
+        "id": {
+          "description": "ID da tarefa, ex: T-003-2",
+          "title": "Id",
+          "type": "string"
+        },
+        "titulo": {
+          "description": "Título do cartão",
+          "title": "Titulo",
+          "type": "string"
+        },
+        "coluna": {
+          "description": "Coluna atual",
+          "title": "Coluna",
+          "type": "string"
+        },
+        "plano": {
+          "description": "Caminho do plano",
+          "title": "Plano",
+          "type": "string"
+        },
+        "rn": {
+          "description": "Regras de negócio relacionadas",
+          "items": {
+            "type": "string"
+          },
+          "title": "Rn",
+          "type": "array"
+        },
+        "branch": {
+          "default": "",
+          "description": "Branch git",
+          "title": "Branch",
+          "type": "string"
+        },
+        "pr": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Link do PR",
+          "title": "Pr"
+        },
+        "atualizado_em": {
+          "description": "Timestamp ISO 8601",
+          "title": "Atualizado Em",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "titulo",
+        "coluna",
+        "plano",
+        "atualizado_em"
+      ],
+      "title": "Card",
+      "type": "object"
+    }
+  },
+  "description": "Quadro Kanban do projeto.",
+  "properties": {
+    "versao": {
+      "default": 1,
+      "description": "Versão do formato",
+      "title": "Versao",
+      "type": "integer"
+    },
+    "colunas": {
+      "default": [
+        "Ideias",
+        "Spec",
+        "Plano",
+        "Aprovado",
+        "Fazendo",
+        "Revisão",
+        "Feito"
+      ],
+      "description": "Ordem das colunas",
+      "items": {
+        "type": "string"
+      },
+      "title": "Colunas",
+      "type": "array"
+    },
+    "cartoes": {
+      "description": "Cartões ativos",
+      "items": {
+        "$ref": "#/$defs/Card"
+      },
+      "title": "Cartoes",
+      "type": "array"
+    }
+  },
+  "title": "Board",
+  "type": "object"
+}

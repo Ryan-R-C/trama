@@ -585,10 +585,20 @@ jobs:
 ```python
 options = ClaudeAgentOptions(
     cwd=repo_dir,
-    setting_sources=["project"],      # carrega .claude/settings.json, skills e CLAUDE.md do projeto
-    permission_mode="dontAsk",        # nega o que não foi liberado antes; ninguém vai responder prompts
-    allowed_tools=["Read", "Grep", "Glob", "Edit", "Write",
-                   "Bash(make check)", "Bash(uv run trama *)", "Bash(git *)"],
+    setting_sources=[
+        "project"
+    ],  # carrega .claude/settings.json, skills e CLAUDE.md do projeto
+    permission_mode="dontAsk",  # nega o que não foi liberado antes; ninguém vai responder prompts
+    allowed_tools=[
+        "Read",
+        "Grep",
+        "Glob",
+        "Edit",
+        "Write",
+        "Bash(make check)",
+        "Bash(uv run trama *)",
+        "Bash(git *)",
+    ],
     system_prompt={"type": "preset", "preset": "claude_code"},
 )
 async for msg in query(prompt=f"/trama-implementar {task_id}", options=options):

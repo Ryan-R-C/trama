@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "RegraNegocio": {
+      "description": "Uma regra de negócio numerada.",
+      "properties": {
+        "id": {
+          "description": "RN-XXX",
+          "title": "Id",
+          "type": "string"
+        },
+        "regra": {
+          "description": "Descrição da regra",
+          "title": "Regra",
+          "type": "string"
+        },
+        "exemplo": {
+          "description": "Exemplo concreto",
+          "title": "Exemplo",
+          "type": "string"
+        },
+        "teste_esperado": {
+          "description": "Nome do teste esperado",
+          "title": "Teste Esperado",
+          "type": "string"
+        },
+        "origem": {
+          "description": "Origem: entrevista | arquivo:linha",
+          "title": "Origem",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "regra",
+        "exemplo",
+        "teste_esperado",
+        "origem"
+      ],
+      "title": "RegraNegocio",
+      "type": "object"
+    }
+  },
+  "description": "Especificação completa do projeto/feature.",
+  "properties": {
+    "versao": {
+      "default": 1,
+      "description": "Versão do formato",
+      "title": "Versao",
+      "type": "integer"
+    },
+    "briefing": {
+      "description": "Pedido original",
+      "title": "Briefing",
+      "type": "string"
+    },
+    "objetivos": {
+      "description": "Objetivos em ordem de prioridade",
+      "items": {
+        "type": "string"
+      },
+      "title": "Objetivos",
+      "type": "array"
+    },
+    "publico": {
+      "default": "",
+      "description": "Público-alvo",
+      "title": "Publico",
+      "type": "string"
+    },
+    "prazo": {
+      "default": "",
+      "description": "Prazo estimado",
+      "title": "Prazo",
+      "type": "string"
+    },
+    "suposicoes": {
+      "description": "Suposições",
+      "items": {
+        "type": "string"
+      },
+      "title": "Suposicoes",
+      "type": "array"
+    },
+    "regras": {
+      "description": "Regras de negócio",
+      "items": {
+        "$ref": "#/$defs/RegraNegocio"
+      },
+      "title": "Regras",
+      "type": "array"
+    },
+    "fora_de_escopo": {
+      "description": "Fora de escopo",
+      "items": {
+        "type": "string"
+      },
+      "title": "Fora De Escopo",
+      "type": "array"
+    }
+  },
+  "required": [
+    "briefing",
+    "objetivos"
+  ],
+  "title": "Spec",
+  "type": "object"
+}

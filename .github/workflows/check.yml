@@ -1,0 +1,45 @@
+name: Trama · Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Install gitleaks
+        run: |
+          GITLEAKS_VERSION="8.23.0"
+          curl -sL https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo mv gitleaks /usr/local/bin/
+          gitleaks --version
+
+      - name: Run Makefile checks
+        run: |
+          uv sync --project tools/trama
+          # Run the checks defined in Makefile
+          uv run --project tools/trama ruff check tools/trama _trama_dev
+          uv run --project tools/trama ruff format --check tools/trama _trama_dev
+          uv run --project tools/trama mypy --config-file tools/trama/pyproject.toml tools/trama/src _trama_dev/tests
+          uv run --project tools/trama pytest _trama_dev/tests -q
+          (cd tools/trama && uv run lint-imports)
+          gitleaks git --no-banner --redact
