@@ -95,15 +95,16 @@ def test_validate_approval_file(tmp_path):
 
 def test_cli_approve_recorded(tmp_path, monkeypatch):
     runner = CliRunner()
-    doc = tmp_path / "doc.md"
-    doc.write_text("content")
+    with runner.isolated_filesystem(temp_dir=str(tmp_path)):
+        doc = tmp_path / "doc.md"
+        doc.write_text("content")
 
-    result = runner.invoke(
-        main,
-        ["approve", "plan", str(doc), "--by", "Dev <dev@email.com>"],
-    )
-    assert result.exit_code == 0
-    assert "approval recorded" in result.output
+        result = runner.invoke(
+            main,
+            ["approve", "plan", str(doc), "--by", "Dev <dev@email.com>"],
+        )
+        assert result.exit_code == 0
+        assert "approval recorded" in result.output
 
 
 def test_cli_verify_approvals_none(tmp_path):

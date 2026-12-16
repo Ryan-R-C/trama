@@ -29,22 +29,22 @@ def test_validate_invalid_plan(tmp_path):
 
 def test_approve_output(tmp_path):
     runner = CliRunner()
-    doc_path = tmp_path / "doc.md"
-    doc_path.write_text("content")
+    with runner.isolated_filesystem(temp_dir=str(tmp_path)):
+        doc_path = tmp_path / "doc.md"
+        doc_path.write_text("content")
 
-    # Mock git config
-    result = runner.invoke(
-        main,
-        [
-            "approve",
-            "plan",
-            str(doc_path),
-            "--by",
-            "Dev <dev@email.com>",
-        ],
-    )
-    assert result.exit_code == 0
-    assert "approval recorded" in result.output
+        result = runner.invoke(
+            main,
+            [
+                "approve",
+                "plan",
+                str(doc_path),
+                "--by",
+                "Dev <dev@email.com>",
+            ],
+        )
+        assert result.exit_code == 0
+        assert "approval recorded" in result.output
 
 
 def test_verify_approvals_none(tmp_path):
