@@ -22,6 +22,8 @@ Trama provides a scaffolded approach to AI-assisted development with strict gove
 
 Each product gets two public repositories: the scaffold (process docs, specs, approvals) and the app (code with its own git).
 
+> **Full command map** — how every command and skill relates, with the three gates: [docs/commands.md](docs/commands.md). To run the whole pipeline without triggering each skill manually, use the `trama-orquestrador` skill: it chains interview → rules → architecture → plan → implement → review and halts at each human gate.
+
 ---
 
 ## Available Commands
