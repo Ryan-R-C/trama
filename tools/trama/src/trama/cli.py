@@ -426,5 +426,185 @@ def review_cmd(task_id, root):
     review_task(task_id, Path(root))
 
 
+# --- T-24: agent ----------------------------------------------------------
+
+
+@main.group("agent")
+def agent_cmd():
+    """Spawn and manage Hermes agents for autonomous work (T-24)."""
+
+
+@agent_cmd.command("spawn")
+@click.argument("prompt")
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load (trama-entrevista, trama-plano, etc.)",
+)
+@click.option(
+    "--profile",
+    "profile",
+    default="",
+    help="Hermes profile to use",
+)
+@click.option(
+    "--background/--foreground",
+    default=False,
+    help="Run in background (fire-and-forget)",
+)
+@click.option(
+    "--timeout",
+    default=300,
+    type=int,
+    help="Timeout in seconds for foreground runs",
+)
+def agent_spawn(prompt, skill_name, profile, background, timeout):
+    """Spawn a Hermes agent with a prompt and optional skill."""
+    import shlex
+    import subprocess
+
+    cmd = ["hermes", "chat", "-q", prompt]
+
+    if skill_name:
+        cmd.extend(["--skill", skill_name])
+    if profile:
+        cmd.extend(["--profile", profile])
+
+    if background:
+        subprocess.Popen(cmd, start_new_session=True)
+        click.echo(
+            f"🚀 Agent spawned in background: {' '.join(shlex.quote(c) for c in cmd)}"
+        )
+    else:
+        click.echo(f"▶️  Running agent (timeout: {timeout}s)...")
+        result = subprocess.run(
+            cmd, check=False, timeout=timeout, capture_output=True, text=True
+        )
+        if result.stdout:
+            click.echo(result.stdout)
+        if result.stderr:
+            click.echo(result.stderr, err=True)
+        if result.returncode != 0:
+            click.echo(f"❌ Agent exited with code {result.returncode}", err=True)
+            sys.exit(result.returncode)
+
+
+@agent_cmd.command("multi")
+@click.argument("prompt")
+@click.option(
+    "--agents",
+    "-n",
+    default=2,
+    type=int,
+    help="Number of agents to spawn",
+)
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load for all agents",
+)
+@click.option(
+    "--profile",
+    "profile",
+    default="",
+    help="Hermes profile to use",
+)
+@click.option(
+    "--coordinate/--no-coordinate",
+    default=True,
+    help="Enable inter-agent coordination via shared context",
+)
+def agent_multi(prompt, agents, skill_name, profile, coordinate):
+    """Spawn multiple Hermes agents for parallel work."""
+    import subprocess
+    import time
+
+    procs = []
+    for i in range(agents):
+        agent_prompt = f"{prompt}\n\n[Agent {i + 1} of {agents}]"
+        if coordinate and i > 0:
+            agent_prompt += "\nCoordinate with other agents. Previous agent context will be shared via the session."
+
+        cmd = ["hermes", "chat", "-q", agent_prompt]
+        if skill_name:
+            cmd.extend(["--skill", skill_name])
+        if profile:
+            cmd.extend(["--profile", profile])
+
+        proc = subprocess.Popen(cmd, start_new_session=True)
+        procs.append(proc)
+        click.echo(f"🚀 Agent {i + 1}/{agents} started (PID: {proc.pid})")
+        time.sleep(0.5)  # Stagger starts
+
+    click.echo(f"✅ All {agents} agents spawned. Monitor with 'ps aux | grep hermes'")
+    click.echo("   Use 'trama agent wait' to wait for completion (not yet implemented)")
+
+
+@agent_cmd.command("worktree")
+@click.argument("prompt")
+@click.argument("repo_path", type=click.Path(exists=True))
+@click.option(
+    "--branch",
+    "branch",
+    default="",
+    help="Branch name (default: auto-generated)",
+)
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load",
+)
+def agent_worktree(prompt, repo_path, branch, skill_name):
+    """Spawn an agent in a git worktree for isolated code changes."""
+    import subprocess
+    import uuid
+
+    repo = Path(repo_path).resolve()
+    branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
+
+    # Create worktree
+    worktree_path = repo.parent / f"{repo.name}-{branch}"
+    subprocess.run(
+        ["git", "-C", str(repo), "worktree", "add", str(worktree_path), "-b", branch],
+        check=True,
+    )
+
+    click.echo(f"🌿 Worktree created: {worktree_path} (branch: {branch})")
+
+    # Spawn agent in worktree
+    cmd = ["hermes", "chat", "-q", prompt, "-w"]
+    if skill_name:
+        cmd.extend(["--skill", skill_name])
+
+    click.echo("▶️  Spawning agent in worktree...")
+    subprocess.Popen(cmd, cwd=str(worktree_path), start_new_session=True)
+    click.echo(f"🚀 Agent running in {worktree_path}")
+    click.echo(f"   Review changes: cd {worktree_path} && git diff")
+
+
+@agent_cmd.command("skills")
+def agent_skills():
+    """List available Trama skills for agents."""
+    skills = [
+        ("trama-entrevista", "Interview/requirements gathering (T-06)"),
+        ("trama-regras", "Business rules extraction (RN-503)"),
+        ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
+        ("trama-plano", "Task plan creation from spec (T-11)"),
+        ("trama-aprovar", "Approval recording and verification (T-12)"),
+        ("trama-quadro", "Kanban board management (T-13)"),
+        ("trama-revisar", "Code review with security checklist (T-23)"),
+    ]
+
+    click.echo("Available Trama skills for agents:")
+    for skill, desc in skills:
+        click.echo(f"  {skill:<20} {desc}")
+    click.echo(
+        '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
+    )
+
+
 if __name__ == "__main__":
     main()
