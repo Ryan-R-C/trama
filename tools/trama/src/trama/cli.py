@@ -329,12 +329,12 @@ def init_cmd(briefing, name, dest):
 init = init_cmd
 
 
-# --- T-22: implement + task show ----------------------------------------
+# --- T-21: task -----------------------------------------------------------
 
 
-@click.group("task")
+@main.group("task")
 def task_cmd():
-    """Show and manage task status (T-22)."""
+    """Show and manage task status (T-21)."""
 
 
 @task_cmd.command("show")
@@ -370,7 +370,10 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Files: {', '.join(result['files'])}")
 
 
-@click.group("implement")
+# --- T-22: implement ------------------------------------------------------
+
+
+@main.group("implement")
 def implement_cmd():
     """Implement tasks from the plan (T-22)."""
 
@@ -596,11 +599,13 @@ def agent_skills():
         ("trama-aprovar", "Approval recording and verification (T-12)"),
         ("trama-quadro", "Kanban board management (T-13)"),
         ("trama-revisar", "Code review with security checklist (T-23)"),
+        ("trama-implementar", "Task implementation scaffolds"),
+        ("trama-agente", "Agent orchestration & workflow"),
     ]
 
     click.echo("Available Trama skills for agents:")
     for skill, desc in skills:
-        click.echo(f"  {skill:<20} {desc}")
+        click.echo(f"  {skill:<25} {desc}")
     click.echo(
         '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
     )
