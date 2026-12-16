@@ -3,7 +3,7 @@ name: trama-implementar
 description: Implements tasks from a plan by generating file scaffolds. Use after planning to turn task IDs into physical files with proper MVC structure.
 argument-hint: "[task ID]"
 disable-model-invocation: true
-allowed-tools: Bash(uv run trama implement *), Bash(uv run trama task show *), Read, Glob
+allowed-tools: Bash(uv run trama implement *), Bash(uv run trama task show *), Bash(uv run trama board move *), Bash(uv run trama validate *), Bash(uv run trama review run *), Bash(uv run trama review show *), Read, Glob
 ---
 
 1. Load the plan file from `docs/plans/<spec-name>.json`. If not found, list available plans with `trama plan list`.
