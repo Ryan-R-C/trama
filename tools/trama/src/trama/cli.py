@@ -370,34 +370,34 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Files: {', '.join(result['files'])}")
 
 
-    @task_cmd.command("list")
-    @click.option(
-        "--plan",
-        "plan_path",
-        required=True,
-        type=click.Path(exists=True),
-        help="Path to plan file",
-    )
-    @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
-    def task_list(plan_path, board_path):
-        """List all tasks in a plan with their status."""
-        import json
+@task_cmd.command("list")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+def task_list(plan_path, board_path):
+    """List all tasks in a plan with their status."""
+    import json
 
-        from trama.contracts.plan import Plan
-        from trama.implementar import show_task_status
+    from trama.contracts.plan import Plan
+    from trama.implementar import show_task_status
 
-        plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
-        board_file = Path(board_path)
+    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    board_file = Path(board_path)
 
-        for task in plan.tasks:
-            result = show_task_status(
-                task.id, plan, board_file if board_file.exists() else None
-            )
-            status = result.get("status", "unknown")
-            click.echo(f"[{task.id}] {task.title} — {status}")
+    for task in plan.tasks:
+        result = show_task_status(
+            task.id, plan, board_file if board_file.exists() else None
+        )
+        status = result.get("status", "unknown")
+        click.echo(f"[{task.id}] {task.title} — {status}")
 
 
-    # --- T-22: implement ------------------------------------------------------
+# --- T-22: implement ------------------------------------------------------
 
 
 @main.group("implement")
