@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "projects": {
+    "Geral": {
+      "name": "Geral",
+      "description": "Chats sem assunto específico",
+      "chats": [
+        "chat-003"
+      ],
+      "files": []
+    },
+    "Desenvolvimento": {
+      "name": "Desenvolvimento",
+      "description": "Projetos de desenvolvimento de software",
+      "chats": [
+        "chat-001",
+        "chat-002"
+      ],
+      "files": []
+    },
+    "Pesquisa": {
+      "name": "Pesquisa",
+      "description": "Pesquisa e análise de dados",
+      "chats": [],
+      "files": []
+    }
+  },
+  "next_chat_id": 4
+}
