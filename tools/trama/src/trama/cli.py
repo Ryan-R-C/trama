@@ -370,7 +370,34 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Files: {', '.join(result['files'])}")
 
 
-# --- T-22: implement ------------------------------------------------------
+    @task_cmd.command("list")
+    @click.option(
+        "--plan",
+        "plan_path",
+        required=True,
+        type=click.Path(exists=True),
+        help="Path to plan file",
+    )
+    @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+    def task_list(plan_path, board_path):
+        """List all tasks in a plan with their status."""
+        import json
+
+        from trama.contracts.plan import Plan
+        from trama.implementar import show_task_status
+
+        plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+        board_file = Path(board_path)
+
+        for task in plan.tasks:
+            result = show_task_status(
+                task.id, plan, board_file if board_file.exists() else None
+            )
+            status = result.get("status", "unknown")
+            click.echo(f"[{task.id}] {task.title} — {status}")
+
+
+    # --- T-22: implement ------------------------------------------------------
 
 
 @main.group("implement")
@@ -724,6 +751,23 @@ def project_generalize():
     ensure_general_project(projects)
     save_projects(projects)
     click.echo("✅ Projects synchronized with General project")
+
+
+@project_cmd.command("add-files")
+@click.argument("project")
+@click.argument("files", nargs=-1)
+def project_add_files(project, files):
+    """Add files to a project (associates files with chats in that project)."""
+    from trama.projects import add_files_to_project
+
+    try:
+        add_files_to_project(project, list(files))
+        click.echo(f"✅ Files added to {project}:")
+        for f in files:
+            click.echo(f"   - {f}")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

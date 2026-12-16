@@ -16,7 +16,14 @@
         "chat-001",
         "chat-002"
       ],
-      "files": []
+      "files": [
+        "src/main.py",
+        "requirements.txt",
+        "tests/test_main.py",
+        "src/api.py",
+        "README.md",
+        "config.yaml"
+      ]
     },
     "Pesquisa": {
       "name": "Pesquisa",
