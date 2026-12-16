@@ -42,14 +42,16 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 
 ### 3. Monitor & Collect
 
-- Check agent outputs in terminal/tmux
-- For worktree agents: `cd <worktree> && git diff`
-- Aggregate results, resolve conflicts, run tests
+45|- Check agent outputs in terminal/tmux
+46|- **Wait for agents**: `trama agent wait` (monitors hermes processes)
+47|- For worktree agents: `cd <worktree> && git diff`
+48|- Aggregate results, resolve conflicts, run tests
 
 ### 4. Validate & Approve
 
 - Run `trama verify-approvals` on any approvals created
-- Use `trama review <task_id>` for code review findings
+- Run \`trama review run <task_id>\` for code review findings
+- Use \`trama agent wait\` to wait for background review agents
 - Move board cards: `trama board move <card> <column>`
 
 ## Agent Skill Mapping
