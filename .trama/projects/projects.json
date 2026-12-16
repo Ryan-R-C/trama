@@ -4,33 +4,17 @@
     "Geral": {
       "name": "Geral",
       "description": "Chats sem assunto específico",
-      "chats": [
-        "chat-003"
-      ],
+      "chats": [],
       "files": []
     },
-    "Desenvolvimento": {
-      "name": "Desenvolvimento",
-      "description": "Projetos de desenvolvimento de software",
+    "Hey, tell me about yourself!": {
+      "name": "Hey, tell me about yourself!",
+      "description": "Chats sobre Hey, tell me about yourself!",
       "chats": [
-        "chat-001",
-        "chat-002"
+        "local-5f350cfd232f5e9e8ee24197453fcb91af57050b700e83ac7dc6d6716fb2074f"
       ],
-      "files": [
-        "src/main.py",
-        "requirements.txt",
-        "tests/test_main.py",
-        "src/api.py",
-        "README.md",
-        "config.yaml"
-      ]
-    },
-    "Pesquisa": {
-      "name": "Pesquisa",
-      "description": "Pesquisa e análise de dados",
-      "chats": [],
       "files": []
     }
   },
-  "next_chat_id": 4
+  "next_chat_id": 2
 }

@@ -32,6 +32,8 @@ class Project:
 
 PROJECTS_FILE = Path(".trama/projects/projects.json")
 HERMES_CACHE_DIR = Path.home() / "AppData" / "Local" / "hermes" / "cache" / "pruned"
+HERMES_PRIMARY_CACHE = Path.home() / "AppData" / "Local" / "hermes" / "cache"
+HERMES_PROFILE_DIR = Path.home() / "AppData" / "Local" / "hermes" / "profiles"
 
 
 def load_projects() -> dict[str, Project]:
@@ -236,66 +238,68 @@ def scan_chats_from_sessions() -> list[Chat]:
 
 
 def scan_hermes_profile_chats() -> list[Chat]:
-    """Scan chats from Hermes profile databases."""
+    """Scan chats from Hermes profile databases (messages table)."""
     chats = []
     
-    # Check default profile location
-    profile_dir = Path.home() / "AppData" / "Local" / "hermes" / "profiles"
-    
-    if not profile_dir.exists():
+    if not HERMES_PROFILE_DIR.exists():
         return chats
     
-    for profile_subdir in profile_dir.iterdir():
+    for profile_subdir in HERMES_PROFILE_DIR.iterdir():
         if not profile_subdir.is_dir():
             continue
         
-        # Look for state.db or sessions
-        for db_file in profile_subdir.glob("state.db*"):
-            try:
-                import sqlite3
+        # Look for state.db
+        db_file = profile_subdir / "state.db"
+        if not db_file.exists():
+            continue
+        
+        try:
+            import sqlite3
+            
+            conn = sqlite3.connect(str(db_file), timeout=5.0)
+            conn.execute("PRAGMA busy_timeout=5000")
+            cursor = conn.cursor()
+            
+            # Check if messages table exists
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='messages'")
+            if not cursor.fetchone():
+                conn.close()
+                continue
+            
+            # Get unique sessions with their first user message as subject
+            cursor.execute("""
+                SELECT session_id, content, MIN(timestamp) as first_msg_time
+                FROM messages 
+                WHERE role = 'user' 
+                GROUP BY session_id
+                ORDER BY first_msg_time
+            """)
+            rows = cursor.fetchall()
+            
+            for row in rows:
+                chat_id = row[0]
+                first_content = row[1] if row[1] else ""
+                subject = _extract_subject_from_content(first_content)
                 
-                # Try to read without locking issues
-                conn = sqlite3.connect(str(db_file), timeout=5.0)
-                conn.execute("PRAGMA busy_timeout=5000")
-                
-                cursor = conn.cursor()
-                
-                # Try to get conversation data
-                for table in ['conversation', 'chat', 'sessions']:
-                    try:
-                        cursor.execute(f"SELECT rowid, * FROM {table} LIMIT 20")
-                        rows = cursor.fetchall()
-                        for row in rows:
-                            # Parse conversation data
-                            if len(row) >= 3:
-                                chat_id = str(row[0])
-                                title = str(row[1]) if row[1] else f"chat-{chat_id}"
-                                subject = str(row[2]) if row[2] else ""
-                                
-                                chat = Chat(
-                                    id=chat_id,
-                                    title=title,
-                                    subject=subject,
-                                    project="",
-                                    created_at=datetime.now().isoformat(),
-                                    files=[],
-                                    metadata={"table": table}
-                                )
-                                chats.append(chat)
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-            finally:
-                try:
-                    conn.close()
-                except Exception:
-                    pass
+                chat = Chat(
+                    id=chat_id,
+                    title=subject if subject else f"Chat {chat_id[:8]}",
+                    subject=subject,
+                    project="",
+                    created_at=datetime.now().isoformat(),
+                    files=[],
+                    metadata={"profile": profile_subdir.name, "first_message": first_content[:200]}
+                )
+                chats.append(chat)
+            
+            conn.close()
+        except Exception as e:
+            pass
     
     return chats
 
 
-def scan_hermes_profile_chats() -> list[Chat]:
+def partition_chats() -> dict[str, list[str]]:
     """Partition chats by subject/topic into projects."""
     # Scan all available chats
     chats = scan_hermes_profile_chats() or scan_chats_from_sessions()
@@ -316,6 +320,7 @@ def scan_hermes_profile_chats() -> list[Chat]:
                     chats=[],
                     files=[]
                 )
+                partitions[subject] = []
             projects[subject].chats.append(chat.id)
             partitions[subject].append(chat.id)
         else:
@@ -328,9 +333,29 @@ def scan_hermes_profile_chats() -> list[Chat]:
 
 
 def scan_project_files() -> dict[str, list[str]]:
-    """Scan project directories for associated files."""
+    """Scan project directories for associated files.
+    
+    Also scans Hermes chat transcripts in cache.
+    """
     project_files = {}
     projects = load_projects()
+    
+    # Scan exported chat transcripts
+    export_dir = HERMES_CACHE_DIR / "chat_transcripts"
+    transcript_files = {}
+    
+    if export_dir.exists():
+        for transcript_file in export_dir.glob("*.json"):
+            try:
+                data = json.loads(transcript_file.read_text(encoding="utf-8"))
+                chat_id = data.get("chat_id", "")
+                subject = data.get("subject", "")
+                project_name = subject if subject else "Geral"
+                if project_name not in transcript_files:
+                    transcript_files[project_name] = []
+                transcript_files[project_name].append(str(transcript_file.relative_to(HERMES_CACHE_DIR)))
+            except (json.JSONDecodeError, KeyError):
+                continue
     
     for project_name, project in projects.items():
         files = []
@@ -353,9 +378,77 @@ def scan_project_files() -> dict[str, list[str]]:
                 
                 project.files.extend(files)
         
+        # Add transcript files for this project
+        if project_name in transcript_files:
+            project.files.extend(transcript_files[project_name])
+        
         project_files[project_name] = project.files
-    
+
     return project_files
+
+
+def export_chats_to_files() -> dict[str, str]:
+    """Export chats to JSON files in Hermes cache and return mapping of chat_id to file.
+    
+    This creates human-readable transcript files for each chat, stored in the Hermes cache.
+    """
+    import sqlite3
+    
+    chat_files = {}
+    chats = scan_hermes_profile_chats()
+    
+    # Create export directory in Hermes cache
+    export_dir = HERMES_CACHE_DIR / "chat_transcripts"
+    export_dir.mkdir(exist_ok=True)
+    
+    for chat in chats:
+        # Get messages for this chat from the database
+        if "profile" in chat.metadata:
+            profile_dir = HERMES_PROFILE_DIR / chat.metadata["profile"]
+            db_file = profile_dir / "state.db"
+            
+            if db_file.exists():
+                try:
+                    conn = sqlite3.connect(str(db_file), timeout=5.0)
+                    cursor = conn.cursor()
+                    
+                    # Get all messages for this chat
+                    cursor.execute("""
+                        SELECT role, content, timestamp 
+                        FROM messages 
+                        WHERE session_id = ? 
+                        ORDER BY timestamp
+                    """, (chat.id,))
+                    messages = cursor.fetchall()
+                    
+                    # Build transcript data
+                    transcript = {
+                        "chat_id": chat.id,
+                        "title": chat.title,
+                        "subject": chat.subject,
+                        "project": chat.project,
+                        "created_at": chat.created_at,
+                        "messages": [
+                            {
+                                "role": msg[0],
+                                "content": msg[1],
+                                "timestamp": msg[2]
+                            }
+                            for msg in messages
+                        ]
+                    }
+                    
+                    # Write to JSON file
+                    export_file = export_dir / f"{chat.id}.json"
+                    export_file.write_text(json.dumps(transcript, indent=2, ensure_ascii=False), encoding="utf-8")
+                    
+                    chat_files[chat.id] = str(export_file.relative_to(HERMES_CACHE_DIR))
+                    
+                    conn.close()
+                except Exception:
+                    continue
+    
+    return chat_files
 
 
 if __name__ == "__main__":
@@ -421,6 +514,12 @@ if __name__ == "__main__":
         print("Project files:")
         for name, f in files.items():
             print(f"  {name}: {len(f)} files")
+    
+    elif cmd == "export":
+        chat_files = export_chats_to_files()
+        print(f"Exported {len(chat_files)} chat transcripts:")
+        for chat_id, file_path in chat_files.items():
+            print(f"  {chat_id[:20]}... -> {file_path}")
     
     else:
         print(f"Unknown command: {cmd}")

@@ -817,6 +817,30 @@ def project_generalize():
     click.echo("✅ Projects synchronized with General project")
 
 
+@project_cmd.command("scan")
+def project_scan():
+    """Scan Hermes profiles for chats and partition into projects by subject."""
+    from trama.projects import scan_hermes_profile_chats, partition_chats
+
+    chats = scan_hermes_profile_chats()
+    click.echo(f"Found {len(chats)} chats")
+    partitions = partition_chats()
+    click.echo(f"Partitioned into {len(partitions)} projects:")
+    for name, chat_ids in partitions.items():
+        click.echo(f"  {name}: {len(chat_ids)} chats")
+
+
+@project_cmd.command("scan-files")
+def project_scan_files():
+    """Scan project directories for associated files."""
+    from trama.projects import scan_project_files
+
+    files = scan_project_files()
+    click.echo("Project files:")
+    for name, f in files.items():
+        click.echo(f"  {name}: {len(f)} files")
+
+
 @project_cmd.command("add-files")
 @click.argument("project")
 @click.argument("files", nargs=-1)
