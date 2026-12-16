@@ -1,64 +1,79 @@
-"""T-11: módulo plans.py — criação de planos (trama plan new).
-
-Critério: plano válido gerado a partir de um spec aprovado; cada tarefa
-em uma camada e com até 5 arquivos; um cartão por tarefa no quadro.
-"""
+"""T-11: plan tests."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from trama.contracts.plan import Plan
-from trama.contracts.spec import RegraNegocio, Spec
-from trama.plans import create_plan, next_plan_number, write_plan_file
+from trama.contracts.spec import BusinessRule, Spec
+from trama.plans import create_plan
 
 
-def _spec() -> Spec:
+def make_spec() -> Spec:
     return Spec(
-        briefing="Sistema de quadro Kanban com limite por coluna",
-        objetivos=["Limitar cartões por coluna", "Mostrar contagem"],
-        regras=[
-            RegraNegocio(
-                id="RN-01",
-                regra="Uma coluna com limite N não aceita o cartão N+1",
-                exemplo="limite 3 e 3 cartões; mover um quarto devolve erro",
-                teste_esperado="test_rn01_recusa_cartao_acima_do_limite",
-                origem="entrevista de 2026-12-12",
-            )
+        version=1,
+        briefing="briefing",
+        objectives=["criar app"],
+        rules=[
+            BusinessRule(
+                id="RN-001",
+                rule="regra 1",
+                example="exemplo 1",
+                expected_test="test_rn001",
+                source="briefing",
+            ),
+            BusinessRule(
+                id="RN-002",
+                rule="regra 2",
+                example="exemplo 2",
+                expected_test="test_rn002",
+                source="briefing",
+            ),
         ],
     )
 
 
-def test_next_plan_number_pads_and_increments(tmp_path: Path) -> None:
+def test_create_plan_from_spec(tmp_path):
+    spec = make_spec()
     plans_dir = tmp_path / "docs" / "plans"
-    plans_dir.mkdir(parents=True)
-    assert next_plan_number(plans_dir) == 1
-    (plans_dir / "001-limite.md").write_text("---\n---\n", encoding="utf-8")
-    assert next_plan_number(plans_dir) == 2
+    plan = create_plan(spec, plans_dir, title="Plano Teste")
+    assert len(plan.tasks) == 2
+    assert plan.tasks[0].id == "T-001-1"
+    assert plan.tasks[0].layer == "model"
+    assert len(plan.tasks[0].files) <= 5
+    assert plan.tasks[0].files == [
+        "app/models/regra-1.py",
+        "tests/models/test_regra-1.py",
+    ]
 
 
-def test_create_plan_builds_one_task_per_rn(tmp_path: Path) -> None:
-    plan = create_plan(_spec(), plans_dir=tmp_path)
-    assert isinstance(plan, Plan)
-    assert len(plan.tarefas) == len(_spec().regras)
-    assert plan.rn == ["RN-01"]
-    assert plan.spec_sha256 and len(plan.spec_sha256) == 64
+def test_plan_render_markdown(tmp_path):
+    from trama.plans import render_plan_markdown
+
+    spec = make_spec()
+    plans_dir = tmp_path / "docs" / "plans"
+    plan = create_plan(spec, plans_dir, title="Plano de Teste")
+    md = render_plan_markdown(plan)
+    assert "---\n" in md
+    assert "Plano de Teste" in md
+    assert "tasks:" in md
 
 
-def test_create_plan_task_respects_max_five_files(tmp_path: Path) -> None:
-    plan = create_plan(_spec(), plans_dir=tmp_path)
-    for task in plan.tarefas:
-        assert len(task.arquivos) <= 5, f"{task.id} excede 5 arquivos"
-        assert task.camada in {"model", "repository", "service", "controller", "view"}
+def test_plan_files_per_layer(tmp_path):
+    from trama.plans import create_plan
 
-
-def test_write_plan_file_frontmatter_passes_plan_model(tmp_path: Path) -> None:
-    import yaml
-
-    plan = create_plan(_spec(), plans_dir=tmp_path)
-    path = write_plan_file(plan, plans_dir=tmp_path)
-    assert path.is_file()
-    text = path.read_text(encoding="utf-8")
-    assert text.startswith("---\n")
-    data = yaml.safe_load(text.split("---", 2)[1])
-    assert Plan(**data).id == plan.id
+    spec = Spec(
+        version=1,
+        briefing="brief",
+        objectives=["obj"],
+        rules=[
+            BusinessRule(
+                id="RN-001",
+                rule="model rule",
+                example="example",
+                expected_test="test_model",
+                source="briefing",
+            ),
+        ],
+    )
+    plans_dir = tmp_path / "docs" / "plans"
+    plan = create_plan(spec, plans_dir, title="Plano")
+    assert plan.tasks[0].layer == "model"
+    assert plan.tasks[0].files[0].endswith(".py")

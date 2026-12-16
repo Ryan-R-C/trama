@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Hook: guarda-escopo (PreToolUse para Edit|Write) — T-14.
+"""Hook: scope_guard - PreToolUse for Edit|Write (T-14).
 
-Impede edições fora do escopo da tarefa aprovada. O escopo vem do
-arquivo de aprovação do plano (``.trama/approvals/``), gravado por
-``trama approve plano``: cada tarefa com seus ``arquivos`` permitidos.
+Prevents edits outside the approved task scope. The scope comes from the
+plan approval file (`.trama/approvals/`), recorded by `trama approve plan`:
+each task with its `files` permitted.
 
-Somente biblioteca padrão (hooks rodam em < 200 ms no projeto que
-usa a Trama, sem depender do pacote instalado).
+Only standard library (hooks run in < 200ms on the Trama project, without
+depending on the installed package).
 
-Entrada: JSON via stdin (tool_name, tool_input, cwd, session_id).
-Saída: exit 0 (permitir), 2 (bloquear com mensagem no stderr).
+Input: JSON via stdin (tool_name, tool_input, cwd, session_id).
+Output: exit 0 (allow), 2 (block with message in stderr).
 """
 
 import fnmatch
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Padrões que sempre passam (config, docs do fluxo).
+# Patterns that always pass (config, docs of the flow).
 ALWAYS_ALLOWED_PATTERNS = [
     r"\.claude/.*",
     r"\.trama/approvals/.*",
@@ -32,7 +32,7 @@ ALWAYS_ALLOWED_PATTERNS = [
     r"docs/plans/.*",
     r"docs/adr/.*",
     r"docs/reviews/.*",
-    r"docs/testes/.*",
+    r"docs/tests/.*",
     r"evals/.*",
     r"README\.md",
     r"CHANGELOG\.md",
@@ -48,7 +48,7 @@ def is_always_allowed(file_path: str) -> bool:
 
 
 def normalize_hash(path: Path) -> str:
-    """Hash SHA-256 normalizado (LF, sem espaços no fim das linhas)."""
+    """SHA-256 hash normalized (LF, no trailing spaces on lines)."""
     raw = path.read_bytes().decode("utf-8", errors="replace")
     raw = raw.replace("\r\n", "\n").replace("\r", "\n")
     normalized = "\n".join(line.rstrip() for line in raw.splitlines())
@@ -81,20 +81,20 @@ def extract_task_id_from_branch(branch: str) -> str | None:
 
 
 def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
-    """Aprovação de plano mais recente cuja tarefa bate (ou sem tarefa)."""
+    """Find latest plan approval matching the task (or with no task)."""
     approvals_dir = Path(cwd) / ".trama" / "approvals"
     if not approvals_dir.exists():
         return None
     candidates: list[tuple[str, dict[str, Any]]] = []
-    for file in approvals_dir.glob("plano-*.json"):
+    for file in approvals_dir.glob("plan-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("tipo") != "plano":
+        if data.get("type") != "plan":
             continue
-        if data.get("tarefa") in (None, "", task_id) or _approval_covers(data, task_id):
-            candidates.append((str(data.get("em", "")), data))
+        if data.get("task") in (None, "", task_id) or _approval_covers(data, task_id):
+            candidates.append((str(data.get("at", "")), data))
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
@@ -102,18 +102,18 @@ def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
 
 
 def _approval_covers(approval: dict[str, Any], task_id: str) -> bool:
-    return any(t.get("id") == task_id for t in approval.get("escopo_tarefas", []) or [])
+    return any(t.get("id") == task_id for t in approval.get("scope_tasks", []) or [])
 
 
 def allowed_globs_for_task(approval: dict[str, Any], task_id: str) -> list[str]:
-    """Globs da tarefa na aprovação; fallback: todos os arquivos do escopo."""
-    escopo = approval.get("escopo_tarefas") or []
-    for tarefa in escopo:
-        if tarefa.get("id") == task_id:
-            return list(tarefa.get("arquivos", []) or [])
+    """Globs from the task in the approval; fallback: all files in scope."""
+    scope = approval.get("scope_tasks") or []
+    for task in scope:
+        if task.get("id") == task_id:
+            return list(task.get("files", []) or [])
     globs: list[str] = []
-    for tarefa in escopo:
-        globs.extend(tarefa.get("arquivos", []) or [])
+    for task in scope:
+        globs.extend(task.get("files", []) or [])
     return globs
 
 
@@ -128,7 +128,7 @@ def main() -> None:
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        print("❌ Guarda-escopo: JSON inválido na entrada", file=sys.stderr)
+        print("❌ Scope guard: Invalid JSON in input", file=sys.stderr)
         sys.exit(2)
 
     tool_name = input_data.get("tool_name", "")
@@ -154,41 +154,41 @@ def main() -> None:
 
     branch = get_current_branch(cwd)
     if not branch:
-        print("❌ Guarda-escopo: não foi possível determinar a branch atual.", file=sys.stderr)
+        print("❌ Scope guard: Could not determine current branch.", file=sys.stderr)
         sys.exit(2)
     task_id = extract_task_id_from_branch(branch)
     if not task_id:
-        print(f"❌ Guarda-escopo: branch '{branch}' não segue o padrão de tarefa (t-NNN-N-nome).", file=sys.stderr)
-        print("   Crie a branch da tarefa antes de editar código em app/.", file=sys.stderr)
+        print(f"❌ Scope guard: Branch '{branch}' does not follow task pattern (t-NNN-N-name).", file=sys.stderr)
+        print("   Create the task branch before editing code in app/.", file=sys.stderr)
         sys.exit(2)
 
     approval = find_plan_approval(task_id, cwd)
     if not approval:
-        print(f"❌ Guarda-escopo: nenhuma aprovação de plano válida para a tarefa {task_id}.", file=sys.stderr)
-        print("   Aprove o plano com: /trama-aprovar plano docs/plans/NNN-slug.md", file=sys.stderr)
+        print(f"❌ Scope guard: No valid plan approval for task {task_id}.", file=sys.stderr)
+        print("   Approve the plan with: trama approve plan docs/plans/NNN-slug.md", file=sys.stderr)
         sys.exit(2)
 
-    plan_rel = approval.get("documento", "")
+    plan_rel = approval.get("document", "")
     if plan_rel:
         plan_path = Path(cwd) / plan_rel
         if plan_path.exists() and normalize_hash(plan_path) != approval.get("sha256", ""):
-            print("❌ Guarda-escopo: o plano foi modificado após a aprovação (hash não confere).", file=sys.stderr)
-            print(f"   Reaprove o plano com: /trama-aprovar plano {plan_rel}", file=sys.stderr)
+            print("❌ Scope guard: Plan was modified after approval (hash mismatch).", file=sys.stderr)
+            print(f"   Re-approve the plan with: trama approve plan {plan_rel}", file=sys.stderr)
             sys.exit(2)
 
     allowed = allowed_globs_for_task(approval, task_id)
     if not allowed:
-        print("❌ Guarda-escopo: aprovação sem escopo de arquivos (reprove o plano).", file=sys.stderr)
+        print("❌ Scope guard: Approval without file scope (re-approve the plan).", file=sys.stderr)
         sys.exit(2)
     if path_matches_globs(rel, allowed):
         sys.exit(0)
 
-    print(f"❌ Guarda-escopo: edição bloqueada para '{rel}'.", file=sys.stderr)
-    print(f"   Tarefa: {task_id}", file=sys.stderr)
-    print("   Arquivos permitidos no plano:", file=sys.stderr)
+    print(f"❌ Scope guard: Edit blocked for '{rel}'.", file=sys.stderr)
+    print(f"   Task: {task_id}", file=sys.stderr)
+    print("   Allowed files in plan:", file=sys.stderr)
     for glob in sorted(set(allowed)):
         print(f"     - {glob}", file=sys.stderr)
-    print("   Para editar este arquivo, atualize o plano e reaprove com /trama-aprovar.", file=sys.stderr)
+    print("   To edit this file, update the plan and re-approve with trama approve.", file=sys.stderr)
     sys.exit(2)
 
 

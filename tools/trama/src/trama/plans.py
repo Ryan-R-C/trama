@@ -1,9 +1,10 @@
-"""T-11: criação de planos (docs/plans/NNN-slug.md).
+"""T-11: plan creation (docs/plans/NNN-slug.md).
 
-Um plano nasce do spec aprovado: o hash do spec vai para o frontmatter,
-cada RN vira uma tarefa de uma única camada com até 5 arquivos (glob
-aceito) e um nome de teste por RN. O corpo explica o contexto em até
-uma página; a lista ``arquivos`` é o que o hook de escopo libera.
+A plan comes from an approved spec: the spec hash goes to frontmatter,
+each RN becomes a task with a single layer, up to 5 files (glob
+accepted) and an expected test name per RN. The body explains context
+in at most one page; the ``files`` list is what the scope hook allows
+for editing.
 """
 
 from __future__ import annotations
@@ -15,11 +16,11 @@ from pathlib import Path
 from trama.contracts.plan import Plan, Task
 from trama.contracts.spec import Spec
 
-MAX_ARQUIVOS_POR_TAREFA = 5
-CAMADAS = ["model", "repository", "service", "controller", "view"]
+MAX_FILES_PER_TASK = 5
+LAYERS = ["model", "repository", "service", "controller", "view"]
 
-# Molde de arquivos por camada (convenção fastapi-mvc do roadmap).
-ARQUIVOS_POR_CAMADA = {
+# File templates per layer (fastapi-mvc convention from roadmap).
+FILES_PER_LAYER = {
     "model": ["app/models/{slug}.py", "tests/models/test_{slug}.py"],
     "repository": ["app/repositories/{slug}_repository.py"],
     "service": [
@@ -32,7 +33,7 @@ ARQUIVOS_POR_CAMADA = {
 
 
 def next_plan_number(plans_dir: Path) -> int:
-    """Próximo número NNN com base nos planos existentes (001-vira-002)."""
+    """Next plan number NNN based on existing plans (001 -> 002)."""
     if not plans_dir.exists():
         return 1
     highest = 0
@@ -45,58 +46,58 @@ def next_plan_number(plans_dir: Path) -> int:
 
 def _slugify(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return slug or "plano"
+    return slug or "plan"
 
 
-def _sha256_documento(texto: str) -> str:
-    """Hash SHA-256 do documento normalizado (LF, sem espaços no fim da linha)."""
+def _sha256_document(texto: str) -> str:
+    """SHA-256 hash of normalized document (LF, no trailing spaces)."""
     normalized = "\n".join(line.rstrip() for line in texto.splitlines())
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def _slug_da_regra(rn_id: str, regra: str) -> str:
-    palavras = re.sub(r"[^a-z0-9\s]", "", regra.lower()).split()[:4]
-    return _slugify("_".join(palavras)) or rn_id.lower()
+def _slug_from_rule(rn_id: str, rule: str) -> str:
+    words = re.sub(r"[^a-z0-9\s]", "", rule.lower()).split()[:4]
+    return _slugify("_".join(words)) or rn_id.lower()
 
 
-def create_plan(spec: Spec, plans_dir: Path, titulo: str = "") -> Plan:
-    """Gera um Plan válido a partir de um Spec aprovado.
+def create_plan(spec: Spec, plans_dir: Path, title: str = "") -> Plan:
+    """Generate a valid Plan from an approved Spec.
 
-    Uma tarefa por regra de negócio, na primeira camada cujo molde cabe
-    no limite de arquivos; o hash do spec vem do JSON canônico (o mesmo
-    que ``trama validate`` usaria).
+    One task per business rule, in the first layer where the file mold
+    fits within the file limit; the spec hash comes from the JSON
+    canonical (same that ``trama validate`` would use).
     """
     numero = next_plan_number(plans_dir)
-    spec_hash = _sha256_documento(spec.model_dump_json())
+    spec_hash = _sha256_document(spec.model_dump_json())
 
-    tarefas: list[Task] = []
-    for i, rn in enumerate(spec.regras, 1):
-        camada = CAMADAS[min(i - 1, len(CAMADAS) - 1)]
-        slug = _slug_da_regra(rn.id, rn.regra)
-        arquivos = [a.format(slug=slug) for a in ARQUIVOS_POR_CAMADA[camada]]
-        tarefas.append(
+    tasks: list[Task] = []
+    for i, rn in enumerate(spec.rules, 1):
+        layer = LAYERS[min(i - 1, len(LAYERS) - 1)]
+        slug = _slug_from_rule(rn.id, rn.rule)
+        files = [a.format(slug=slug) for a in FILES_PER_LAYER[layer]]
+        tasks.append(
             Task(
                 id=f"T-{numero:03d}-{i}",
-                titulo=rn.regra,
-                camada=camada,
-                arquivos=arquivos[:MAX_ARQUIVOS_POR_TAREFA],
-                aceite=[rn.exemplo],
-                testes=[rn.teste_esperado],
+                title=rn.rule,
+                layer=layer,
+                files=files[:MAX_FILES_PER_TASK],
+                acceptance=[rn.example],
+                tests=[rn.expected_test],
             )
         )
 
     return Plan(
         id=f"{numero:03d}",
-        titulo=titulo or spec.objetivos[0],
+        title=title or spec.objectives[0],
         spec_sha256=spec_hash,
-        rn=[rn.id for rn in spec.regras],
-        tarefas=tarefas,
-        riscos=[],
+        rn=[rn.id for rn in spec.rules],
+        tasks=tasks,
+        risks=[],
     )
 
 
-def render_plan_markdown(plan: Plan, contexto: str = "") -> str:
-    """Serializa o plano em Markdown com frontmatter YAML (formato T-06)."""
+def render_plan_markdown(plan: Plan, context: str = "") -> str:
+    """Serialize plan to Markdown with YAML frontmatter (T-06 format)."""
     from io import StringIO
 
     import yaml
@@ -104,17 +105,17 @@ def render_plan_markdown(plan: Plan, contexto: str = "") -> str:
     data = plan.model_dump(exclude_none=True)
     buf = StringIO()
     yaml.safe_dump(data, buf, sort_keys=False, allow_unicode=True, width=88)
-    corpo = contexto.strip() or (
-        f"# Plano {plan.id} — {plan.titulo}\n\n"
-        "Cada tarefa toca uma única camada e declara os arquivos permitidos — "
-        "glob aceito. É essa lista que o hook de escopo libera para edição."
+    body = context.strip() or (
+        f"# Plan {plan.id} — {plan.title}\n\n"
+        f"Each task covers a single layer and declares the allowed files — "
+        f"glob accepted. This is the list that the scope hook allows for editing."
     )
-    return f"---\n{buf.getvalue()}---\n\n{corpo}\n"
+    return f"---\n{buf.getvalue()}---\n\n{body}\n"
 
 
-def write_plan_file(plan: Plan, plans_dir: Path, contexto: str = "") -> Path:
-    """Grava docs/plans/NNN-slug.md e devolve o caminho."""
+def write_plan_file(plan: Plan, plans_dir: Path, context: str = "") -> Path:
+    """Write docs/plans/NNN-slug.md and return the path."""
     plans_dir.mkdir(parents=True, exist_ok=True)
-    path = plans_dir / f"{plan.id}-{_slugify(plan.titulo)}.md"
-    path.write_text(render_plan_markdown(plan, contexto), encoding="utf-8")
+    path = plans_dir / f"{plan.id}-{_slugify(plan.title)}.md"
+    path.write_text(render_plan_markdown(plan, context), encoding="utf-8")
     return path

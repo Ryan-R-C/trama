@@ -37,7 +37,7 @@ def validate(doc_type, file_path):
         if path.suffix in [".yaml", ".yml"]:
             data = yaml.safe_load(text)
         elif text.lstrip().startswith("---"):
-            # Plano em Markdown: o contrato vive no frontmatter YAML (T-06).
+            # Plan in Markdown: contract lives in YAML frontmatter (T-06).
             fm = text.split("---", 2)[1]
             data = yaml.safe_load(fm)
         else:
@@ -65,12 +65,12 @@ def gen_schemas_cmd():
         click.echo(f"✅ schema written: {path}")
 
 
-# --- T-11: plano ---------------------------------------------------------
+# --- T-11: plan -----------------------------------------------------------
 
 
 @main.group("plan")
 def plan_cmd():
-    """Planos de tarefas (docs/plans/)."""
+    """Task plans (docs/plans/)."""
 
 
 @plan_cmd.command("new")
@@ -79,43 +79,43 @@ def plan_cmd():
     "spec_path",
     required=True,
     type=click.Path(exists=True),
-    help="Spec aprovado (JSON) a partir do qual gerar o plano",
+    help="Approved spec (JSON) to generate plan from",
 )
-@click.option("--title", "titulo", default="", help="Título do plano")
+@click.option("--title", "title", default="", help="Plan title")
 @click.option(
-    "--plans-dir", default="docs/plans", type=click.Path(), help="Diretório dos planos"
+    "--plans-dir", default="docs/plans", type=click.Path(), help="Plans directory"
 )
-def plan_new(spec_path, titulo, plans_dir):
-    """Gerar um plano válido a partir de um spec aprovado (T-11)."""
+def plan_new(spec_path, title, plans_dir):
+    """Generate a valid plan from an approved spec (T-11)."""
     from trama.plans import create_plan, write_plan_file
 
     spec = Spec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
     plans = Path(plans_dir)
-    plan = create_plan(spec, plans_dir=plans, titulo=titulo)
+    plan = create_plan(spec, plans_dir=plans, title=title)
     path = write_plan_file(plan, plans_dir=plans)
-    click.echo(f"✅ plano criado: {path}")
-    click.echo(f"   {len(plan.tarefas)} tarefas, RN: {', '.join(plan.rn)}")
+    click.echo(f"✅ plan created: {path}")
+    click.echo(f"   {len(plan.tasks)} tasks, RN: {', '.join(plan.rn)}")
 
 
-# --- T-12: aprovações ----------------------------------------------------
+# --- T-12: approvals ------------------------------------------------------
 
 
 @main.group("approvals")
 def approvals_cmd():
-    """Estado das aprovações (fonte do que as skills injetam via `!`)."""
+    """Approval status (source for what skills inject via `!`)."""
 
 
 @approvals_cmd.command("status")
-@click.argument("tipo", type=click.Choice(["spec", "plano", "pr"]))
+@click.argument("type", type=click.Choice(["spec", "plan", "pr"]))
 @click.option(
     "--root",
     "root_path",
     default=".",
     type=click.Path(exists=True),
-    help="Raiz do repositório",
+    help="Repository root",
 )
-def approvals_status(tipo, root_path):
-    """Estado da aprovação mais recente de TIPO: válida, inválida ou nenhuma."""
+def approvals_status(type, root_path):
+    """Status of latest approval of TYPE: valid, invalid, or none."""
     import json
 
     from trama.approvals import APPROVALS_DIR, compute_document_hash
@@ -123,73 +123,80 @@ def approvals_status(tipo, root_path):
     root = Path(root_path)
     approvals_dir = root / APPROVALS_DIR
     if not approvals_dir.exists():
-        click.echo("nenhuma aprovação registrada")
+        click.echo("no approvals registered")
         return
     candidates: list[tuple[str, dict]] = []
-    for file in approvals_dir.glob(f"{tipo}-*.json"):
+    for file in approvals_dir.glob(f"{type}-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("tipo") == tipo:
-            candidates.append((data.get("em", ""), data))
+        # Support both old Portuguese and new English field names
+        if data.get("type") == type or data.get("tipo") == type:
+            candidates.append((data.get("at", ""), data))
     if not candidates:
-        click.echo("nenhuma aprovação registrada")
+        click.echo("no approvals registered")
         return
     candidates.sort(key=lambda item: item[0], reverse=True)
-    _em, data = candidates[0]
-    doc_path = root / data.get("documento", "")
-    if doc_path.exists() and compute_document_hash(doc_path) == data.get("sha256"):
+    _at, data = candidates[0]
+    doc_path = root / (data.get("document") or data.get("documento", ""))
+    if doc_path.exists() and compute_document_hash(doc_path) == (data.get("sha256")):
         click.echo(
-            f"válida — {data.get('documento')} aprovado por {data.get('aprovado_por')}"
+            f"valid — {data.get('document', data.get('documento', ''))} "
+            f"approved by {data.get('approved_by', data.get('aprovado_por', ''))}"
         )
     else:
-        click.echo(f"inválida — {data.get('documento')} mudou depois da aprovação")
+        change_msg = (
+            "changed after approval" if not doc_path.exists() else "hash mismatch"
+        )
+        click.echo(
+            f"invalid — {data.get('document', data.get('documento', ''))} {change_msg}"
+        )
 
 
 @main.command("approve")
-@click.argument("tipo", type=click.Choice(["spec", "plano", "pr"]))
-@click.argument("documento", type=click.Path(exists=True))
+@click.argument("type", type=click.Choice(["spec", "plan", "pr"]))
+@click.argument("document", type=click.Path(exists=True))
 @click.option(
     "--by",
-    "aprovado_por",
+    "approved_by",
     default="",
-    help="Nome e e-mail do aprovador (padrão: git config)",
+    help="Approver name and email (default: git config)",
 )
 @click.option(
     "--origin",
-    "origem",
+    "origin",
     default="local",
     type=click.Choice(["local", "github-label", "runner"]),
-    help="Origem da aprovação",
+    help="Approval origin",
 )
-@click.option("--note", "observacoes", default="", help="Observações")
-def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
-    """Registrar uma aprovação humana (T-12, RN-503)."""
+@click.option("--note", "notes", default="", help="Notes")
+def approve_cmd(type, document, approved_by, origin, notes):
+    """Record a human approval (T-12, RN-503)."""
     from trama.approvals import _git_config_approver, record_approval
 
-    doc_path = Path(documento).resolve()
+    doc_path = Path(document).resolve()
     root = Path.cwd()
     try:
         rel = doc_path.relative_to(root).as_posix()
     except ValueError:
         rel = doc_path.as_posix()
-    aprovado_por = aprovado_por or _git_config_approver(root)
-    if not aprovado_por:
+    approved_by = approved_by or _git_config_approver(root)
+    if not approved_by:
         click.echo(
-            "❌ aprovador desconhecido: passe --by ou configure git user.name/user.email",
+            "❌ Unknown approver: pass --by or configure git user.name/user.email",
             err=True,
         )
         sys.exit(1)
     path = record_approval(
         root=root,
-        tipo=tipo,
-        documento=rel,
-        aprovado_por=aprovado_por,
-        origem=origem,
-        observacoes=observacoes,
+        type=type,
+        document=rel,
+        approved_by=approved_by,
+        origin=origin,
+        notes=notes,
     )
-    click.echo(f"✅ aprovação registrada: {path}")
+    click.echo(f"✅ approval recorded: {path}")
 
 
 @main.command("verify-approvals")
@@ -198,10 +205,10 @@ def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
     "root_path",
     default=".",
     type=click.Path(exists=True),
-    help="Raiz do repositório",
+    help="Repository root",
 )
 def verify_approvals_cmd(root_path):
-    """Conferir aprovações: hash bate e autor do commit não é bot (T-12)."""
+    """Check approvals: hash matches and commit author isn't bot (T-12)."""
     from trama.approvals import verify_approvals
 
     problems = verify_approvals(Path(root_path))
@@ -209,15 +216,15 @@ def verify_approvals_cmd(root_path):
         for problem in problems:
             click.echo(f"❌ {problem}", err=True)
         sys.exit(1)
-    click.echo("✅ todas as aprovações válidas")
+    click.echo("✅ all approvals valid")
 
 
-# --- T-13: quadro --------------------------------------------------------
+# --- T-13: board ----------------------------------------------------------
 
 
 @main.group("board")
 def board_cmd():
-    """Quadro Kanban (.trama/board.json) — só se move por aqui (T-13)."""
+    """Kanban board (.trama/board.json) — only move via here (T-13)."""
 
 
 @board_cmd.command("init")
@@ -226,15 +233,15 @@ def board_cmd():
     "board_path",
     default=".trama/board.json",
     type=click.Path(),
-    help="Caminho do quadro",
+    help="Board path",
 )
 def board_init(board_path):
-    """Criar o quadro inicial com as 7 colunas."""
+    """Create initial board with the 7 columns."""
     from trama.board import init_board
 
     path = Path(board_path)
     init_board(path)
-    click.echo(f"✅ quadro inicializado: {path}")
+    click.echo(f"✅ initial board created: {path}")
 
 
 @board_cmd.command("show")
@@ -242,120 +249,181 @@ def board_init(board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_show(board_path):
-    """Mostrar o quadro por coluna."""
+    """Show the board by column."""
     from trama.board import load_board
 
     board = load_board(Path(board_path))
-    for col in board.colunas:
-        cards = [c for c in board.cartoes if c.coluna == col]
+    for col in board.columns:
+        cards = [c for c in board.cards if c.column == col]
         click.echo(f"\n{col} ({len(cards)})")
         for card in cards:
-            click.echo(f"  [{card.id}] {card.titulo}")
+            click.echo(f"  [{card.id}] {card.title}")
 
 
 @board_cmd.command("move")
 @click.argument("card_id")
-@click.argument("para")
+@click.argument("to")
 @click.option(
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
-def board_move(card_id, para, board_path):
-    """Mover um cartão um passo para a frente (confere a tabela)."""
+def board_move(card_id, to, board_path):
+    """Move a card one step forward (checks the table)."""
     from trama.board import BoardError, move_card
 
     try:
-        card = move_card(Path(board_path), card_id, para)
+        card = move_card(Path(board_path), card_id, to)
     except BoardError as e:
         click.echo(f"❌ {e}", err=True)
         sys.exit(1)
-    click.echo(f"✅ {card.id} → {card.coluna}")
+    click.echo(f"✅ {card.id} → {card.column}")
 
 
 @board_cmd.command("add")
-@click.option("--title", "titulo", required=True, help="Título do cartão")
+@click.option("--title", "title", required=True, help="Card title")
 @click.option(
     "--plan",
-    "plano",
+    "plan",
     required=True,
     type=click.Path(exists=True),
-    help="Caminho do plano",
+    help="Plan path",
 )
 @click.option(
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
-def board_add(titulo, plano, board_path):
-    """Criar um cartão (um por tarefa ao montar o plano)."""
+def board_add(title, plan, board_path):
+    """Create a card (one per task when building the plan)."""
     from trama.board import create_card
 
-    card = create_card(Path(board_path), titulo=titulo, plano=plano)
-    click.echo(f"✅ cartão criado: {card.id} (Ideias) — {card.titulo}")
+    card = create_card(Path(board_path), title=title, plan=plan)
+    click.echo(f"✅ card created: {card.id} (Ideas) — {card.title}")
 
 
 @main.command()
 @click.option("--briefing", required=True, help="Path to briefing markdown file")
-@click.option("--name", default="MinhaAplicacao", help="Nome do projeto")
-@click.option("--dest", default="src/minha_app", help="Diretorio de saida")
-def init(briefing, name, dest):
-    """Gerar o esqueleto completo do projeto a partir de um briefing.
+@click.option("--name", default="MyApplication", help="Project name")
+@click.option("--dest", default="src/my_app", help="Output directory")
+def init_cmd(briefing, name, dest):
+    """Generate complete project skeleton from a briefing.
 
     Flow:
-    1. Validar briefing
-    2. Gerar spec a partir do briefing
-    3. Gerar plano a partir do spec
-    4. Gerar skeleton fastapi-mvc
-    5. Criar estrutura de quadros kanban
+    1. Validate briefing
+    2. Generate spec from briefing
+    3. Generate plan from spec
+    4. Generate fastapi-mvc skeleton
+    5. Create Kanban board structure
     """
-    from trama.skills.trama_arquitetura import generate_skeleton
-    from trama.skills.trama_entrevista import extract_spec_from_briefing
-    from trama.skills.trama_plano import generate_plan
-    from trama.skills.trama_quadro import init_board
+    from trama.init_project import init_project
 
-    briefing_path = Path(briefing).resolve()
-
-    # Step 1: Extrair spec do briefing
-    click.echo("📝 Step 1/5: Extraindo especificação do briefing...")
-    spec = extract_spec_from_briefing(briefing_path, name)
-    click.echo(f"  ✅ Spec gerada com {len(spec.regras)} regras")
-
-    # Step 2: Validar spec
-    click.echo("✅ Step 2/5: Validando especificação...")
-    try:
-        CONTRACTS["spec"](**spec.model_dump())
-        click.echo("  ✅ Spec válida")
-    except ValidationError as e:
-        click.echo(f"❌ Spec inválida: {e}", err=True)
-        raise click.Abort()
-
-    # Step 3: Gerar plano
-    click.echo("📋 Step 3/5: Gerando plano de implementação...")
-    plan = generate_plan(spec, name)
-    plan_path = Path(dest) / "docs" / "plans" / plan.id
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
-    plan_path.write_text(plan.model_dump_json())
-    click.echo(f"  ✅ Plano salvo em: {plan_path}")
-
-    # Step 4: Gerar skeleton fastapi-mvc
-    click.echo("🏗️  Step 4/5: Gerando skeleton FastAPI-MVC...")
-    generate_skeleton(spec, name)
-    skeleton_path = Path(dest) / "src" / name.replace(" ", "_")
-    skeleton_path.mkdir(parents=True, exist_ok=True)
-    # Escrever files do skeleton...
-    click.echo(f"  ✅ Skeleton salvo em: {skeleton_path}")
-
-    # Step 5: Inicializar quadro kanban
-    click.echo("📊 Step 5/5: Inicializando quadro Kanban...")
-    board = init_board(name)
-    board_path = Path(dest) / "docs" / "board.json"
-    board_path.parent.mkdir(parents=True, exist_ok=True)
-    board_path.write_text(board.model_dump_json(indent=2))
-    click.echo(f"  ✅ Quadro salvo em: {board_path}")
-
-    click.echo("\n🎉 Init completo! Seu projeto está pronto.")
-    click.echo("\nPróximos passos:")
+    result = init_project(Path(dest), Path(briefing).resolve(), name)
+    click.echo(f"✅ project created in: {dest}")
+    click.echo(f"   plan: {result.plan_path}")
+    click.echo(f"   board: {result.board_path}")
+    click.echo(f"   {len(result.files)} files created")
+    click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
     click.echo("  $ uv sync")
     click.echo("  $ make check")
-    click.echo(f"  $ uv run {name}.main")
+
+
+# Keep alias for compatibility
+init = init_cmd
+
+
+# --- T-22: implement + task show ----------------------------------------
+
+
+@click.group("task")
+def task_cmd():
+    """Show and manage task status (T-22)."""
+
+
+@task_cmd.command("show")
+@click.argument("task_id")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+def task_show(task_id, plan_path, board_path):
+    """Show the status of a task by ID."""
+    import json
+
+    from trama.contracts.plan import Plan
+    from trama.implementar import show_task_status
+
+    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    board_file = Path(board_path)
+    result = show_task_status(
+        task_id, plan, board_file if board_file.exists() else None
+    )
+
+    if not result.get("found"):
+        click.echo(f"❌ {result.get('error')}", err=True)
+        sys.exit(1)
+
+    click.echo(f"[{result['id']}] {result['title']}")
+    click.echo(f"  Layer: {result['layer']}")
+    click.echo(f"  Status: {result['status']}")
+    click.echo(f"  Files: {', '.join(result['files'])}")
+
+
+@click.group("implement")
+def implement_cmd():
+    """Implement tasks from the plan (T-22)."""
+
+
+@implement_cmd.command("task")
+@click.argument("task_id")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--project-root", "root", default=".", type=click.Path())
+def implement_task_cmd(task_id, plan_path, root):
+    """Implement a single task by ID."""
+    import json
+
+    from trama.implementar import implement_task
+
+    plan_path = Path(plan_path)
+    project_root = Path(root)
+
+    plan_json = json.loads(plan_path.read_text())
+    from trama.contracts.plan import Plan
+
+    plan = Plan(**plan_json)
+    task = next((t for t in plan.tasks if t.id == task_id), None)
+
+    if not task:
+        click.echo(f"❌ Task {task_id} not found in plan", err=True)
+        sys.exit(1)
+
+    created = implement_task(task, project_root)
+    if created:
+        click.echo(f"✅ {task_id} implemented:")
+        for f in created:
+            click.echo(f"   - {f}")
+    else:
+        click.echo(f"✅ {task_id} already implemented (files already exist)")
+
+
+# --- T-23: review ---------------------------------------------------------
+
+
+@main.command("review")
+@click.argument("task_id")
+@click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
+def review_cmd(task_id, root):
+    """Review the diff of a task's branch (T-23)."""
+    from trama.revisar import review_task
+
+    review_task(task_id, Path(root))
 
 
 if __name__ == "__main__":

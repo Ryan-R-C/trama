@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Hook: Guarda-segredos (PreToolUse para Read|Edit|Write|Bash) — T-15.
+"""Secrets Guard hook (PreToolUse for Read|Edit|Write|Bash) — T-15.
 
-Impede leitura/escrita de arquivos sensíveis (``.env``, ``*.pem``,
-chaves SSH, ``secrets/``), de ``.trama/approvals/`` (aprovação só pela
-skill ou pelo terminal do humano) e comandos Bash que citem segredos
-ou ``trama approve``. Padrões extras do projeto vivem em
-``.trama/segredos.txt`` (um regex por linha; ``#`` começa comentário).
+Prevents reading/writing of sensitive files (``.env``, ``*.pem``,
+SSH keys, ``secrets/``), ``.trama/approvals/`` (approval only via skill
+or human terminal), and Bash commands citing secrets or ``trama approve``.
+Extra project patterns live in ``.trama/secrets.txt`` (one regex per line;
+``#`` starts a comment).
 
-Somente biblioteca padrão (hooks rodam em < 200 ms).
+Uses only standard library (hooks run in < 200ms).
 
-Entrada: JSON via stdin (tool_name, tool_input, cwd, session_id).
-Saída: exit 0 (permitir), 2 (bloquear com mensagem no stderr).
-Exceção inesperada também sai com 2: sem conseguir decidir, bloqueia.
+Input: JSON via stdin (tool_name, tool_input, cwd, session_id).
+Output: exit 0 (allow), 2 (block with message in stderr).
+Unexpected exception also exits with 2: when unable to decide, blocks.
 """
 
 import json
@@ -20,7 +20,7 @@ import re
 import sys
 from pathlib import Path
 
-# Padrões de caminho sempre bloqueados (regex, sem case-sensitive).
+# Blocked path patterns (regex, case-insensitive).
 BLOCKED_PATH_PATTERNS = [
     r"\.env(\..*)?$",  # .env, .env.local, .env.production, ...
     r".*\.pem$",
@@ -35,18 +35,18 @@ BLOCKED_PATH_PATTERNS = [
     r"\.trama/approvals/",
 ]
 
-# Exceções liberadas (exemplos versionáveis).
+# Allowed path patterns (versioned examples).
 ALLOWED_PATH_PATTERNS = [
     r"\.env\.example$",
     r"\.env\.sample$",
     r"\.env\.template$",
 ]
 
-# Nomes de arquivo .env liberados — removidos do comando antes de
-# testar o Bash, para "cat .env.example" passar e "cat .env" não.
+# Allowed .env filenames — removed from command before
+# testing Bash, so "cat .env.example" passes and "cat .env" doesn't.
 ALLOWED_ENV_NAMES = (".env.example", ".env.sample", ".env.template")
 
-# Trechos que, citados num comando Bash, significam acesso a segredo.
+# Shell fragments that, in a Bash command, mean secret access.
 BLOCKED_BASH_TOKENS = [
     r"\.env\b",
     r"\.env\.",
@@ -62,8 +62,8 @@ APPROVE_PATTERN = r"\btrama\s+approve\b"
 
 
 def load_extra_patterns(cwd: str) -> list[str]:
-    """Regexes extras de ``.trama/segredos.txt`` (ignora vazios/comentários)."""
-    path = Path(cwd) / ".trama" / "segredos.txt"
+    """Load extra regexes from ``.trama/secrets.txt`` (ignoring empty/comments)."""
+    path = Path(cwd) / ".trama" / "secrets.txt"
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -91,7 +91,7 @@ def is_allowed_path(path: str) -> bool:
 
 
 def blocked_reason_for_path(file_path: str, extra_patterns: list[str]) -> str | None:
-    """Motivo do bloqueio do caminho, ou None se pode passar."""
+    """Reason for path block, or None if allowed."""
     normalized = file_path.replace("\\", "/")
     if is_allowed_path(normalized):
         return None
@@ -102,7 +102,7 @@ def blocked_reason_for_path(file_path: str, extra_patterns: list[str]) -> str | 
 
 
 def blocked_reason_for_bash(command: str, extra_patterns: list[str]) -> str | None:
-    """Motivo do bloqueio do comando Bash, ou None se pode passar."""
+    """Reason for Bash command block, or None if allowed."""
     if re.search(APPROVE_PATTERN, command, re.IGNORECASE):
         return "trama approve"
     cleaned = command
@@ -124,7 +124,7 @@ def main() -> None:
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        block(["❌ Guarda-segredos: JSON inválido na entrada"])
+        block(["❌ Secrets Guard: invalid JSON input"])
 
     tool_name = input_data.get("tool_name", "")
     tool_input = input_data.get("tool_input", {}) or {}
@@ -138,11 +138,11 @@ def main() -> None:
             if reason:
                 block(
                     [
-                        f"❌ Guarda-segredos: acesso bloqueado a arquivo sensível: {file_path}",
-                        f"   Padrão que casou: {reason}",
-                        "   Arquivos .env, chaves, segredos e aprovações não podem ser"
-                        " lidos/editados diretamente.",
-                        "   Use .env.example para exemplos e /trama-aprovar para aprovações.",
+                        f"❌ Secrets Guard: blocked access to sensitive file: {file_path}",
+                        f"   Matching pattern: {reason}",
+                        ("   Files .env, keys, secrets and approvals cannot be "
+                        "read or written directly."),
+                        "   Use .env.example for examples and /trama-approve for approvals.",
                     ]
                 )
     elif tool_name == "Bash":
@@ -152,9 +152,9 @@ def main() -> None:
             if reason:
                 block(
                     [
-                        f"❌ Guarda-segredos: comando bloqueado ({reason}): {command}",
-                        "   Comandos que acessam segredos ou aprovam direto não são permitidos.",
-                        "   Aprovação é só pela skill /trama-aprovar ou pelo seu terminal.",
+                        f"❌ Secrets Guard: blocked command (pattern: {reason}): {command}",
+                        "   Commands accessing secrets or direct approval are not allowed.",
+                        "   Approval is only via skill /trama-approve or your terminal.",
                     ]
                 )
 
@@ -166,6 +166,6 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except Exception as exc:  # sem conseguir decidir, bloqueia
-        print(f"❌ Guarda-segredos: erro inesperado ({exc}); bloqueando por segurança.", file=sys.stderr)
+    except Exception as exc:  # nosec BLE001  # cannot decide, blocks
+        print(f"❌ Secrets Guard: unexpected error ({exc}); blocking for security.", file=sys.stderr)
         sys.exit(2)

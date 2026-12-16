@@ -1,9 +1,9 @@
-"""T-15: hook guarda-segredos + template pre-commit com gitleaks.
+"""T-15: secrets guard hook + pre-commit template with gitleaks.
 
-Critério do roadmap: leitura de ``.env``, ``*.pem`` ou chaves bloqueada;
-gitleaks barra o commit; padrões extras em ``.trama/segredos.txt``;
-``.env.example`` liberado; Edit/Write em ``.trama/approvals/`` e Bash com
-``trama approve`` bloqueados.
+Roadmap criteria: reading ``.env``, ``*.pem`` or SSH keys blocked;
+gitleaks blocks commits; extra patterns in ``.trama/segredos.txt``;
+``.env.example`` allowed; Edit/Write in ``.trama/approvals/`` and Bash with
+``trama approve`` blocked.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOK = ROOT / ".trama" / "hooks" / "guarda_segredos.py"
+HOOK = ROOT / ".trama" / "hooks" / "secrets_guard.py"
 SETTINGS = ROOT / ".claude" / "settings.json"
 TEMPLATES_DIR = ROOT / "templates"
 
@@ -63,8 +63,8 @@ def test_hook_blocks_env_pem_and_ssh_keys() -> None:
         "/project/.aws/credentials",
     ):
         result = _run_hook(_read_payload(path))
-        assert result.returncode == 2, f"{path} deveria bloquear: {result.stderr}"
-        assert "Guarda-segredos" in result.stderr
+        assert result.returncode == 2, f"{path} should block: {result.stderr}"
+        assert "Secrets Guard" in result.stderr
 
 
 def test_hook_allows_env_example_and_normal_files() -> None:
@@ -74,7 +74,7 @@ def test_hook_allows_env_example_and_normal_files() -> None:
         "/project/docs/spec/001.md",
     ):
         result = _run_hook(_read_payload(path))
-        assert result.returncode == 0, f"{path} deveria passar: {result.stderr}"
+        assert result.returncode == 0, f"{path} should pass: {result.stderr}"
 
 
 def test_hook_blocks_approvals_write_and_bash_approve() -> None:
@@ -82,50 +82,50 @@ def test_hook_blocks_approvals_write_and_bash_approve() -> None:
         {
             "tool_name": "Write",
             "tool_input": {
-                "file_path": "/project/.trama/approvals/plano-001-2026-01-01.json"
+                "file_path": "/project/.trama/approvals/plan-001-2026-01-01.json"
             },
             "cwd": "/project",
             "session_id": "test",
         }
     )
     assert write.returncode == 2
-    bash = _run_hook(_bash_payload("uv run trama approve plano docs/plans/001-test.md"))
+    bash = _run_hook(_bash_payload("uv run trama approve plan docs/plans/001-test.md"))
     assert bash.returncode == 2
-    assert "trama approve" in bash.stderr or "aprov" in bash.stderr.lower()
+    assert "trama approve" in bash.stderr or "approve" in bash.stderr.lower()
 
 
 def test_hook_blocks_bash_citing_env(tmp_path: Path) -> None:
     (tmp_path / ".trama").mkdir(parents=True, exist_ok=True)
-    (tmp_path / ".trama" / "segredos.txt").write_text("", encoding="utf-8")
+    (tmp_path / ".trama" / "secrets.txt").write_text("", encoding="utf-8")
     for command in (
         "cat .env",
         "cp .env .env.bak",
         "grep SECRET .env.production",
     ):
         result = _run_hook(_bash_payload(command, cwd=str(tmp_path)), cwd=tmp_path)
-        assert result.returncode == 2, f"Bash deveria bloquear: {command}"
+        assert result.returncode == 2, f"Bash should block: {command}"
 
 
-def test_hook_honors_extra_patterns_from_segredos_txt(tmp_path: Path) -> None:
+def test_hook_honors_extra_patterns_from_secrets_txt(tmp_path: Path) -> None:
     (tmp_path / ".trama").mkdir(parents=True, exist_ok=True)
-    (tmp_path / ".trama" / "segredos.txt").write_text(
-        "# padrões extras do projeto\ninternal-token\\.txt$\n", encoding="utf-8"
+    (tmp_path / ".trama" / "secrets.txt").write_text(
+        "# extra project patterns\ninternal-token\\.txt$\n", encoding="utf-8"
     )
     result = _run_hook(
         _read_payload(str(tmp_path / "internal-token.txt"), cwd=str(tmp_path)),
         cwd=tmp_path,
     )
     assert result.returncode == 2
-    assert "internal-token" in result.stderr or "segredos" in result.stderr.lower()
+    assert "internal-token" in result.stderr or "secrets" in result.stderr.lower()
 
 
 def test_precommit_template_exists_and_calls_gitleaks() -> None:
     template = TEMPLATES_DIR / "pre-commit-config.yaml"
-    assert template.is_file(), "templates/pre-commit-config.yaml ausente"
+    assert template.is_file(), "templates/pre-commit-config.yaml missing"
     data = yaml.safe_load(template.read_text(encoding="utf-8"))
     assert isinstance(data, dict)
     repos = data.get("repos", [])
-    assert repos, "pre-commit sem repos"
+    assert repos, "pre-commit has no repos"
     dumped = json.dumps(data).lower()
     assert "gitleaks" in dumped
 
@@ -134,12 +134,12 @@ def test_settings_registers_secrets_hook() -> None:
     settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
     hooks = settings.get("hooks", {})
     pre = hooks.get("PreToolUse", [])
-    assert pre, "settings sem PreToolUse"
-    entries = [entry for entry in pre if "guarda_segredos.py" in json.dumps(entry)]
-    assert entries, "guarda_segredos.py não registrado nos hooks"
+    assert pre, "settings has no PreToolUse"
+    entries = [entry for entry in pre if "secrets_guard.py" in json.dumps(entry)]
+    assert entries, "secrets_guard.py not registered in hooks"
     matchers = " ".join(entry.get("matcher", "") for entry in entries)
     for tool in ("Read", "Edit", "Write", "Bash"):
-        assert tool in matchers, f"matcher do guarda-segredos sem {tool}: {matchers}"
+        assert tool in matchers, f"secrets_guard matcher missing {tool}: {matchers}"
 
 
 def test_hook_blocks_when_payload_is_not_json() -> None:

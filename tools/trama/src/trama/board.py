@@ -1,8 +1,8 @@
-"""T-13: quadro Kanban (.trama/board.json).
+"""T-13: Kanban board (.trama/board.json).
 
-O cartão só se move pelo comando ``trama board move``, que confere a
-transição contra a tabela do roadmap: um passo por vez, para frente,
-nomeando a exigência que falta.
+A card only moves via the ``trama board move`` command, which checks
+the transition against the roadmap table: one step at a time, forward,
+naming the missing requirement.
 """
 
 from __future__ import annotations
@@ -13,30 +13,30 @@ from pathlib import Path
 
 from trama.contracts.board import Board, Card
 
-# Tabela de transições (ordem das colunas = ordem do fluxo).
+# Transition table (column order = flow order).
 TRANSITIONS: dict[str, str] = {
-    "Ideias": "Briefing em docs/spec/00-briefing.md",
-    "Spec": "Aprovação válida da spec (portão 1)",
-    "Plano": "Aprovação válida do plano (portão 2)",
-    "Aprovado": "Branch criada com o ID da tarefa no nome",
-    "Fazendo": "`make check` verde e PR aberto",
-    "Revisão": "PR mesclado (portão 3)",
+    "Ideas": "Briefing in docs/spec/00-briefing.md",
+    "Spec": "Valid spec approval (gate 1)",
+    "Plan": "Valid plan approval (gate 2)",
+    "Approved": "Branch created with task ID in name",
+    "In Progress": "`make check` green and PR open",
+    "Review": "PR merged (gate 3)",
 }
 
 
 class BoardError(ValueError):
-    """Transição recusada: mensagem nomeia a exigência que falta."""
+    """Transition rejected: message names the missing requirement."""
 
 
 def _now() -> str:
     return _dt.datetime.now(_dt.UTC).astimezone().isoformat(timespec="seconds")
 
 
-def _next_card_id(board: Board, plano: str) -> str:
-    match = re.search(r"(\d{3})", Path(plano).stem)
+def _next_card_id(board: Board, plan: str) -> str:
+    match = re.search(r"(\d{3})", Path(plan).stem)
     prefix = f"T-{match.group(1)}" if match else "T-000"
     n = 0
-    for card in board.cartoes:
+    for card in board.cards:
         if card.id.startswith(prefix):
             tail = card.id.rsplit("-", 1)[-1]
             if tail.isdigit():
@@ -54,19 +54,19 @@ def save_board(path: Path, board: Board) -> None:
 
 
 def init_board(path: Path) -> Board:
-    """Cria o quadro inicial (se não existir) com as 7 colunas."""
+    """Create initial board (if not exists) with the 7 columns."""
     if path.exists():
         return load_board(path)
-    # Board exige ao menos um cartão (contrato); o quadro inicial recebe
-    # um cartão de boas-vindas que pode ser removido manualmente.
+    # Board requires at least one card (contract); the initial board gets
+    # a welcome card that can be manually removed.
     board = Board(
-        cartoes=[
+        cards=[
             Card(
                 id="T-000-1",
-                titulo="Boas-vindas — apague este cartão",
-                coluna="Ideias",
-                plano="docs/plans/000-boas-vindas.md",
-                atualizado_em=_now(),
+                title="Welcome — delete this card",
+                column="Ideas",
+                plan="docs/plans/000-welcome.md",
+                updated_at=_now(),
             )
         ]
     )
@@ -76,51 +76,65 @@ def init_board(path: Path) -> Board:
 
 def create_card(
     path: Path,
-    titulo: str,
-    plano: str,
+    title: str,
+    plan: str,
     rn: list[str] | None = None,
     branch: str = "",
 ) -> Card:
-    """Cria um cartão em Ideias (um por tarefa, regra ao montar o plano)."""
+    """Create a card in Ideas (one per task, rule when building the plan)."""
     board = load_board(path)
     card = Card(
-        id=_next_card_id(board, plano),
-        titulo=titulo,
-        coluna="Ideias",
-        plano=plano,
+        id=_next_card_id(board, plan),
+        title=title,
+        column="Ideas",
+        plan=plan,
         rn=rn or [],
         branch=branch,
-        atualizado_em=_now(),
+        updated_at=_now(),
     )
-    board.cartoes.append(card)
+    board.cards.append(card)
     save_board(path, board)
     return card
 
 
-def move_card(path: Path, card_id: str, para: str) -> Card:
-    """Move o cartão um passo para a frente, ou recusa nomeando a exigência."""
+def move_card(path: Path, card_id: str, to: str) -> Card:
+    """Move the card one step forward, or reject naming the requirement."""
     board = load_board(path)
-    card = next((c for c in board.cartoes if c.id == card_id), None)
+    card = next((c for c in board.cards if c.id == card_id), None)
     if card is None:
-        raise BoardError(f"cartão {card_id} não encontrado no quadro {path}")
-    if para not in board.colunas:
+        raise BoardError(f"card {card_id} not found in board {path}")
+    if to not in board.columns:
         raise BoardError(
-            f"coluna '{para}' não existe; colunas válidas: {', '.join(board.colunas)}"
+            f"column '{to}' does not exist; valid columns: {', '.join(board.columns)}"
         )
-    origem = card.coluna
-    idx = board.colunas.index(origem)
-    if idx + 1 >= len(board.colunas) or board.colunas[idx + 1] != para:
-        exigencia = TRANSITIONS.get(origem, "transição não permitida")
+    origin = card.column
+    idx = board.columns.index(origin)
+    if idx + 1 >= len(board.columns) or board.columns[idx + 1] != to:
+        requirement = TRANSITIONS.get(origin, "transition not allowed")
         raise BoardError(
-            f"transição {origem} → {para} recusada: falta {exigencia}; "
-            f"mova para '{board.colunas[idx + 1] if idx + 1 < len(board.colunas) else '-'}' primeiro"
+            f"transition {origin} → {to} rejected: missing {requirement}; "
+            f"move to '{board.columns[idx + 1] if idx + 1 < len(board.columns) else '-'}' first"
         )
-    card.coluna = para
-    card.atualizado_em = _now()
+    card.column = to
+    card.updated_at = _now()
     save_board(path, board)
     return card
 
 
 def transition_requirements() -> dict[str, str]:
-    """Exigência de saída de cada coluna (tabela do roadmap)."""
+    """Exit requirements for each column (roadmap table)."""
     return dict(TRANSITIONS)
+
+
+def show_board(path: Path, echo=None) -> None:
+    """Print the board grouped by column (used by ``trama board show``)."""
+    if echo is None:
+        import click
+
+        echo = click.echo
+    board = load_board(path)
+    for column in board.columns:
+        cards = [c for c in board.cards if c.column == column]
+        echo(f"\n{column} ({len(cards)})")
+        for card in cards:
+            echo(f"  [{card.id}] {card.title}")

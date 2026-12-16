@@ -1,10 +1,9 @@
-"""T-12: aprovações humanas (RN-503).
+"""T-12: human approvals (RN-503).
 
-Cada aprovação é um arquivo JSON em ``.trama/approvals/`` guardando o
-hash SHA-256 do documento normalizado (LF, sem espaços no fim das
-linhas). Mudou o documento, a aprovação deixa de valer. O histórico
-fica no git; o CI roda ``verify-approvals`` e recusa o PR se uma
-aprovação foi criada por commit do bot ou do agente.
+Each approval is a JSON file in ``.trama/approvals/`` storing the
+SHA-256 hash of the normalized document (LF, no trailing spaces).
+Document changes invalidate the approval. History stays in git;
+CI runs ``verify-approvals`` and rejects PR if approval was created by bot.
 """
 
 from __future__ import annotations
@@ -16,18 +15,18 @@ import re
 import subprocess
 from pathlib import Path
 
-from trama.contracts.approval import Approval
+from trama.contracts.approval import Approval, TaskScope
 
 APPROVALS_DIR = Path(".trama") / "approvals"
 
 
 def _approve_home_directory(root: Path) -> Path:
-    """Raiz onde ficam as aprovações (``<root>/.trama/approvals``)."""
+    """Root directory where approvals live (``<root>/.trama/approvals``)."""
     return root / APPROVALS_DIR
 
 
 def _git_config_approver(root: Path) -> str:
-    """Aprovador padrão: ``$TRAMA_APPROVED_BY`` > ``git config user.*``."""
+    """Default approver: ``$TRAMA_APPROVED_BY`` > ``git config user.*``."""
     import os
 
     override = os.environ.get("TRAMA_APPROVED_BY", "").strip()
@@ -59,10 +58,10 @@ def _git_config_approver(root: Path) -> str:
     return ""
 
 
-# Padrões de autor de commit de bot/CI: aprovação gravada por eles não vale.
+# Bot commit author patterns: their approvals don't count
 BOT_AUTHOR_PATTERNS = [
     r"trama[-_ ]?ci",
-    r"github\[(actions|runner)\]",
+    r"gitlab\[(actions|runner)\]",
     r"trama-ci@users\.noreply",
     r"actions-user",
     r"\[bot\]",
@@ -71,10 +70,10 @@ BOT_AUTHOR_PATTERNS = [
 
 
 def compute_document_hash(doc_path: Path) -> str:
-    """SHA-256 do documento normalizado (LF, sem espaços no fim das linhas).
+    """SHA-256 of normalized document (LF, no trailing spaces).
 
-    Bytes são lidos e os fins de linha normalizados explicitamente
-    (CRLF/CR → LF), para que CRLF e LF produzam o mesmo hash.
+    Bytes are read and line endings normalized explicitly
+    (CRLF/CR → LF), so CRLF and LF produce the same hash.
     """
     raw = doc_path.read_bytes().decode("utf-8")
     raw = raw.replace("\r\n", "\n").replace("\r", "\n")
@@ -82,72 +81,79 @@ def compute_document_hash(doc_path: Path) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def _slug_doc(documento: str) -> str:
-    stem = Path(documento).stem
+def _slug_doc(document: str) -> str:
+    stem = Path(document).stem
     return re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-") or "doc"
 
 
-def approval_path(root: Path, tipo: str, documento: str, em: str) -> Path:
-    """Caminho .trama/approvals/<tipo>-<slug-doc>-<data>.json."""
-    dia = em[:10]
-    return root / APPROVALS_DIR / f"{tipo}-{_slug_doc(documento)}-{dia}.json"
+def approval_path(root: Path, type_: str, document: str, at: str) -> Path:
+    """Path .trama/approvals/<type>-<slug-doc>-<date>.json."""
+    dia = at[:10]
+    return root / APPROVALS_DIR / f"{type_}-{_slug_doc(document)}-{dia}.json"
 
 
 def record_approval(
     root: Path,
-    tipo: str,
-    documento: str,
-    aprovado_por: str,
-    origem: str,
-    observacoes: str = "",
-    em: str = "",
+    type: str,
+    document: str,
+    approved_by: str,
+    origin: str,
+    notes: str = "",
+    at: str = "",
+    task: str = "",
+    scope_tasks: list[TaskScope] | None = None,
 ) -> Path:
-    """Grava uma nova aprovação calculando o hash do documento atual.
+    """Record a new approval calculating the current document hash.
 
-    Para plano (T-14), grava tarefa e escopo das tarefas no arquivo.
+    For plan (T-14), records task and scope files in the approval file.
     """
-    from trama.contracts.approval import EscopoTarefa
 
-    doc_path = root / documento
-    agora = em or _dt.datetime.now(_dt.UTC).astimezone().isoformat(timespec="seconds")
-    tarefa = ""
-    escopo_tarefas: list[EscopoTarefa] = []
-    if tipo == "plano" and doc_path.exists():
+    doc_path = root / document
+    timestamp = at or _dt.datetime.now(_dt.UTC).astimezone().isoformat(
+        timespec="seconds"
+    )
+    task_id = task
+    scope: list[TaskScope] = [
+        s if isinstance(s, TaskScope) else TaskScope(**s) for s in (scope_tasks or [])
+    ]
+
+    if type == "plan" and doc_path.exists():
         from trama.cli_helpers import load_plan_document
 
-        plano = load_plan_document(doc_path)
-        for task in plano.get("tarefas", []) or []:
-            if isinstance(task, dict):
-                escopo_tarefas.append(
-                    EscopoTarefa(
-                        id=str(task.get("id", "")),
-                        arquivos=list(task.get("arquivos", []) or []),
+        plan = load_plan_document(doc_path)
+        for task_data in plan.get("tasks", []) or []:
+            if isinstance(task_data, dict):
+                scope.append(
+                    TaskScope(
+                        id=str(task_data.get("id", "")),
+                        files=list(task_data.get("files", []) or []),
                     )
                 )
-        if escopo_tarefas:
-            tarefa = escopo_tarefas[0].id
+        if scope and not task_id:
+            task_id = scope[0].id
+
     approval = Approval(
-        versao=1,
-        tipo=tipo,
-        documento=documento,
+        version=1,
+        type=type,
+        document=document,
         sha256=compute_document_hash(doc_path),
-        aprovado_por=aprovado_por,
-        em=agora,
-        origem=origem,
-        observacoes=observacoes,
-        tarefa=tarefa,
-        escopo_tarefas=escopo_tarefas,
+        approved_by=approved_by,
+        at=timestamp,
+        origin=origin,
+        notes=notes,
+        task=task_id,
+        scope_tasks=scope,
     )
-    path = approval_path(root, tipo, documento, approval.em)
+    path = approval_path(root, type, document, approval.at)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(approval.model_dump_json(indent=2) + "\n", encoding="utf-8")
     return path
 
 
 def _is_bot_author(name: str, email: str) -> bool:
-    """True se o autor do commit é bot/CI (padrões conhecidos).
+    """True if commit author is bot/CI (known patterns).
 
-    Função pura: a classificação não admite aprovação criada por bot.
+    Pure function: bot-created approvals don't count.
     """
     who = f"{name} {email}".lower()
     return any(re.search(p, who, re.IGNORECASE) for p in BOT_AUTHOR_PATTERNS)
@@ -180,36 +186,42 @@ def _last_commit_author(root: Path, file_rel: Path) -> tuple[str, str] | None:
     return name, email
 
 
-def latest_valid_approval(root: Path, tipo: str, doc_path: Path) -> dict | None:
-    """A mais recente aprovação de ``tipo`` cujo hash bate com o documento.
+def latest_valid_approval(root: Path, type_: str, doc_path: Path) -> dict | None:
+    """Latest approval of ``type_`` whose hash matches the document.
 
-    Cada aprovação é um arquivo novo; vale a mais recente cujo hash
-    bate com o documento atual. Sem aprovação válida, devolve None.
+    Each approval is a new file; valid are those with matching hash.
+    No valid approval returns None.
     """
     approvals_dir = root / APPROVALS_DIR
     if not approvals_dir.exists():
         return None
     documento_rel = doc_path.relative_to(root).as_posix()
     candidates: list[tuple[str, dict, Path]] = []
-    for file in approvals_dir.glob(f"{tipo}-*.json"):
+    for file in approvals_dir.glob(f"{type_}-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("tipo") != tipo or data.get("documento") != documento_rel:
+        # Support both old Portuguese and new English field names
+        if data.get("type") != type_ and data.get("tipo") != type_:
             continue
-        candidates.append((data.get("em", ""), data, file))
+        if (
+            data.get("document") != documento_rel
+            and data.get("documento") != documento_rel
+        ):
+            continue
+        candidates.append((data.get("at", ""), data, file))
     candidates.sort(key=lambda item: item[0], reverse=True)
-    for _em, data, _file in candidates:
+    for _at, data, _file in candidates:
         if data.get("sha256") == compute_document_hash(doc_path):
             return data
     return None
 
 
 def verify_approvals(root: Path) -> list[str]:
-    """Conferência de CI: hash bate e autor do commit não é bot.
+    """CI verification: hash matches and commit author isn't bot.
 
-    Devolve a lista de problemas (vazia = verde).
+    Returns list of problems (empty = OK).
     """
     problems: list[str] = []
     approvals_dir = root / APPROVALS_DIR
@@ -220,22 +232,22 @@ def verify_approvals(root: Path) -> list[str]:
             data = json.loads(file.read_text(encoding="utf-8"))
             approval = Approval(**data)
         except (OSError, ValueError) as e:
-            problems.append(f"{file.name}: arquivo inválido ({e})")
+            problems.append(f"{file.name}: invalid file ({e})")
             continue
-        doc_path = root / approval.documento
+        doc_path = root / approval.document
         if not doc_path.exists():
-            problems.append(f"{file.name}: documento ausente: {approval.documento}")
+            problems.append(f"{file.name}: missing document: {approval.document}")
             continue
         if compute_document_hash(doc_path) != approval.sha256:
             problems.append(
-                f"{file.name}: hash não bate com {approval.documento} "
-                "(documento mudou depois da aprovação)"
+                f"{file.name}: hash mismatch with {approval.document} "
+                "(document changed after approval)"
             )
         author = _last_commit_author(root, file.relative_to(root))
         if author and _is_bot_author(*author):
             name, email = author
             problems.append(
-                f"{file.name}: criada por commit de bot ({name} <{email}>); "
-                "aprovação precisa ser gravada por humano"
+                f"{file.name}: created by bot commit ({name} <{email}>); "
+                "approval must be recorded by human"
             )
     return problems

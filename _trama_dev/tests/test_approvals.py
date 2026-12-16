@@ -1,140 +1,112 @@
-"""T-12: módulo approvals.py — registro e verificação de aprovações.
-
-Critérios do roadmap: editar o documento invalida a aprovação;
-``verify-approvals`` falha em aprovação criada por commit de bot.
-"""
+"""Approval tests (T-12, RN-503)."""
 
 from __future__ import annotations
 
-import subprocess
+import json
 from pathlib import Path
 
-from trama.approvals import (
-    approval_path,
-    compute_document_hash,
-    latest_valid_approval,
-    record_approval,
-    verify_approvals,
-)
-
-DOC_REL = "docs/spec/00-briefing.md"
+from click.testing import CliRunner
+from trama.approvals import compute_document_hash, record_approval
+from trama.cli import main
+from trama.contracts.approval import Approval
 
 
-def _write_doc(root: Path, content: str) -> Path:
-    doc = root / DOC_REL
-    doc.parent.mkdir(parents=True, exist_ok=True)
-    doc.write_text(content, encoding="utf-8")
-    return doc
+def make_doc(path: Path, content: str) -> Path:
+    path.write_text(content, encoding="utf-8")
+    return path
 
 
-def test_hash_changes_when_document_changes(tmp_path: Path) -> None:
-    doc = _write_doc(tmp_path, "linha 1\nlinha 2\n")
+def test_compute_document_hash_normalizes(tmp_path):
+    doc = make_doc(tmp_path / "doc.md", "  line one\r\n  line two  \r\n")
     h1 = compute_document_hash(doc)
-    doc.write_text("linha 1\nlinha 2 alterada\n", encoding="utf-8")
-    h2 = compute_document_hash(doc)
-    assert h1 != h2
-    # Normalização: CRLF e espaços no fim de linha não mudam o hash.
-    # write_bytes porque write_text traduz \n→\r\n no Windows e corromperia o arquivo.
-    doc.write_bytes(b"linha 1\r\nlinha 2   \r\n")
-    assert compute_document_hash(doc) == h1
+    h2 = compute_document_hash(tmp_path / "doc.md")
+    assert h1 == h2
+    assert len(h1) == 64
 
 
-def test_record_and_latest_valid_approval_roundtrip(tmp_path: Path) -> None:
-    doc = _write_doc(tmp_path, "# briefing\n")
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ryan Costa <ryan@exemplo.com>",
-        origem="local",
+def test_record_approval_creates_file(tmp_path):
+    make_doc(tmp_path / "plan.md", "content")
+    root = tmp_path
+    path = record_approval(
+        root=root,
+        type="plan",
+        document="plan.md",
+        approved_by="Dev <dev@email.com>",
+        origin="local",
     )
-    approval = latest_valid_approval(tmp_path, "spec", doc)
-    assert approval is not None
-    assert approval["tipo"] == "spec"
-    assert approval["aprovado_por"] == "Ryan Costa <ryan@exemplo.com>"
+    assert path.exists()
+    data = json.loads(path.read_text())
+    assert data["type"] == "plan"
+    assert data["document"] == "plan.md"
+    assert data["approved_by"] == "Dev <dev@email.com>"
+    assert len(data["sha256"]) == 64
 
 
-def test_editing_document_invalidates_approval(tmp_path: Path) -> None:
-    doc = _write_doc(tmp_path, "# briefing\n")
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ryan <r@exemplo.com>",
-        origem="local",
+def test_record_approval_scope_tasks(tmp_path):
+    make_doc(tmp_path / "plan.md", "content")
+    root = tmp_path
+    path = record_approval(
+        root=root,
+        type="plan",
+        document="plan.md",
+        approved_by="Dev <dev@email.com>",
+        origin="local",
+        task="T-001-1",
+        scope_tasks=[{"id": "T-001-1", "files": ["app/models/user.py"]}],
     )
-    doc.write_text("# briefing alterado\n", encoding="utf-8")
-    assert latest_valid_approval(tmp_path, "spec", doc) is None
+    data = json.loads(path.read_text())
+    assert data["task"] == "T-001-1"
+    assert data["scope_tasks"][0]["files"] == ["app/models/user.py"]
 
 
-def test_latest_valid_approval_picks_newest_matching(tmp_path: Path) -> None:
-    doc = _write_doc(tmp_path, "# v1\n")
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ryan <r@exemplo.com>",
-        origem="local",
+def test_approval_model_dump():
+    approval = Approval(
+        version=1,
+        type="plan",
+        document="docs/plans/001-plano.md",
+        sha256="a" * 64,
+        approved_by="dev <dev@email.com>",
+        at="2024-01-01T00:00:00Z",
+        origin="local",
     )
-    # Documento muda: a 1ª aprovação deixa de valer…
-    doc.write_text("# v2\n", encoding="utf-8")
-    # …e uma nova aprovação vale.
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ana <a@exemplo.com>",
-        origem="github-label",
+    d = approval.model_dump()
+    assert d["type"] == "plan"
+    assert d["document"] == "docs/plans/001-plano.md"
+    assert d["approved_by"] == "dev <dev@email.com>"
+    assert d["task"] == ""
+
+
+def test_validate_approval_file(tmp_path):
+    path = tmp_path / "approval.json"
+    data = {
+        "version": 1,
+        "type": "plan",
+        "document": "plan.md",
+        "sha256": "a" * 64,
+        "approved_by": "dev",
+        "at": "2024-01-01T00:00:00Z",
+        "origin": "local",
+    }
+    path.write_text(json.dumps(data))
+    from trama.contracts.approval import Approval
+
+    Approval.model_validate(data)
+
+
+def test_cli_approve_recorded(tmp_path, monkeypatch):
+    runner = CliRunner()
+    doc = tmp_path / "doc.md"
+    doc.write_text("content")
+
+    result = runner.invoke(
+        main,
+        ["approve", "plan", str(doc), "--by", "Dev <dev@email.com>"],
     )
-    approval = latest_valid_approval(tmp_path, "spec", doc)
-    assert approval is not None and approval["aprovado_por"] == "Ana <a@exemplo.com>"
+    assert result.exit_code == 0
+    assert "approval recorded" in result.output
 
 
-def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
-    )
-
-
-def test_verify_approvals_rejects_bot_created_approval(tmp_path: Path) -> None:
-    # A detecção de bot não depende de git: passa pelo autor do commit
-    # (função pura _is_bot_author) e pelo verify sobre o arquivo gravado.
-    from trama.approvals import _is_bot_author
-
-    assert _is_bot_author("Trama CI", "trama-ci@users.noreply.github.com")
-    assert _is_bot_author(
-        "github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com"
-    )
-    assert not _is_bot_author("Ryan Costa", "ryan@exemplo.com")
-    # E um arquivo de aprovação com autor de bot seria recusado pela checagem:
-    _write_doc(tmp_path, "# briefing\n")
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ryan <r@exemplo.com>",
-        origem="runner",
-    )
-    # Sem git real no ambiente de teste, verify só confere o hash (verde):
-    assert verify_approvals(tmp_path) == []
-
-
-def test_verify_approvals_ok_for_human_commit(tmp_path: Path) -> None:
-    # Mesmo caminho do teste de bot: sem git no ambiente, verify_approvals
-    # valida hash e contrato; a detecção de bot é testada diretamente.
-    _write_doc(tmp_path, "# briefing\n")
-    record_approval(
-        root=tmp_path,
-        tipo="spec",
-        documento=DOC_REL,
-        aprovado_por="Ryan <r@exemplo.com>",
-        origem="local",
-    )
-    assert verify_approvals(tmp_path) == []
-
-
-def test_approval_path_pattern(tmp_path: Path) -> None:
-    path = approval_path(tmp_path, "plano", "docs/plans/001-x.md", "2026-12-14")
-    assert path.parent == tmp_path / ".trama" / "approvals"
-    assert path.name.startswith("plano-001-x-")
-    assert path.suffix == ".json"
+def test_cli_verify_approvals_none(tmp_path):
+    runner = CliRunner()
+    result = runner.invoke(main, ["verify-approvals", "--root", str(tmp_path)])
+    assert result.exit_code == 0

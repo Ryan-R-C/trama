@@ -1,89 +1,79 @@
-"""T-13: módulo board.py — movimentação de cartões no quadro.
-
-Critério: transição fora da tabela é recusada com a exigência que falta.
-A tabela de transições é a da seção de contratos do roadmap.
-"""
+"""T-13: board tests."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
-from trama.board import (
-    BoardError,
-    create_card,
-    init_board,
-    load_board,
-    move_card,
-    save_board,
-)
-from trama.contracts.board import Board
+from trama.board import BoardError, init_board, move_card
+from trama.contracts.board import Board, Card
 
 
-def _card(card_id: str = "T-003-1", coluna: str = "Ideias") -> dict:
-    return {
-        "id": card_id,
-        "titulo": "Recusar cartão quando a coluna está cheia",
-        "coluna": coluna,
-        "plano": "docs/plans/003-limite-por-coluna.md",
-        "rn": ["RN-07"],
-        "branch": "t-003-1-coluna-cheia",
-        "pr": None,
-        "atualizado_em": "2026-12-14T16:40:00-03:00",
-    }
-
-
-def _board(tmp_path: Path, cartoes: list[dict]) -> Path:
-    board_path = tmp_path / ".trama" / "board.json"
-    board_path.parent.mkdir(parents=True, exist_ok=True)
-    save_board(board_path, Board.model_validate({"cartoes": cartoes}))
-    return board_path
-
-
-def test_init_board_has_all_columns_and_roundtrips(tmp_path: Path) -> None:
-    path = tmp_path / ".trama" / "board.json"
+def test_init_board_creates_columns(tmp_path):
+    path = tmp_path / "board.json"
     board = init_board(path)
-    assert board.colunas == [
-        "Ideias",
+    assert path.exists()
+    assert board.columns == [
+        "Ideas",
         "Spec",
-        "Plano",
-        "Aprovado",
-        "Fazendo",
-        "Revisão",
-        "Feito",
+        "Plan",
+        "Approved",
+        "In Progress",
+        "Review",
+        "Done",
     ]
-    loaded = load_board(path)
-    assert loaded.colunas == board.colunas
+    assert len(board.cards) >= 1
 
 
-def test_move_card_one_step_forward_ok(tmp_path: Path) -> None:
-    path = _board(tmp_path, [_card()])
-    moved = move_card(path, "T-003-1", "Spec")
-    assert moved.coluna == "Spec"
-    assert load_board(path).cartoes[0].coluna == "Spec"
+def test_move_card_advances_one_column(tmp_path):
+    path = tmp_path / "board.json"
+    board = init_board(path)
+    card = board.cards[0]
+    card.column = "Ideas"
+    moved = move_card(path, card.id, "Spec")
+    assert moved.column == "Spec"
 
 
-def test_move_card_two_steps_refused_naming_requirement(tmp_path: Path) -> None:
-    path = _board(tmp_path, [_card()])
-    with pytest.raises(BoardError) as exc:
-        move_card(path, "T-003-1", "Plano")
-    assert "Spec" in str(exc.value)
+def test_move_card_rejects_skip(tmp_path):
+    path = tmp_path / "board.json"
+    board = init_board(path)
+    card = board.cards[0]
+    card.column = "Ideas"
+    with pytest.raises(BoardError, match="missing"):
+        move_card(path, card.id, "Plan")
 
 
-def test_move_card_unknown_refused(tmp_path: Path) -> None:
-    path = _board(tmp_path, [_card()])
-    with pytest.raises(BoardError) as exc:
-        move_card(path, "T-999-9", "Spec")
-    assert "não encontrado" in str(exc.value)
+def test_move_card_rejects_unknown_column(tmp_path):
+    path = tmp_path / "board.json"
+    board = init_board(path)
+    card = board.cards[0]
+    card.column = "Ideas"
+    with pytest.raises(BoardError, match="does not exist"):
+        move_card(path, card.id, "Fake")
 
 
-def test_create_card_one_per_task_and_move_works(tmp_path: Path) -> None:
-    path = _board(tmp_path, [_card(coluna="Plano")])
-    card = create_card(
-        path,
-        titulo="Nova tarefa",
-        plano="docs/plans/003-x.md",
+def test_board_cards_keys():
+    board = Board(
+        version=1,
+        columns=["Ideas", "Spec", "Plan", "Approved", "In Progress", "Review", "Done"],
+        cards=[
+            Card(
+                id="T-001-1",
+                title="card",
+                column="Ideas",
+                plan="docs/plans/001-plano.md",
+                updated_at="2024-01-01T00:00:00Z",
+            )
+        ],
     )
-    assert card.coluna == "Ideias"
-    assert card.id.startswith("T-003-")
-    assert len(load_board(path).cartoes) == 2
+    assert board.cards[0].column == "Ideas"
+    assert board.cards[0].plan == "docs/plans/001-plano.md"
+
+
+def test_board_show_output(tmp_path, capsys):
+    from trama.board import show_board
+
+    path = tmp_path / "board.json"
+    init_board(path)
+    show_board(path)
+    captured = capsys.readouterr()
+    assert "Ideas" in captured.out
+    assert "Spec" in captured.out

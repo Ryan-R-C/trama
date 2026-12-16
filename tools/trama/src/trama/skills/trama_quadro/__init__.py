@@ -1,7 +1,7 @@
-"""Skill trama-quadro: quadro Kanban do projeto (T-13).
+"""Skill trama-quadro: Kanban board of the project (T-13).
 
-A lógica vive em ``trama.board`` (comandos ``trama board *``); esta
-skill re-exporta o essencial para quem a chama como skill.
+The logic lives in ``trama.board`` (commands ``trama board *``); this
+skill re-exports the essentials for whoever calls it as a skill.
 """
 
 from trama.board import (  # noqa: F401
@@ -9,4 +9,6 @@ from trama.board import (  # noqa: F401
     init_board,
     load_board,
     move_card,
+    show_board,
+    transition_requirements,
 )

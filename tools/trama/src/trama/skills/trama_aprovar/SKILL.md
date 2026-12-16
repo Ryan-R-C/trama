@@ -1,17 +1,17 @@
 ---
 name: trama-aprovar
-description: Registra a aprovação humana de uma spec, de um plano ou de um PR.
+description: Records the human approval of a spec, a plan, or a PR.
 disable-model-invocation: true
-argument-hint: "[spec|plano|pr] [caminho]"
+argument-hint: "[spec|plan|pr] [path]"
 allowed-tools: Bash(uv run trama approve *)
 ---
 
-Resultado do registro:
+Record output:
 
 !`uv run trama approve $ARGUMENTS`
 
-Mostre o resultado acima em uma frase. Se houver erro, diga o que falta e não tente aprovar de outro jeito.
+Show the output above in one sentence. If there is an error, say what is missing and do not try to approve another way.
 
-O `trama approve` pega o nome do aprovador do `git config` (ou `$TRAMA_APPROVED_BY`). Se o sandbox ou uma regra bloquear o comando, rode `uv run trama approve plano <caminho>` no seu próprio terminal; o resultado é o mesmo.
+`trama approve` takes the approver name from `git config` (or `$TRAMA_APPROVED_BY`). If the sandbox or a rule blocks the command, run `uv run trama approve plan <path>` in your own terminal; the result is the same.
 
-Editar o documento invalida a aprovação (o hash muda) e `trama verify-approvals` falha em aprovação criada por commit de bot.
+Editing the document invalidates the approval (the hash changes) and `trama verify-approvals` fails on an approval created by a bot commit.

@@ -1,20 +1,30 @@
-<!-- Template T-07. Copie para .github/PULL_REQUEST_TEMPLATE.md. -->
+# PR — {{ pr.title }}
 
-## O que muda
+**Branch**: {{ pr.branch }}
+**Based on**: {{ pr.base_branch }}
+**Task**: {{ pr.task_id }}
+**Plan**: {{ pr.plan_id }}
+**Spec**: {{ pr.spec_id }}
 
-<Uma ou duas frases: objetivo, plano (docs/plans/NNN-*.md) e RN cobertas.>
+## Description
+{{ pr.description }}
 
-## Arquivos
+## Changes
+{% for change in pr.changes %}
+- {{ change }}
+{% endfor %}
 
-- `<caminho>` — <o que mudou>
+## Acceptance
+{% for criterion in pr.acceptance %}
+- [ ] {{ criterion }}
+{% endfor %}
 
-## Checks
+## Tests
+{% for test in pr.tests %}
+- [ ] {{ test }}
+{% endfor %}
 
-- [ ] `make check` verde (ruff, format, mypy, pytest, import-linter)
-- [ ] Testes das RN citadas no plano passam
-- [ ] Sem segredos expostos
-
-## Aprovações
-
-- [ ] Spec aprovada (`.trama/approvals/spec-…json`) com hash batendo com o documento atual
-- [ ] Plano aprovado (`.trama/approvals/plano-…json`) com hash batendo com o documento atual
+---
+**Approved by**: {{ pr.approved_by }}
+**Approved at**: {{ pr.at }}
+**SHA-256**: {{ pr.sha256 }}

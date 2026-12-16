@@ -1,52 +1,59 @@
-"""Approval contract (RN-503)."""
+"""Approval contract (RN-503).
 
-from pydantic import BaseModel, Field, field_validator
+Human approval for spec, plan, or PR documents.
+"""
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class EscopoTarefa(BaseModel):
-    """Escopo gravado na aprovação de plano (consumido pelo hook T-14)."""
+class TaskScope(BaseModel):
+    """Scope of files recorded in plan approval (consumed by hook T-14)."""
 
-    id: str = Field(..., description="ID da tarefa do plano (T-NNN-N)")
-    arquivos: list[str] = Field(..., description="Globs permitidos para a tarefa")
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(..., description="Task ID from plan (T-NNN-N)")
+    files: list[str] = Field(..., description="Allowed file patterns for the task")
 
 
 class Approval(BaseModel):
-    """Aprovação humana de um spec, plano ou PR."""
+    """Human approval for spec, plan, or PR."""
 
-    versao: int = Field(..., description="Versão da aprovação")
-    tipo: str = Field("plano", description="spec | plano | pr")
-    documento: str = Field(..., description="Caminho do documento")
+    model_config = ConfigDict(populate_by_name=True)
+
+    version: int = Field(..., description="Approval version")
+    type: str = Field("plan", description="spec | plan | pr")
+    document: str = Field(..., description="Document path")
     sha256: str = Field(
-        ..., description="Hash SHA-256 normalizado (LF, sem espaços no fim)"
+        ..., description="Normalized SHA-256 hash (LF, no trailing spaces)"
     )
-    aprovado_por: str = Field(..., description="Nome e e-mail do aprovador")
-    em: str = Field(..., description="Timestamp ISO 8601")
-    origem: str = Field(..., description="local | github-label | runner")
-    observacoes: str = Field(default="", description="Observações")
-    tarefa: str = Field(
+    approved_by: str = Field(..., description="Approver name and email")
+    at: str = Field(..., description="ISO 8601 timestamp")
+    origin: str = Field(..., description="local | github-label | runner")
+    notes: str = Field(default="", description="Notes")
+    task: str = Field(
         default="",
-        description="Tarefa aprovada (T-NNN-N); vazio = documento inteiro",
+        description="Approved task (T-NNN-N); empty = entire document",
     )
-    escopo_tarefas: list[EscopoTarefa] = Field(
+    scope_tasks: list[TaskScope] = Field(
         default_factory=list,
-        description="Escopo por tarefa gravado na aprovação do plano (T-14)",
+        description="Task scope recorded in plan approval (T-14)",
     )
 
     @field_validator("sha256")
     @classmethod
     def validate_sha256(cls, v: str) -> str:
         if len(v) != 64:
-            raise ValueError("sha256 deve ter exatamente 64 caracteres hexadecimais")
+            raise ValueError("sha256 must be exactly 64 hexadecimal characters")
         try:
             bytes.fromhex(v)
         except ValueError:
-            raise ValueError("sha256 deve ser hexadecimal válido")
+            raise ValueError("sha256 must be valid hexadecimal")
         return v
 
-    @field_validator("tipo")
+    @field_validator("type")
     @classmethod
-    def validate_tipo(cls, v: str) -> str:
-        allowed = {"spec", "plano", "pr"}
+    def validate_type(cls, v: str) -> str:
+        allowed = {"spec", "plan", "pr"}
         if v not in allowed:
-            raise ValueError(f"tipo deve ser um de: {', '.join(sorted(allowed))}")
+            raise ValueError(f"type must be one of: {', '.join(sorted(allowed))}")
         return v

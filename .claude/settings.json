@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/guarda_escopo.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/scope_guard.py\""
           }
         ]
       },
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/guarda_segredos.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/secrets_guard.py\""
           }
         ]
       }
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/formatar.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/formatter.py\""
           }
         ]
       }
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/checar_no_fim.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/final_check.py\"",
             "timeout": 600
           }
         ]

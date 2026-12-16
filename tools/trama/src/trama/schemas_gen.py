@@ -1,9 +1,9 @@
-"""Geração dos JSON Schemas dos contratos (T-06).
+"""Generation of contract JSON Schemas (T-06).
 
-Os schemas são artefatos versionados em ``src/trama/schemas/`` para que
-ferramentas sem Python possam validar os arquivos de contrato. A fonte
-da verdade continua sendo os modelos Pydantic; este módulo apenas
-materializa ``model_json_schema()`` de cada contrato.
+Schemas are versioned artifacts in ``src/trama/schemas/`` so tools
+without Python can validate contract files. The source of truth remains
+the Pydantic models; this module only materializes ``model_json_schema()``
+for each contract.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
 
 
 def generate_schemas(schemas_dir: Path | None = None) -> list[Path]:
-    """Escreve os quatro JSON Schemas e retorna os caminhos escritos."""
+    """Write the four JSON Schemas and return the written paths."""
     target = schemas_dir or SCHEMAS_DIR
     target.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -41,3 +41,8 @@ def generate_schemas(schemas_dir: Path | None = None) -> list[Path]:
         )
         written.append(path)
     return written
+
+
+if __name__ == "__main__":  # pragma: no cover
+    for p in generate_schemas():
+        print(f"schema written: {p}")

@@ -1,4 +1,4 @@
-"""Helpers compartilhados da CLI (leitura de documentos do projeto)."""
+"""Shared CLI helpers (reading project documents)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 
 def load_plan_document(path: Path) -> dict:
-    """Lê um plano (frontmatter YAML + corpo) como dicionário.
+    """Loads a plan (YAML frontmatter + body) as a dictionary.
 
-    Aceita ``.md`` com frontmatter ou ``.json``/YAML puro.
+    Accepts ``.md`` with frontmatter or plain ``.json``/YAML.
     """
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".json":

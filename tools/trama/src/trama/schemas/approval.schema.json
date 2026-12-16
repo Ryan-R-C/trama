@@ -1,96 +1,96 @@
 {
   "$defs": {
-    "EscopoTarefa": {
-      "description": "Escopo gravado na aprovação de plano (consumido pelo hook T-14).",
+    "TaskScope": {
+      "description": "Scope of files recorded in plan approval (consumed by hook T-14).",
       "properties": {
         "id": {
-          "description": "ID da tarefa do plano (T-NNN-N)",
+          "description": "Task ID from plan (T-NNN-N)",
           "title": "Id",
           "type": "string"
         },
-        "arquivos": {
-          "description": "Globs permitidos para a tarefa",
+        "files": {
+          "description": "Allowed file patterns for the task",
           "items": {
             "type": "string"
           },
-          "title": "Arquivos",
+          "title": "Files",
           "type": "array"
         }
       },
       "required": [
         "id",
-        "arquivos"
+        "files"
       ],
-      "title": "EscopoTarefa",
+      "title": "TaskScope",
       "type": "object"
     }
   },
-  "description": "Aprovação humana de um spec, plano ou PR.",
+  "description": "Human approval for spec, plan, or PR.",
   "properties": {
-    "versao": {
-      "description": "Versão da aprovação",
-      "title": "Versao",
+    "version": {
+      "description": "Approval version",
+      "title": "Version",
       "type": "integer"
     },
-    "tipo": {
-      "default": "plano",
-      "description": "spec | plano | pr",
-      "title": "Tipo",
+    "type": {
+      "default": "plan",
+      "description": "spec | plan | pr",
+      "title": "Type",
       "type": "string"
     },
-    "documento": {
-      "description": "Caminho do documento",
-      "title": "Documento",
+    "document": {
+      "description": "Document path",
+      "title": "Document",
       "type": "string"
     },
     "sha256": {
-      "description": "Hash SHA-256 normalizado (LF, sem espaços no fim)",
+      "description": "Normalized SHA-256 hash (LF, no trailing spaces)",
       "title": "Sha256",
       "type": "string"
     },
-    "aprovado_por": {
-      "description": "Nome e e-mail do aprovador",
-      "title": "Aprovado Por",
+    "approved_by": {
+      "description": "Approver name and email",
+      "title": "Approved By",
       "type": "string"
     },
-    "em": {
-      "description": "Timestamp ISO 8601",
-      "title": "Em",
+    "at": {
+      "description": "ISO 8601 timestamp",
+      "title": "At",
       "type": "string"
     },
-    "origem": {
+    "origin": {
       "description": "local | github-label | runner",
-      "title": "Origem",
+      "title": "Origin",
       "type": "string"
     },
-    "observacoes": {
+    "notes": {
       "default": "",
-      "description": "Observações",
-      "title": "Observacoes",
+      "description": "Notes",
+      "title": "Notes",
       "type": "string"
     },
-    "tarefa": {
+    "task": {
       "default": "",
-      "description": "Tarefa aprovada (T-NNN-N); vazio = documento inteiro",
-      "title": "Tarefa",
+      "description": "Approved task (T-NNN-N); empty = entire document",
+      "title": "Task",
       "type": "string"
     },
-    "escopo_tarefas": {
-      "description": "Escopo por tarefa gravado na aprovação do plano (T-14)",
+    "scope_tasks": {
+      "description": "Task scope recorded in plan approval (T-14)",
       "items": {
-        "$ref": "#/$defs/EscopoTarefa"
+        "$ref": "#/$defs/TaskScope"
       },
-      "title": "Escopo Tarefas",
+      "title": "Scope Tasks",
       "type": "array"
     }
   },
   "required": [
-    "versao",
-    "documento",
+    "version",
+    "document",
     "sha256",
-    "aprovado_por",
-    "em",
-    "origem"
+    "approved_by",
+    "at",
+    "origin"
   ],
   "title": "Approval",
   "type": "object"

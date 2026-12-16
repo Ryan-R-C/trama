@@ -1,20 +1,20 @@
 ---
 name: trama-plano
-description: Transforma a especificação aprovada em um plano de tarefas pequenas, cada uma com camada MVC, arquivos permitidos, critérios de aceite e testes que citam as RN. Use quando a spec tiver aprovação válida e alguém pedir para planejar ou quebrar o trabalho em tarefas.
-argument-hint: "[título do plano]"
+description: Turns the approved spec into a plan of small tasks, each with its MVC layer, allowed files, acceptance criteria, and tests that cite the RNs. Use when the spec has a valid approval and someone asks to plan or break the work into tasks.
+argument-hint: "[plan title]"
 allowed-tools: Read Grep Glob Bash(uv run trama *)
 ---
 
-Estado atual da spec:
+Current spec status:
 
 !`uv run trama approvals status spec`
 
-1. Se o estado acima não for "válida", pare e diga qual documento precisa de aprovação.
-2. Leia docs/spec/, docs/adr/ e o AGENTS.md. Use o subagente explorador para mapear o código existente.
-3. Crie o arquivo com `uv run trama plan new "$ARGUMENTS"` e preencha pelo template.
-4. Quebre em tarefas que caibam em uma sessão: uma camada por tarefa (model, repository, service, controller, view), até 5 arquivos, testes inclusos.
-5. Cada tarefa cita as RN que implementa e nomeia o teste de cada RN.
-6. Ordene por prioridade e dependência: objetivos de prioridade alta primeiro; dentro deles, models antes de services e services antes de controllers. Se algo marcado como alta parecer secundário, diga por quê em uma linha e pergunte antes de seguir.
-7. Liste riscos e o que fica para depois.
-8. Rode `uv run trama validate` no plano e corrija até passar.
-9. Termine com um resumo de 5 linhas e peça: "Revise o plano e aprove com /trama-aprovar plano <caminho>".
+1. If the status above is not "valid", stop and say which document needs approval.
+2. Read docs/spec/, docs/adr/ and the AGENTS.md. Use the explorer subagent to map the existing code.
+3. Create the file with `uv run trama plan new "$ARGUMENTS"` and fill it in from the template.
+4. Break it into tasks that fit in one session: one layer per task (model, repository, service, controller, view), up to 5 files, tests included.
+5. Each task cites the RNs it implements and names the test for each RN.
+6. Order by priority and dependency: high-priority objectives first; within them, models before services and services before controllers. If something marked high looks secondary, say why in one line and ask before continuing.
+7. List risks and what is left for later.
+8. Run `uv run trama validate` on the plan and fix until it passes.
+9. End with a 5-line summary and ask: "Review the plan and approve it with /trama-aprovar plan <path>".

@@ -1,15 +1,15 @@
 ---
 name: trama-quadro
-description: Mostra o quadro Kanban e move cartões somente pelo CLI, que aplica a tabela de transições. Um cartão por tarefa ao montar o plano. Use quando alguém pedir para ver o quadro, criar cartões de um plano ou mover um cartão.
-argument-hint: "[comando]"
+description: Shows the Kanban board and moves cards only through the CLI, which applies the transition table. One card per task when assembling the plan. Use when someone asks to see the board, create cards from a plan, or move a card.
+argument-hint: "[command]"
 allowed-tools: Read Grep Glob Bash(uv run trama *)
 ---
 
-Estado atual do quadro:
+Current board state:
 
 !`uv run trama board show`
 
-1. Crie um cartão por tarefa ao montar o plano (`trama plan new` + `trama board add`).
-2. Mova cartões **somente** com `uv run trama board move <cartao> <coluna>` — nunca edite `.trama/board.json` à mão (o hook T-17 bloqueia).
-3. Transição fora da tabela é recusada nomeando a exigência que falta: Ideias→Spec (briefing), Spec→Plano (aprovação válida da spec), Plano→Aprovado (aprovação válida do plano), Aprovado→Fazendo (branch com o ID), Fazendo→Revisão (`make check` verde + PR aberto), Revisão→Feito (PR mesclado).
-4. Mova um passo por vez, para a frente.
+1. Create one card per task when assembling the plan (`trama plan new` + `trama board add`).
+2. Move cards **only** with `uv run trama board move <card> <column>` — never edit `.trama/board.json` by hand (the T-17 hook blocks it).
+3. A transition outside the table is rejected naming the missing requirement: Ideas→Spec (briefing), Spec→Plan (valid spec approval), Plan→Approved (valid plan approval), Approved→In Progress (branch with the ID), In Progress→Review (green `make check` + open PR), Review→Done (PR merged).
+4. Move one step at a time, forward only.
