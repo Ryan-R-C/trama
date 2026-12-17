@@ -1,12 +1,12 @@
-# Initialization Prompt for Hermes Agent (Trama Bootstrap)
+# Initialization Prompt for Hermes Agent (Trama)
 
-Use this prompt when starting a new chat in Hermes Agent for the Trama Bootstrap project:
+Use this prompt when starting a new chat in Hermes Agent for the Trama scaffold project:
 
 ```
-@objective: Initialize the Trama Bootstrap project structure and setup
+@objective: Initialize the Trama project structure and setup
 
 ## Project Context
-- New project: "Trama Bootstrap"
+- New project: "Trama scaffold"
 - Two repositories: scaffold (process) and app (code)
 - Based on the existing Trama project standards at /c/Users/cereb/trama
 - Backend: FastAPI + Python 3.12 + uv
@@ -28,7 +28,7 @@ Use this prompt when starting a new chat in Hermes Agent for the Trama Bootstrap
 
 ## Project Structure (expected)
 ```
-/TramaBootstrap/
+/Trama/
   .agents/skills/{trama-interview,trama-rules,trama-architecture,trama-plan,trama-board,trama-approve}/SKILL.md
   .agents/{explorador,planejador,implementador,revisor-arquitetura,revisor-seguranca}.md
   .claude/settings.json  (permissions and hooks)
