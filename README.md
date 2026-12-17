@@ -8,7 +8,7 @@
 
 Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
 
-> **Status:** early development. The skills, the hooks and the `trama` CLI do not exist yet.
+> **Status:** active. The `trama` CLI and built-in skills are on `main`; `task`, `implement`, `agent` and `project` commands land via open PRs #7–#13.
 
 ## Overview
 
@@ -31,60 +31,24 @@ Each product gets two public repositories: the scaffold (process docs, specs, ap
 ```bash
 uv sync --project tools/trama    # Install trama package
 
-# Task commands (T-21, T-22)
-trama task show <ID>             # Show task details
-trama task list --plan <path>    # List all tasks with status
+# --- On main today ---
+trama init --briefing <file>     # Generate project skeleton from a briefing
+trama plan new                   # Generate a plan from an approved spec
+trama review <task-id>           # Review the diff of a task's branch
+trama board add|init|move|show   # Kanban board (moves only through here)
+trama approvals status <type>    # Show approval state (valid/invalid/none)
+trama approve spec|plan|pr <doc> # Record a human approval (RN-503)
+trama validate <type> <file>     # Validate a spec, approval, board or plan
+trama gen-schemas                # Regenerate JSON Schemas of contracts
+trama verify-approvals           # Check approval hashes and authors
 
-# Implementation (T-22)
-trama implement <task-id>        # Create MVC scaffolds for a task
-
-# Review (T-23)
-trama review run <task-id>       # Review task branch diff
-trama review show <task-id>      # Display review report
-
-# Agent orchestration (T-24)
-trama agent wait                 # Wait for background hermes processes
-trama agent spawn --help         # Show spawn options
-trama agent worktree --help      # Show worktree options
-trama agent skills               # List available skills
-
-# Project management (T-25)
-trama project list               # List all projects
-trama project create <name>      # Create new project
-trama project files <name>       # Show project files
-
-# Board management (T-13)
-trama board move <card> <col>    # Move card between columns
-trama board list                 # Show all cards
-
-# Approvals (T-12)
-trama approve spec|plan|pr       # Record human approvals
-trama verify-approvals           # Verify all approvals
-
-# Validation (T-06)
-trama validate                   # Check plan state
-
-# Initialization
-trama interview                  # Record briefing and objectives
-trama rules                      # Write project rules with tests
-trama architecture               # Document tech stack and ADRs
-trama plan                       # Split work into tasks
-trama publish                    # Open pull request
+# --- Landing via open PRs #7-#13 (not on main yet) ---
+trama task show|list             # Inspect tasks and status (#8, #9)
+trama implement <task-id>        # Scaffold a task's MVC layers (#8)
+trama review run|show <task-id>  # Run a review / show its report (#11)
+trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
+trama project create|assign|files|list|add-files|generalize  # Project partitioning (#9)
 ```
-
----
-
-## Workflow Diagrams
-
-### Approval Flow
-<div align="center">
-  <img src="docs/assets/workflow-approval.png" alt="Approval workflow diagram" width="600" height="auto">
-</div>
-
-### Task Flow
-<div align="center">
-  <img src="docs/assets/workflow-task.png" alt="Task flow diagram" width="600" height="auto">
-</div>
 
 ---
 
@@ -115,7 +79,6 @@ Trama/
 ## Two Ways to Start
 
 - **New product:** create a repository from this template, then run `trama interview`
-- **Existing project without AI:** run `trama adopt <repository>`
 
 ---
 
