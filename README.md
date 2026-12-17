@@ -8,7 +8,7 @@
 
 Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
 
-> **Status:** active. The `trama` CLI and built-in skills are on `main`; `task`, `implement`, `agent` and `project` commands land via open PRs #7–#13.
+> **Status:** active. The `trama` CLI and built-in skills are on `main`; `task`, `implement` and `agent` commands land via open PRs #7–#13.
 
 ## Overview
 
@@ -22,8 +22,6 @@ Trama provides a scaffolded approach to AI-assisted development with strict gove
 
 Each product gets two public repositories: the scaffold (process docs, specs, approvals) and the app (code with its own git).
 
-> **Full command map** — how every command and skill relates, with the three gates: [docs/commands.md](docs/commands.md). To run the whole pipeline without triggering each skill manually, use the `trama-orquestrador` skill: it chains interview → rules → architecture → plan → implement → review and halts at each human gate.
-
 ---
 
 ## Available Commands
@@ -33,7 +31,7 @@ uv sync --project tools/trama    # Install trama package
 
 # --- On main today ---
 trama init --briefing <file>     # Generate project skeleton from a briefing
-trama plan new                   # Generate a plan from an approved spec
+trama plan new --spec <file>     # Generate a plan from an approved spec
 trama review <task-id>           # Review the diff of a task's branch
 trama board add|init|move|show   # Kanban board (moves only through here)
 trama approvals status <type>    # Show approval state (valid/invalid/none)
@@ -44,10 +42,9 @@ trama verify-approvals           # Check approval hashes and authors
 
 # --- Landing via open PRs #7-#13 (not on main yet) ---
 trama task show|list             # Inspect tasks and status (#8, #9)
-trama implement <task-id>        # Scaffold a task's MVC layers (#8)
+trama implement task <ID>        # Scaffold a task's MVC layers (#8)
 trama review run|show <task-id>  # Run a review / show its report (#11)
 trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
-trama project create|assign|files|list|add-files|generalize  # Project partitioning (#9)
 ```
 
 ---
@@ -78,7 +75,7 @@ Trama/
 
 ## Two Ways to Start
 
-- **New product:** create a repository from this template, then run `trama interview`
+- **New product:** create a repository from this template, then run `trama init --briefing <file>`
 
 ---
 
