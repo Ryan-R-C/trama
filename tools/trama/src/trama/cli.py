@@ -659,7 +659,48 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
         time.sleep(0.5)  # Stagger starts
 
     click.echo(f"✅ All {agents} agents spawned. Monitor with 'ps aux | grep hermes'")
-    click.echo("   Use 'trama agent wait' to wait for completion (not yet implemented)")
+    click.echo("   Use 'trama agent wait' to wait for completion")
+
+
+@agent_cmd.command("wait")
+@click.option(
+    "--timeout",
+    "-t",
+    default=300,
+    type=int,
+    help="Maximum time to wait in seconds",
+)
+def agent_wait(timeout):
+    """Wait for background agents to complete."""
+    import psutil
+    import time
+
+    click.echo("⏳ Waiting for background agents...")
+    start_time = time.time()
+    waited = False
+
+    while time.time() - start_time < timeout:
+        hermes_procs = []
+        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+            try:
+                cmdline = proc.info.get("cmdline") or []
+                if any("hermes" in c and "chat" in c for c in cmdline):
+                    hermes_procs.append(proc)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+
+        if not hermes_procs:
+            if not waited:
+                click.echo("✅ No background agents running")
+            return
+
+        waited = True
+        pids = [str(p.info["pid"]) for p in hermes_procs]
+        click.echo(f"  Still running: {', '.join(pids)} ({len(hermes_procs)} agents)")
+        time.sleep(3)
+
+    click.echo(f"⚠️  Timeout ({timeout}s) reached. Some agents may still be running.", err=True)
+    sys.exit(1)
 
 
 @agent_cmd.command("worktree")
