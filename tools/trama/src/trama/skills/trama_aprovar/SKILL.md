@@ -3,7 +3,7 @@ name: trama-aprovar
 description: Records the human approval of a spec, a plan, or a PR.
 disable-model-invocation: true
 argument-hint: "[spec|plan|pr] [path]"
-allowed-tools: Bash(uv run trama approve *)
+allowed-tools: Bash(uv run trama approve *), Bash(uv run trama review run *), Bash(uv run trama review show *), Bash(uv run trama board move *), Bash(uv run trama validate *)
 ---
 
 Record output:

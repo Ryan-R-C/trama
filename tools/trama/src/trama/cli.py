@@ -329,12 +329,12 @@ def init_cmd(briefing, name, dest):
 init = init_cmd
 
 
-# --- T-22: implement + task show ----------------------------------------
+# --- T-21: task -----------------------------------------------------------
 
 
-@click.group("task")
+@main.group("task")
 def task_cmd():
-    """Show and manage task status (T-22)."""
+    """Show and manage task status (T-21)."""
 
 
 @task_cmd.command("show")
@@ -370,7 +370,37 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Files: {', '.join(result['files'])}")
 
 
-@click.group("implement")
+@task_cmd.command("list")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+def task_list(plan_path, board_path):
+    """List all tasks in a plan with their status."""
+    import json
+
+    from trama.contracts.plan import Plan
+    from trama.implementar import show_task_status
+
+    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    board_file = Path(board_path)
+
+    for task in plan.tasks:
+        result = show_task_status(
+            task.id, plan, board_file if board_file.exists() else None
+        )
+        status = result.get("status", "unknown")
+        click.echo(f"[{task.id}] {task.title} — {status}")
+
+
+# --- T-22: implement ------------------------------------------------------
+
+
+@main.group("implement")
 def implement_cmd():
     """Implement tasks from the plan (T-22)."""
 
@@ -413,17 +443,395 @@ def implement_task_cmd(task_id, plan_path, root):
         click.echo(f"✅ {task_id} already implemented (files already exist)")
 
 
+@implement_cmd.command("status")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--project-root", "root", default=".", type=click.Path())
+def implement_status(plan_path, root):
+    """Show implementation status of all tasks in a plan."""
+    import json
+
+    from trama.implementar import show_task_status
+
+    plan_path = Path(plan_path)
+    Path(root)
+
+    plan_json = json.loads(plan_path.read_text())
+    from trama.contracts.plan import Plan
+
+    plan = Plan(**plan_json)
+
+    click.echo(f"Implementation status for plan: {plan.title}")
+    click.echo("=" * 50)
+
+    for task in plan.tasks:
+        result = show_task_status(
+            task.id,
+            plan,
+            None,  # Board not needed for file status
+        )
+        status = result.get("status", "unknown")
+        files = result.get("files", [])
+        file_status = f" ({len(files)} files)" if files else " (no files)"
+        click.echo(f"  [{task.id}] {task.title} — {status}{file_status}")
+
+
 # --- T-23: review ---------------------------------------------------------
 
 
-@main.command("review")
+@main.group("review")
+def review_cmd():
+    """Code review for task branches (T-23)."""
+
+
+@review_cmd.command("run")
 @click.argument("task_id")
 @click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
-def review_cmd(task_id, root):
-    """Review the diff of a task's branch (T-23)."""
+def review_run(task_id, root):
+    """Run review on task branch and write report to docs/reviews/<ID>.md."""
     from trama.revisar import review_task
 
-    review_task(task_id, Path(root))
+    report_path = review_task(task_id, Path(root))
+    click.echo(f"✅ review complete: {report_path}")
+
+
+@review_cmd.command("show")
+@click.argument("task_id")
+@click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
+def review_show(task_id, root):
+    """Show the review report for a task."""
+    root = Path(root)
+    report_path = root / "docs" / "reviews" / f"{task_id}.md"
+
+    if not report_path.exists():
+        click.echo(f"❌ No review found for {task_id}", err=True)
+        click.echo(f"   Run: trama review run {task_id}", err=True)
+        sys.exit(1)
+
+    content = report_path.read_text(encoding="utf-8")
+    click.echo(content)
+
+
+# --- T-24: agent ------------------------------------------------------------
+
+
+@main.group("agent")
+def agent_cmd():
+    """Spawn and manage Hermes agents for autonomous work (T-24)."""
+
+
+@agent_cmd.command("spawn")
+@click.argument("prompt")
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load (trama-entrevista, trama-plano, etc.)",
+)
+@click.option(
+    "--profile",
+    "profile",
+    default="",
+    help="Hermes profile to use",
+)
+@click.option(
+    "--background/--foreground",
+    default=False,
+    help="Run in background (fire-and-forget)",
+)
+@click.option(
+    "--timeout",
+    default=300,
+    type=int,
+    help="Timeout in seconds for foreground runs",
+)
+def agent_spawn(prompt, skill_name, profile, background, timeout):
+    """Spawn a Hermes agent with a prompt and optional skill."""
+    import shlex
+    import subprocess
+
+    cmd = ["hermes", "chat", "-q", prompt]
+
+    if skill_name:
+        cmd.extend(["--skill", skill_name])
+    if profile:
+        cmd.extend(["--profile", profile])
+
+    if background:
+        subprocess.Popen(cmd, start_new_session=True)
+        click.echo(
+            f"🚀 Agent spawned in background: {' '.join(shlex.quote(c) for c in cmd)}"
+        )
+    else:
+        click.echo(f"▶️  Running agent (timeout: {timeout}s)...")
+        result = subprocess.run(
+            cmd, check=False, timeout=timeout, capture_output=True, text=True
+        )
+        if result.stdout:
+            click.echo(result.stdout)
+        if result.stderr:
+            click.echo(result.stderr, err=True)
+        if result.returncode != 0:
+            click.echo(f"❌ Agent exited with code {result.returncode}", err=True)
+            sys.exit(result.returncode)
+
+
+@agent_cmd.command("multi")
+@click.argument("prompt")
+@click.option(
+    "--agents",
+    "-n",
+    default=2,
+    type=int,
+    help="Number of agents to spawn",
+)
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load for all agents",
+)
+@click.option(
+    "--profile",
+    "profile",
+    default="",
+    help="Hermes profile to use",
+)
+@click.option(
+    "--coordinate/--no-coordinate",
+    default=True,
+    help="Enable inter-agent coordination via shared context",
+)
+def agent_multi(prompt, agents, skill_name, profile, coordinate):
+    """Spawn multiple Hermes agents for parallel work."""
+    import subprocess
+    import time
+
+    procs = []
+    for i in range(agents):
+        agent_prompt = f"{prompt}\n\n[Agent {i + 1} of {agents}]"
+        if coordinate and i > 0:
+            agent_prompt += "\nCoordinate with other agents. Previous agent context will be shared via the session."
+
+        cmd = ["hermes", "chat", "-q", agent_prompt]
+        if skill_name:
+            cmd.extend(["--skill", skill_name])
+        if profile:
+            cmd.extend(["--profile", profile])
+
+        proc = subprocess.Popen(cmd, start_new_session=True)
+        procs.append(proc)
+        click.echo(f"🚀 Agent {i + 1}/{agents} started (PID: {proc.pid})")
+        time.sleep(0.5)  # Stagger starts
+
+    click.echo(f"✅ All {agents} agents spawned. Monitor with 'ps aux | grep hermes'")
+    click.echo("   Use 'trama agent wait' to wait for completion")
+
+
+@agent_cmd.command("wait")
+@click.option(
+    "--timeout",
+    "-t",
+    default=300,
+    type=int,
+    help="Maximum time to wait in seconds",
+)
+def agent_wait(timeout):
+    """Wait for background agents to complete."""
+    import psutil
+    import time
+
+    click.echo("⏳ Waiting for background agents...")
+    start_time = time.time()
+    waited = False
+
+    while time.time() - start_time < timeout:
+        hermes_procs = []
+        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+            try:
+                cmdline = proc.info.get("cmdline") or []
+                if any("hermes" in c and "chat" in c for c in cmdline):
+                    hermes_procs.append(proc)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+
+        if not hermes_procs:
+            if not waited:
+                click.echo("✅ No background agents running")
+            return
+
+        waited = True
+        pids = [str(p.info["pid"]) for p in hermes_procs]
+        click.echo(f"  Still running: {', '.join(pids)} ({len(hermes_procs)} agents)")
+        time.sleep(3)
+
+    click.echo(f"⚠️  Timeout ({timeout}s) reached. Some agents may still be running.", err=True)
+    sys.exit(1)
+
+
+@agent_cmd.command("worktree")
+@click.argument("prompt")
+@click.argument("repo_path", type=click.Path(exists=True))
+@click.option(
+    "--branch",
+    "branch",
+    default="",
+    help="Branch name (default: auto-generated)",
+)
+@click.option(
+    "--skill",
+    "skill_name",
+    default="",
+    help="Trama skill to load",
+)
+def agent_worktree(prompt, repo_path, branch, skill_name):
+    """Spawn an agent in a git worktree for isolated code changes."""
+    import subprocess
+    import uuid
+
+    repo = Path(repo_path).resolve()
+    branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
+
+    # Create worktree
+    worktree_path = repo.parent / f"{repo.name}-{branch}"
+    subprocess.run(
+        ["git", "-C", str(repo), "worktree", "add", str(worktree_path), "-b", branch],
+        check=True,
+    )
+
+    click.echo(f"🌿 Worktree created: {worktree_path} (branch: {branch})")
+
+    # Spawn agent in worktree
+    cmd = ["hermes", "chat", "-q", prompt, "-w"]
+    if skill_name:
+        cmd.extend(["--skill", skill_name])
+
+    click.echo("▶️  Spawning agent in worktree...")
+    subprocess.Popen(cmd, cwd=str(worktree_path), start_new_session=True)
+    click.echo(f"🚀 Agent running in {worktree_path}")
+    click.echo(f"   Review changes: cd {worktree_path} && git diff")
+
+
+@agent_cmd.command("skills")
+def agent_skills():
+    """List available Trama skills for agents."""
+    skills = [
+        ("trama-entrevista", "Interview/requirements gathering (T-06)"),
+        ("trama-regras", "Business rules extraction (RN-503)"),
+        ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
+        ("trama-plano", "Task plan creation from spec (T-11)"),
+        ("trama-aprovar", "Approval recording and verification (T-12)"),
+        ("trama-quadro", "Kanban board management (T-13)"),
+        ("trama-revisar", "Code review with security checklist (T-23)"),
+        ("trama-implementar", "Task implementation scaffolds"),
+        ("trama-agente", "Agent orchestration & workflow"),
+    ]
+
+    click.echo("Available Trama skills for agents:")
+    for skill, desc in skills:
+        click.echo(f"  {skill:<25} {desc}")
+    click.echo(
+        '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
+    )
+
+
+# --- T-25: projects --------------------------------------------------------
+
+
+@main.group("project")
+def project_cmd():
+    """Manage project grouping of chats (T-25)."""
+
+
+@project_cmd.command("list")
+def project_list():
+    """List all projects and their chats."""
+    from trama.projects import list_projects
+
+    projects = list_projects()
+    for name, proj in projects.items():
+        click.echo(f"\n{name} ({len(proj.chats)} chats, {len(proj.files)} files)")
+        if proj.description:
+            click.echo(f"  {proj.description}")
+
+
+@project_cmd.command("create")
+@click.argument("name")
+@click.option("--desc", "description", default="", help="Project description")
+def project_create(name, description):
+    """Create a new project."""
+    from trama.projects import create_project
+
+    try:
+        create_project(name, description)
+        click.echo(f"✅ Project '{name}' created")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
+
+
+@project_cmd.command("assign")
+@click.argument("chat_id")
+@click.argument("project")
+def project_assign(chat_id, project):
+    """Assign a chat to a project."""
+    from trama.projects import assign_chat_to_project
+
+    try:
+        assign_chat_to_project(chat_id, project)
+        click.echo(f"✅ Chat {chat_id} assigned to {project}")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
+
+
+@project_cmd.command("files")
+@click.argument("project")
+def project_files(project):
+    """List files in a project."""
+    from trama.projects import get_project_files
+
+    files = get_project_files(project)
+    if not files:
+        click.echo(f"No files in project '{project}'")
+        return
+
+    click.echo(f"Files in {project}:")
+    for f in files:
+        click.echo(f"  {f}")
+
+
+@project_cmd.command("generalize")
+def project_generalize():
+    """Move all chats without subject to General project."""
+    from trama.projects import ensure_general_project, load_projects, save_projects
+
+    projects = load_projects()
+    ensure_general_project(projects)
+    save_projects(projects)
+    click.echo("✅ Projects synchronized with General project")
+
+
+@project_cmd.command("add-files")
+@click.argument("project")
+@click.argument("files", nargs=-1)
+def project_add_files(project, files):
+    """Add files to a project (associates files with chats in that project)."""
+    from trama.projects import add_files_to_project
+
+    try:
+        add_files_to_project(project, list(files))
+        click.echo(f"✅ Files added to {project}:")
+        for f in files:
+            click.echo(f"   - {f}")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
