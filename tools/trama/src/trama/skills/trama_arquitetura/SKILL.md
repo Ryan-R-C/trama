@@ -2,7 +2,7 @@
 name: trama-arquitetura
 description: Chooses the architecture preset, lists entities and integrations, and records each structural decision as an ADR. Use when the spec is approved and the project needs the initial structure (fastapi-mvc or nextjs-app).
 argument-hint: "[preset]"
-allowed-tools: Read Write Grep Glob Bash(uv run trama *)
+allowed-tools: Read Write Grep Glob Bash(uv run --project tools/trama Trama *)
 ---
 
 1. Choose the preset (in the MVP, `fastapi-mvc`): model/repository/service/controller/view, monolith. Record the choice in the spec.

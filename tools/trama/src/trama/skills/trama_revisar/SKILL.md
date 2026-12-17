@@ -3,13 +3,13 @@ name: trama-revisar
 description: Reviews a PR or task diff for architecture and security, generating a report in docs/reviews/<ID>.md. Use after implementing a task and before opening the PR.
 disable-model-invocation: true
 argument-hint: "[task ID]"
-allowed-tools: Bash(uv run trama revisar *), Bash(uv run trama task show *)
+allowed-tools: Bash(uv run --project tools/trama Trama revisar *), Bash(uv run --project tools/trama Trama task show *)
 ---
 
-!`uv run trama task show $0`
+!`uv run --project tools/trama Trama task show $0`
 
 1. If the task is not in "In Progress", stop and say what is missing to start.
-2. Run `uv run trama revisar $0` to review the task branch diff.
+2. Run `uv run --project tools/trama Trama revisar $0` to review the task branch diff.
 3. The command writes `docs/reviews/<ID>.md` with three levels: **block**, **fix**, **suggestion**.
 4. If there is a "block" finding, do not move to the PR: fix first and ask for a new review.
 5. If there are no blocks, gather the "fix" and "suggestion" findings and present them to the approver before moving to `/trama-publicar`.
