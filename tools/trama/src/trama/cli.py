@@ -377,6 +377,33 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Files: {', '.join(result['files'])}")
 
 
+@task_cmd.command("list")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+def task_list(plan_path, board_path):
+    """List all tasks in a plan with their status."""
+    import json
+
+    from trama.contracts.plan import Plan
+    from trama.implementar import show_task_status
+
+    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    board_file = Path(board_path)
+
+    for task in plan.tasks:
+        result = show_task_status(
+            task.id, plan, board_file if board_file.exists() else None
+        )
+        status = result.get("status", "unknown")
+        click.echo(f"[{task.id}] {task.title} — {status}")
+
+
 # --- T-22: implement ------------------------------------------------------
 
 
@@ -421,6 +448,44 @@ def implement_task_cmd(task_id, plan_path, root):
             click.echo(f"   - {f}")
     else:
         click.echo(f"✅ {task_id} already implemented (files already exist)")
+
+
+@implement_cmd.command("status")
+@click.option(
+    "--plan",
+    "plan_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to plan file",
+)
+@click.option("--project-root", "root", default=".", type=click.Path())
+def implement_status(plan_path, root):
+    """Show implementation status of all tasks in a plan."""
+    import json
+
+    from trama.implementar import show_task_status
+
+    plan_path = Path(plan_path)
+    Path(root)
+
+    plan_json = json.loads(plan_path.read_text())
+    from trama.contracts.plan import Plan
+
+    plan = Plan(**plan_json)
+
+    click.echo(f"Implementation status for plan: {plan.title}")
+    click.echo("=" * 50)
+
+    for task in plan.tasks:
+        result = show_task_status(
+            task.id,
+            plan,
+            None,  # Board not needed for file status
+        )
+        status = result.get("status", "unknown")
+        files = result.get("files", [])
+        file_status = f" ({len(files)} files)" if files else " (no files)"
+        click.echo(f"  [{task.id}] {task.title} — {status}{file_status}")
 
 
 # --- T-23: review ---------------------------------------------------------
@@ -647,6 +712,100 @@ def agent_skills():
     click.echo(
         '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
     )
+
+
+# --- T-25: projects --------------------------------------------------------
+
+
+@main.group("project")
+def project_cmd():
+    """Manage project grouping of chats (T-25)."""
+
+
+@project_cmd.command("list")
+def project_list():
+    """List all projects and their chats."""
+    from trama.projects import list_projects
+
+    projects = list_projects()
+    for name, proj in projects.items():
+        click.echo(f"\n{name} ({len(proj.chats)} chats, {len(proj.files)} files)")
+        if proj.description:
+            click.echo(f"  {proj.description}")
+
+
+@project_cmd.command("create")
+@click.argument("name")
+@click.option("--desc", "description", default="", help="Project description")
+def project_create(name, description):
+    """Create a new project."""
+    from trama.projects import create_project
+
+    try:
+        create_project(name, description)
+        click.echo(f"✅ Project '{name}' created")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
+
+
+@project_cmd.command("assign")
+@click.argument("chat_id")
+@click.argument("project")
+def project_assign(chat_id, project):
+    """Assign a chat to a project."""
+    from trama.projects import assign_chat_to_project
+
+    try:
+        assign_chat_to_project(chat_id, project)
+        click.echo(f"✅ Chat {chat_id} assigned to {project}")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
+
+
+@project_cmd.command("files")
+@click.argument("project")
+def project_files(project):
+    """List files in a project."""
+    from trama.projects import get_project_files
+
+    files = get_project_files(project)
+    if not files:
+        click.echo(f"No files in project '{project}'")
+        return
+
+    click.echo(f"Files in {project}:")
+    for f in files:
+        click.echo(f"  {f}")
+
+
+@project_cmd.command("generalize")
+def project_generalize():
+    """Move all chats without subject to General project."""
+    from trama.projects import ensure_general_project, load_projects, save_projects
+
+    projects = load_projects()
+    ensure_general_project(projects)
+    save_projects(projects)
+    click.echo("✅ Projects synchronized with General project")
+
+
+@project_cmd.command("add-files")
+@click.argument("project")
+@click.argument("files", nargs=-1)
+def project_add_files(project, files):
+    """Add files to a project (associates files with chats in that project)."""
+    from trama.projects import add_files_to_project
+
+    try:
+        add_files_to_project(project, list(files))
+        click.echo(f"✅ Files added to {project}:")
+        for f in files:
+            click.echo(f"   - {f}")
+    except ValueError as e:
+        click.echo(f"❌ {e}", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
