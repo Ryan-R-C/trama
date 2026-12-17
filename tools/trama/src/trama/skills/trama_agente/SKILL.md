@@ -60,7 +60,6 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 | Business Rules | `trama-regras` | `--skill trama-regras` |
 | Architecture | `trama-arquitetura` | `--skill trama-arquitetura` |
 | Plan Creation | `trama-plano` | `--skill trama-plano` |
-| Approvals | `trama-aprovar` | `--skill trama-aprovar` |
 | Kanban Board | `trama-quadro` | `--skill trama-quadro` |
 | Code Review | `trama-revisar` | `--skill trama-revisar` |
 

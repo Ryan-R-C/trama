@@ -173,6 +173,13 @@ def approvals_status(type, root_path):
 @click.option("--note", "notes", default="", help="Notes")
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
+    import os
+    if os.environ.get('TRAMA_AGENT') == '1':
+        click.echo(
+            "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
+            err=True,
+        )
+        sys.exit(1)
     from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(document).resolve()
@@ -461,8 +468,17 @@ def agent_cmd():
 )
 def agent_spawn(prompt, skill_name, profile, background, timeout):
     """Spawn a Hermes agent with a prompt and optional skill."""
+    import os
     import shlex
     import subprocess
+
+    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
+    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+        click.echo(
+            "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
+            err=True,
+        )
+        sys.exit(1)
 
     cmd = ["hermes", "chat", "-q", prompt]
 
@@ -470,6 +486,10 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
         cmd.extend(["--skill", skill_name])
     if profile:
         cmd.extend(["--profile", profile])
+
+    # Pass TRAMA_AGENT=1 to spawned processes
+    env = os.environ.copy()
+    env['TRAMA_AGENT'] = '1'
 
     if background:
         subprocess.Popen(cmd, start_new_session=True)
@@ -518,8 +538,17 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
 )
 def agent_multi(prompt, agents, skill_name, profile, coordinate):
     """Spawn multiple Hermes agents for parallel work."""
+    import os
     import subprocess
     import time
+
+    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
+    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+        click.echo(
+            "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
+            err=True,
+        )
+        sys.exit(1)
 
     procs = []
     for i in range(agents):
@@ -559,8 +588,17 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
 )
 def agent_worktree(prompt, repo_path, branch, skill_name):
     """Spawn an agent in a git worktree for isolated code changes."""
+    import os
     import subprocess
     import uuid
+
+    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
+    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+        click.echo(
+            "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
+            err=True,
+        )
+        sys.exit(1)
 
     repo = Path(repo_path).resolve()
     branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
