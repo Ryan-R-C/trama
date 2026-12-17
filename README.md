@@ -1,21 +1,104 @@
 # Trama
 
+<div align="center">
+  <img src="docs/assets/logo.png" alt="TRAMA logo - black and white geometric mask design with TRAMA text" width="300" height="auto">
+</div>
+
+---
+
 Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
 
-> **Status:** early development. The skills, the hooks and the `trama` CLI do not exist yet.
+> **Status:** active. The `trama` CLI and built-in skills are on `main`; `task`, `implement` and `agent` commands land via open PRs #7–#13.
 
-## Two ways to start
+## Overview
 
-- **New product:** create a repository from this template, then run `/trama-init`.
-- **Existing project without AI:** run `trama adopt <repository>`.
+Trama provides a scaffolded approach to AI-assisted development with strict governance:
 
-Each product gets two public repositories: the scaffold, which holds the process (specs, plans, decisions, approvals, board, reviews), and the app, which holds the code and lives in the scaffold's `app/` folder with its own git.
+- **Spec** → Human approval gate 1
+- **Plan** → Split work into tasks, get approval gate 2  
+- **Implement** → One task = one branch = one PR
+- **Review** → Architecture + security checks
+- **Publish** → Open PR, human merge gate 3
 
-Always open your coding agent at the root of the scaffold: project hooks load from the folder where the session starts.
+Each product gets two public repositories: the scaffold (process docs, specs, approvals) and the app (code with its own git).
+
+---
+
+## Available Commands
+
+```bash
+uv sync --project tools/trama    # Install trama package
+
+# --- On main today ---
+trama init --briefing <file>     # Generate project skeleton from a briefing
+trama plan new --spec <file>     # Generate a plan from an approved spec
+trama review <task-id>           # Review the diff of a task's branch
+trama board add|init|move|show   # Kanban board (moves only through here)
+trama approvals status <type>    # Show approval state (valid/invalid/none)
+trama approve spec|plan|pr <doc> # Record a human approval (RN-503)
+trama validate <type> <file>     # Validate a spec, approval, board or plan
+trama gen-schemas                # Regenerate JSON Schemas of contracts
+trama verify-approvals           # Check approval hashes and authors
+
+# --- Landing via open PRs #7-#13 (not on main yet) ---
+trama task show|list             # Inspect tasks and status (#8, #9)
+trama implement task <ID>        # Scaffold a task's MVC layers (#8)
+trama review run|show <task-id>  # Run a review / show its report (#11)
+trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
+```
+
+---
+
+## Directory Structure
+
+```
+Trama/
+├── .agents/skills/              # Skills (one folder per skill)
+├── .claude/                     # Claude settings and agent configs
+├── .trama/                      # Trama runtime data
+│   ├── config.toml             # Project settings
+│   ├── approvals/              # Recorded approvals
+│   ├── board.json              # Kanban board state
+│   └── hooks/                  # Guard scripts
+├── tools/trama/                # The trama CLI (Python, uv)
+├── docs/
+│   ├── spec/                   # Briefing, goals, rules
+│   ├── plans/                  # Implementation plans
+│   ├── adr/                    # Architecture decisions
+│   ├── reviews/                # Code review reports
+│   └── assets/                 # Images and diagrams
+├── app/                        # The app repo (separate git)
+└── templates/                  # Text templates
+```
+
+---
+
+## Two Ways to Start
+
+- **New product:** create a repository from this template, then run `trama init --briefing <file>`
+
+---
+
+## Skills
+
+Trama includes these built-in skills for autonomous agents:
+
+| Skill | Purpose |
+|-------|---------|
+| `trama-plano` | Planning - splits work into tasks |
+| `trama-regras` | Rules - writes project rules |
+| `trama-arquitetura` | Architecture - documents stack and ADRs |
+| `trama-revisar` | Review - security and architecture checks |
+| `trama-aprovar` | Approvals - records human approvals |
+| `trama-quadro` | Board - Kanban board management |
+
+---
 
 ## Inspiration
 
 Trama was inspired by Urdume and by Curso em Vídeo. No text, skill or file from Urdume is reused here.
+
+---
 
 ## License
 
