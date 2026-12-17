@@ -491,17 +491,40 @@ def implement_status(plan_path, root):
 # --- T-23: review ---------------------------------------------------------
 
 
-@main.command("review")
+@main.group("review")
+def review_cmd():
+    """Code review for task branches (T-23)."""
+
+
+@review_cmd.command("run")
 @click.argument("task_id")
 @click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
-def review_cmd(task_id, root):
-    """Review the diff of a task's branch (T-23)."""
+def review_run(task_id, root):
+    """Run review on task branch and write report to docs/reviews/<ID>.md."""
     from trama.revisar import review_task
 
-    review_task(task_id, Path(root))
+    report_path = review_task(task_id, Path(root))
+    click.echo(f"✅ review complete: {report_path}")
 
 
-# --- T-24: agent ----------------------------------------------------------
+@review_cmd.command("show")
+@click.argument("task_id")
+@click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
+def review_show(task_id, root):
+    """Show the review report for a task."""
+    root = Path(root)
+    report_path = root / "docs" / "reviews" / f"{task_id}.md"
+
+    if not report_path.exists():
+        click.echo(f"❌ No review found for {task_id}", err=True)
+        click.echo(f"   Run: trama review run {task_id}", err=True)
+        sys.exit(1)
+
+    content = report_path.read_text(encoding="utf-8")
+    click.echo(content)
+
+
+# --- T-24: agent ------------------------------------------------------------
 
 
 @main.group("agent")
