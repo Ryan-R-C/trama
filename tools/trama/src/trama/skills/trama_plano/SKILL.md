@@ -2,7 +2,7 @@
 name: trama-plano
 description: Turns the approved spec into a plan of small tasks, each with its MVC layer, allowed files, acceptance criteria, and tests that cite the RNs. Use when the spec has a valid approval and someone asks to plan or break the work into tasks.
 argument-hint: "[plan title]"
-allowed-tools: Read Grep Glob Bash(uv run trama *)
+allowed-tools: Read Grep Glob Bash(uv run --project tools/trama Trama *)
 ---
 
 Current spec status:

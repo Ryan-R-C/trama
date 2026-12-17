@@ -2,7 +2,7 @@
 name: trama-entrevista
 description: Runs the initial interview for a project or feature and records briefing and objectives in docs/spec/. Use when someone describes an idea or pastes a task without a spec.
 argument-hint: "[project topic]"
-allowed-tools: Read Write Grep Glob Bash(uv run trama *)
+allowed-tools: Read Write Grep Glob Bash(uv run --project tools/trama Trama *)
 ---
 
 1. If `docs/spec/00-briefing.md` already exists, read it and only fill the gaps.
