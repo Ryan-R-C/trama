@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama task show`, `task list`, `implement task` and `implement status` read the Markdown plan that `trama plan` writes (`docs/plans/NNN-slug.md`, YAML frontmatter), and still read JSON; before, they only parsed JSON and crashed on every plan the tool itself produces. An invalid plan now exits 1 with a message instead of a traceback.
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.
 
 ### Added
