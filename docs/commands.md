@@ -71,4 +71,3 @@ Landing with open PRs:
 | `trama implement task/status` | #8 | Scaffold a task's MVC layers |
 | `trama review run/show` | #11 | Run a review / show its report |
 | `trama agent skills/spawn/multi/worktree/wait` | #7, #12 | Spawn and manage Hermes agents |
-| `trama project create/assign/files/list/add-files/generalize` | #9 | Partition chats and files into projects |
