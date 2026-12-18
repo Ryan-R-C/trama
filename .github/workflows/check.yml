@@ -13,6 +13,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks scans the whole history, not only the last commit.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -33,13 +36,8 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
           gitleaks --version
 
-      - name: Run Makefile checks
-        run: |
-          uv sync --project tools/trama
-          # Run the checks defined in Makefile
-          uv run --project tools/trama ruff check tools/trama _trama_dev
-          uv run --project tools/trama ruff format --check tools/trama _trama_dev
-          uv run --project tools/trama mypy --config-file tools/trama/pyproject.toml tools/trama/src _trama_dev/tests
-          uv run --project tools/trama pytest _trama_dev/tests -q
-          (cd tools/trama && uv run lint-imports)
-          gitleaks git --no-banner --redact
+      - name: Install dependencies
+        run: uv sync --project tools/trama
+
+      - name: Run make check
+        run: make check
