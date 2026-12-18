@@ -16,6 +16,12 @@ Sources of truth:
 - **Product decisions:** https://claude.ai/artifact/FDHULDGFc7ghjAdbyLFSfy (tabs "Visão geral" and "Questões detalhadas"; answers marked "Padrão — revisar" may change).
 - **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-45 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
 
+## Where we are
+
+Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of the roadmap (what is merged, what is only a stub, what is next) in 30 lines at most. A task is done only when its PR is merged into `main` with CI green; a stub, a branch or a label is not done. Update that file in the same PR that changes the state, and move older entries to `_trama_dev/docs/implementation_status.md`.
+
+The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. Do not restructure toward the target outside a roadmap task that says so.
+
 ## Golden rules
 
 1. **The agent never approves** (RN-509). Never create, edit or delete anything in `.trama/approvals/`, and never call `trama approve` from a tool. Approval only happens through `/trama-approve` typed by a human, the human's own terminal, or the label workflow.
@@ -90,18 +96,16 @@ trama/
 
 ## Commands
 
-These are the planned commands; update this section when they exist.
+These commands exist today (checked on 18/12/2026). Add a command here only after it runs.
 
 ```bash
 uv sync --project tools/trama
-make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks, trama validate, trama sync --check
+make check                                   # gen-schemas, ruff, format check, mypy, pytest, lint-imports, gitleaks
 uv run --project tools/trama pytest _trama_dev/tests -q
-python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
-uv run --project tools/trama trama --help
-uv run --project tools/trama trama validate
-uv run --project tools/trama trama sync --check
-make evals TASK=<id>                         # phase 4 (T-41)
+uv run --project tools/trama trama --help    # lists the commands that exist; trust it over this file
 ```
+
+Planned, not yet available: `trama sync --check` and `make evals TASK=<id>` (phase 4, T-41).
 
 Always start Claude Code at the repository root: project hooks load from the session's starting folder (RN-711).
 
@@ -140,6 +144,10 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - Add application code, presets or stack skeletons to the template (RN-103).
 - Put Trama's own docs in the root `docs/`, `AGENTS.md` or `CLAUDE.md` (RN-206).
 - Reuse any text or file from Urdume.
+- Mark a roadmap task done, or give it a label, because a stub, a skeleton or a branch exists. Done means merged with CI green.
+- Start a task whose dependencies in the roadmap are not merged, or stack two tasks on one branch.
+- Write a skill that only prints a template and call it implemented: a skill is done when its tests cover the behavior its RN describes.
+- Commit while `make check` fails, or skip the pre-commit hooks.
 
 ## Open questions
 
