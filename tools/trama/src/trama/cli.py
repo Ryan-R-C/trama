@@ -174,7 +174,8 @@ def approvals_status(type, root_path):
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
     import os
-    if os.environ.get('TRAMA_AGENT') == '1':
+
+    if os.environ.get("TRAMA_AGENT") == "1":
         click.echo(
             "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
             err=True,
@@ -564,7 +565,11 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
     import subprocess
 
     # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+    if (
+        os.environ.get("TRAMA_AGENT") == "1"
+        and skill_name
+        and "aprovar" in skill_name.lower()
+    ):
         click.echo(
             "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
@@ -580,7 +585,7 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
 
     # Pass TRAMA_AGENT=1 to spawned processes
     env = os.environ.copy()
-    env['TRAMA_AGENT'] = '1'
+    env["TRAMA_AGENT"] = "1"
 
     if background:
         subprocess.Popen(cmd, start_new_session=True)
@@ -634,7 +639,11 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
     import time
 
     # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+    if (
+        os.environ.get("TRAMA_AGENT") == "1"
+        and skill_name
+        and "aprovar" in skill_name.lower()
+    ):
         click.echo(
             "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
@@ -672,8 +681,9 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
 )
 def agent_wait(timeout):
     """Wait for background agents to complete."""
-    import psutil
     import time
+
+    import psutil
 
     click.echo("⏳ Waiting for background agents...")
     start_time = time.time()
@@ -699,7 +709,9 @@ def agent_wait(timeout):
         click.echo(f"  Still running: {', '.join(pids)} ({len(hermes_procs)} agents)")
         time.sleep(3)
 
-    click.echo(f"⚠️  Timeout ({timeout}s) reached. Some agents may still be running.", err=True)
+    click.echo(
+        f"⚠️  Timeout ({timeout}s) reached. Some agents may still be running.", err=True
+    )
     sys.exit(1)
 
 
@@ -725,7 +737,11 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
     import uuid
 
     # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if os.environ.get('TRAMA_AGENT') == '1' and skill_name and 'aprovar' in skill_name.lower():
+    if (
+        os.environ.get("TRAMA_AGENT") == "1"
+        and skill_name
+        and "aprovar" in skill_name.lower()
+    ):
         click.echo(
             "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
