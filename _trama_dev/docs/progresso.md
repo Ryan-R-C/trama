@@ -21,7 +21,7 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 | T-01 Esqueleto             | Feito   | PR 1                                                                                                                                                                                                  |
 | T-02 Regras para agentes   | Feito   | PR 2                                                                                                                                                                                                  |
 | T-03 Permissões e sandbox  | Parcial | PR 3 mesclado; o teste manual (push pede confirmação, `.env` negado, `/sandbox` ativo) nunca foi registrado                                                                                           |
-| T-04 Checagens locais      | Parcial | A versão revisada (`800dad9`, branches `t-04-local-checks` e `fase-0-progresso`) nunca foi mesclada. A `main` tem outro `Makefile`, sem `.pre-commit-config.yaml` e sem `pre-commit` nas dependências |
+| T-04 Checagens locais      | Parcial | A versão revisada (commit `800dad9`, branch `fase-0-progresso`) nunca foi mesclada. A `main` tem outro `Makefile`, sem `.pre-commit-config.yaml` e sem `pre-commit` nas dependências |
 | T-05 CI e proteção da main | Parcial | `check.yml` existe e é exigido pela proteção da `main` desde 18/12, mas repete os comandos em vez de chamar `make check`                                                                    |
 
 ## Fase 1 · Núcleo (T-06 a T-19)
@@ -57,6 +57,8 @@ O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na esp
 3. **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual.
 4. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
 5. **Teste manual da T-03**, numa máquina local.
+6. **RN-509 depende da RN-507.** `TRAMA_AGENT` é uma camada que um agente comum respeita: um agente pode apagar a variável ou escrever um JSON de aprovação à mão, e `verify-approvals` só confere hash e autor bot. A garantia vem da RN-507 (`event_id` e workflow de rótulo), que não existe ainda. O hook `secrets_guard` também não bloqueia escrita em `.trama/approvals/` pelo Bash (RN-703).
+7. **Empilhamento:** o #26 depende do #22 e o #30 depende do #29. O dono decide se essas dependências são exceção à regra abaixo ou se os PRs saem de novo da `main` depois dos merges.
 
 Decididas pelo dono em 18/12:
 
