@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
+
 ### Fixed
 
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.

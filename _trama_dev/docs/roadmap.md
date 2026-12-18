@@ -625,7 +625,7 @@ A fase 4 transforma o projeto em prova pública: um painel que mostra o fluxo, u
 | T-42 | Benchmark público | `evals/resultados/`, `docs/benchmark.md` | 3 domínios × 3 execuções, com e sem a Trama, tabela publicada com o método |
 | T-43 | Documentação e README bilíngue | `README.md`, `README.en.md`, `docs/guia-15-minutos.md`, GIF da demo | Alguém de fora instala e aprova o primeiro plano seguindo só o guia |
 | T-44 | Lançamento 1.0 | tag, release, template no GitHub | Portão 4: o template no GitHub e o `trama adotar` funcionam a partir da tag |
-| T-45 | Retro e backlog 1.1 | `docs/retro-1.0.md`, cartões novos | Backlog priorizado com o que o benchmark e os pilotos mostraram, incluindo plugin do Claude Code e novos presets |
+| T-45 | Retro e backlog 1.1 | `docs/retro-1.0.md`, cartões novos | Backlog priorizado com o que o benchmark e os pilotos mostraram, incluindo novos presets |
 
 **Harness de evals (T-41)**
 
@@ -650,6 +650,20 @@ A fase 4 transforma o projeto em prova pública: um painel que mostra o fluxo, u
 - [ ] Artigo técnico em inglês (dev.to ou Medium) com arquitetura, contratos, hooks e resultados.
 - [ ] Repositórios fixados no seu GitHub trocados: Trama, quadro-vivo-api e o benchmark.
 - [ ] Crédito ao Urdume e ao Curso em Vídeo como inspiração no README.
+
+## Plugin do Claude Code com skill de entrada (decisão de 18/12/2026)
+
+O dono decidiu em 18/12 que a Trama entra na 1.0 como plugin do Claude Code: o dev instala uma vez e a skill de entrada `using-trama` chama as outras skills conforme o pedido (RN-909 a RN-912). O plano completo, com a tabela de roteamento, o mapa de chamadas, os testes e os riscos, está em `_trama_dev/docs/plano-plugin.md`. Estas tarefas vêm antes da T-29 (sincronização), que passa a gerar `.agents/skills/` a partir de `skills/`, e da T-32 (atualização), que passa a cuidar só dos templates.
+
+| ID | Tarefa | Arquivos | Pronto quando |
+| --- | --- | --- | --- |
+| T-46 | Esqueleto do plugin | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/<nome>/` com as skills de hoje renomeadas, `_trama_dev/tests/test_plugin_layout.py` | `claude plugin validate .` passa; instalar de uma cópia local lista as skills `trama:*`; nome igual à pasta, descrição abaixo de 1.024 caracteres e skill abaixo de 20.000 bytes testados no `make check` |
+| T-47 | Skill de entrada e início de sessão | `skills/using-trama/SKILL.md`, `hooks/hooks.json`, `hooks/session-start` | Com `.trama/` na pasta, a sessão começa com `using-trama` no contexto; sem `.trama/`, só a linha curta; o hook imprime JSON válido nos dois casos; a tabela de roteamento cita só skills que existem e nenhuma skill só-humana |
+| T-48 | Hooks e subagentes no plugin | `hooks/`, `agents/`, `.claude/settings.json` do template só com permissões | Os testes de hook de hoje passam a partir do plugin; cada guarda sai com 0 fora de um projeto Trama; nenhum guarda roda duas vezes |
+| T-49 | CLI instalável | `trama --version`, conferência de versão no `hooks/session-start`, `allowed-tools` das skills com `trama …` | Num projeto sem `tools/trama/`, `/trama:plan` roda até o fim com o CLI instalado por `uv tool install` |
+| T-50 | Instalação de time | `trama init`, `trama adopt`, `README.md` | Clonar um scaffold e confiar na pasta oferece o plugin sem comando nenhum |
+| T-51 | Testes de roteamento | `_trama_dev/evals/roteamento/`, script com `claude -p` | Pelo menos um prompt por linha da tabela de roteamento; 90% chamam a skill certa e nenhum chama `approve` ou `publish` |
+| T-52 | Piloto e versão | tag `v0.2.0`, `_trama_dev/evals/piloto-plugin.md` | Dois devs usam o plugin por uma semana e o relato diz o que a skill de entrada errou e o que foi corrigido |
 
 ## Riscos e como reduzi-los
 
