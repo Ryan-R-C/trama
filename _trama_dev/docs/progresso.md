@@ -12,7 +12,7 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 ## Estado da `main`
 
 - **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências.
-- **A `main` ainda aceita merge com CI vermelho.** O ruleset "Proteger branch principal" exige PR, mas não exige o check `check` do workflow `Trama · Check` (fim da T-05).
+- **A `main` recusa merge com CI vermelho desde 18/12.** O ruleset "Proteger branch principal" exige PR e o check `check` do workflow `Trama · Check`.
 
 ## Fase 0 · Fundação
 
@@ -22,7 +22,7 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 | T-02 Regras para agentes   | Feito   | PR 2                                                                                                                                                                                                  |
 | T-03 Permissões e sandbox  | Parcial | PR 3 mesclado; o teste manual (push pede confirmação, `.env` negado, `/sandbox` ativo) nunca foi registrado                                                                                           |
 | T-04 Checagens locais      | Parcial | A versão revisada (`800dad9`, branches `t-04-local-checks` e `fase-0-progresso`) nunca foi mesclada. A `main` tem outro `Makefile`, sem `.pre-commit-config.yaml` e sem `pre-commit` nas dependências |
-| T-05 CI e proteção da main | Parcial | `check.yml` existe e repete os comandos em vez de chamar `make check`; falta exigir o check verde na proteção da `main`                                                                               |
+| T-05 CI e proteção da main | Parcial | `check.yml` existe e é exigido pela proteção da `main` desde 18/12, mas repete os comandos em vez de chamar `make check`                                                                    |
 
 ## Fase 1 · Núcleo (T-06 a T-19)
 
@@ -52,13 +52,17 @@ O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na esp
 
 ## Pendências e decisões abertas
 
-1. **Proteger a `main` com o check verde** (fim da T-05): em Settings, Rules, "Proteger branch principal", exigir o status check `check` (GitHub Actions). A sessão na nuvem não tem permissão para alterar rulesets.
-2. **Escolher o rumo das divergências da fase 1:** alinhar o código à especificação, ou mudar a especificação primeiro (regra 10 do `_trama_dev/CLAUDE.md`).
-3. **Destino do `trama agent` e do `trama project`:** entram na especificação, ou saem do código.
-4. **Apagar a aprovação de teste** em `.trama/approvals/` (só um humano pode fazer, RN-509).
-5. **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual.
-6. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
-7. **Teste manual da T-03**, numa máquina local.
+1. **Escolher o rumo das divergências da fase 1:** alinhar o código à especificação, ou mudar a especificação primeiro (regra 10 do `_trama_dev/CLAUDE.md`).
+2. **Apagar a aprovação de teste** em `.trama/approvals/` (só um humano pode fazer, RN-509).
+3. **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual.
+4. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
+5. **Teste manual da T-03**, numa máquina local.
+
+Decididas pelo dono em 18/12:
+
+- **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
+- **`trama project` sai do código.**
+- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar.
 
 ## Requisitos da máquina local
 
