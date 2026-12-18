@@ -85,7 +85,11 @@ def git_diff(root: Path, branch: str) -> str:
     if result.returncode != 0:
         raise ReviewInputError(f"Could not compute diff: {result.stderr.strip()}")
     if not result.stdout.strip():
-        raise ReviewInputError(f"Empty diff on branch '{branch}' in {repo}")
+        raise ReviewInputError(
+            f"Empty diff on branch '{branch}' in {repo}. "
+            "Commit the changes on the task branch first; "
+            "uncommitted changes are not reviewed."
+        )
     return result.stdout
 
 

@@ -10,7 +10,9 @@ from __future__ import annotations
 import os
 import re
 import stat
+import types
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from click.testing import CliRunner
@@ -42,8 +44,23 @@ def test_rn509_spawned_agent_runs_with_trama_agent(fake_hermes: Path) -> None:
     assert "TRAMA_AGENT=1" in fake_hermes.read_text()
 
 
+APPROVAL_SKILL_SPELLINGS = [
+    "trama-aprovar",
+    "TRAMA-APROVAR",
+    "trama_aprovar",
+    "aprovar",
+    "trama-approve",
+    "approve",
+    "trama-agent:approve",
+    "/trama-agent:approve",
+    "trama-quadro,trama-aprovar",
+    "trama-quadro, trama-approve",
+    "trama-quadro trama_aprovar",
+]
+
+
 @pytest.mark.parametrize("command", [["spawn"], ["multi", "-n", "1"]])
-@pytest.mark.parametrize("skill", ["trama-aprovar", "TRAMA-APROVAR"])
+@pytest.mark.parametrize("skill", APPROVAL_SKILL_SPELLINGS)
 def test_rn509_agent_never_gets_approval_skill(
     fake_hermes: Path, command: list[str], skill: str
 ) -> None:
@@ -53,14 +70,76 @@ def test_rn509_agent_never_gets_approval_skill(
     assert not fake_hermes.exists()
 
 
+@pytest.mark.parametrize("skill", APPROVAL_SKILL_SPELLINGS)
 def test_rn509_worktree_agent_never_gets_approval_skill(
-    fake_hermes: Path, tmp_path: Path
+    fake_hermes: Path, tmp_path: Path, skill: str
 ) -> None:
     result = CliRunner().invoke(
-        agent_cmd, ["worktree", "x", str(tmp_path), "--skill", "trama-aprovar"]
+        agent_cmd, ["worktree", "x", str(tmp_path), "--skill", skill]
     )
     assert result.exit_code == 1
     assert not fake_hermes.exists()
+
+
+@pytest.mark.parametrize("skill", ["trama-quadro", "trama-agent:board", "plan"])
+def test_rn509_other_skills_still_reach_the_agent(
+    fake_hermes: Path, skill: str
+) -> None:
+    result = CliRunner().invoke(agent_cmd, ["spawn", "x", "--skill", skill])
+    assert result.exit_code == 0, result.output
+    assert f"--skill {skill}" in fake_hermes.read_text()
+
+
+class _PopenSpy:
+    """Keeps the env given to each `hermes` process; other commands run."""
+
+    envs: ClassVar[list[dict[str, str]]] = []
+
+
+@pytest.fixture
+def popen_spy(monkeypatch: pytest.MonkeyPatch) -> type[_PopenSpy]:
+    import subprocess
+
+    real_popen = subprocess.Popen
+
+    def spy(cmd: list[str], *args: object, **kwargs: object) -> object:
+        if cmd and cmd[0] == "hermes":
+            env = kwargs.get("env")
+            assert isinstance(env, dict)
+            _PopenSpy.envs.append(env)
+            return types.SimpleNamespace(pid=0)
+        return real_popen(cmd, *args, **kwargs)  # type: ignore[call-overload]
+
+    _PopenSpy.envs = []
+    monkeypatch.setattr(subprocess, "Popen", spy)
+    monkeypatch.delenv("TRAMA_AGENT", raising=False)
+    return _PopenSpy
+
+
+def test_rn509_multi_agents_run_with_trama_agent(popen_spy: type[_PopenSpy]) -> None:
+    result = CliRunner().invoke(agent_cmd, ["multi", "x", "-n", "2"])
+    assert result.exit_code == 0, result.output
+    assert len(popen_spy.envs) == 2
+    assert all(env["TRAMA_AGENT"] == "1" for env in popen_spy.envs)
+
+
+def test_rn509_worktree_agent_runs_with_trama_agent(
+    popen_spy: type[_PopenSpy], tmp_path: Path
+) -> None:
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], cwd=repo, check=True)
+    subprocess.run(
+        [*git, "commit", "-q", "--allow-empty", "-m", "x"], cwd=repo, check=True
+    )
+    result = CliRunner().invoke(
+        agent_cmd, ["worktree", "x", str(repo), "--branch", "agent-test"]
+    )
+    assert result.exit_code == 0, result.output
+    assert [env["TRAMA_AGENT"] for env in popen_spy.envs] == ["1"]
 
 
 def test_rn509_agent_skills_list_has_no_approval_skill() -> None:
@@ -69,21 +148,96 @@ def test_rn509_agent_skills_list_has_no_approval_skill() -> None:
     assert "trama-aprovar" not in result.output
 
 
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", " 1 "])
 def test_rn509_approve_refuses_agent(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     doc = tmp_path / "plan.md"
     doc.write_text("# plan\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("TRAMA_AGENT", "1")
+    monkeypatch.setenv("TRAMA_AGENT", value)
     result = CliRunner().invoke(main, ["approve", "plan", str(doc), "--by", "x"])
     assert result.exit_code == 1
     assert not (tmp_path / ".trama" / "approvals").exists()
 
 
+@pytest.mark.parametrize("value", ["1", "true"])
+def test_rn509_record_approval_refuses_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    from trama.approvals import AgentApprovalError, record_approval
+
+    (tmp_path / "spec.md").write_text("# spec\n")
+    monkeypatch.setenv("TRAMA_AGENT", value)
+    with pytest.raises(AgentApprovalError):
+        record_approval(
+            root=tmp_path,
+            type="spec",
+            document="spec.md",
+            approved_by="x <x@y>",
+            origin="local",
+        )
+    assert not (tmp_path / ".trama" / "approvals").exists()
+
+
+@pytest.mark.parametrize("value", ["", "0", "false"])
+def test_rn509_record_approval_allows_humans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    from trama.approvals import record_approval
+
+    (tmp_path / "spec.md").write_text("# spec\n")
+    monkeypatch.setenv("TRAMA_AGENT", value)
+    path = record_approval(
+        root=tmp_path,
+        type="spec",
+        document="spec.md",
+        approved_by="x <x@y>",
+        origin="local",
+    )
+    assert path.exists()
+
+
+# A grant that would let a skill run `trama approve`: the command itself,
+# `trama *`, or a wildcard wide enough to include it.
+_APPROVE_GRANT = re.compile(
+    r"Bash\(\s*("
+    r"\*"
+    r"|uv run \*"
+    r"|python3? \*"
+    r"|uv run (--project \S+ )?trama (approve\b|\*)"
+    r"|trama (approve\b|\*)"
+    r")"
+)
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "allowed-tools: Bash(uv run trama approve *)",
+        "allowed-tools: Bash(uv run trama *)",
+        "allowed-tools: Bash(uv run --project tools/trama trama *)",
+        "allowed-tools: Bash(uv run *)",
+        "allowed-tools: Bash(python *)",
+        "allowed-tools: Bash(python3 *)",
+        "allowed-tools: Read, Bash(*)",
+    ],
+)
+def test_rn509_approve_grant_pattern_catches_wildcards(header: str) -> None:
+    assert _APPROVE_GRANT.search(header)
+
+
+def test_rn509_approve_grant_pattern_allows_narrow_grants() -> None:
+    assert not _APPROVE_GRANT.search(
+        "allowed-tools: Bash(uv run --project tools/trama trama board *)"
+    )
+
+
 def test_rn509_only_approval_skill_allows_trama_approve() -> None:
-    approve = re.compile(r"trama (approve\b|\*)")
-    for skill in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+    approve = _APPROVE_GRANT
+    skills = sorted(SKILLS_DIR.glob("*/SKILL.md"))
+    assert skills, f"no skills found in {SKILLS_DIR}"
+    for skill in skills:
         header = next(
             (
                 line
