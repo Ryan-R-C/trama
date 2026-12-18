@@ -52,7 +52,13 @@ tools/trama/             # CLI, sem mudança de lugar
 
 ### 3.2 A skill de entrada `using-trama`
 
-O hook `SessionStart` injeta a skill inteira quando a pasta do projeto tem `.trama/`. Em qualquer outro projeto ele injeta uma linha só: a Trama está instalada e `/trama-agent:init` ou `/trama-agent:adopt` começam. Assim o plugin não pesa em repositórios que não usam a Trama.
+A pasta do projeto é a pasta da sessão ou a ancestral mais próxima que tem `.trama/`. O hook `SessionStart` decide o que injetar a partir dela:
+
+- **Raiz de um projeto Trama:** a skill inteira.
+- **Subpasta de um projeto Trama, como `app/`:** uma linha pedindo para abrir a sessão na raiz, onde os caminhos da skill fazem sentido.
+- **O repositório da Trama, que tem `.trama/` e `_trama_dev/`:** uma linha mandando seguir `_trama_dev/CLAUDE.md`. Ali o roteamento de produto escreveria a spec na raiz do template, o que a RN-206 proíbe.
+- **Fora de qualquer projeto Trama:** uma linha só, dizendo que a Trama está instalada e, quando existirem, que `/trama-agent:init` ou `/trama-agent:adopt` começam um projeto. Assim o plugin não pesa em repositórios que não usam a Trama.
+- **Falha ao ler a skill:** uma linha que diz isso e manda carregar `trama-agent:using-trama` pelo Skill tool, em vez de dizer que a pasta não é um projeto Trama.
 
 Conteúdo, com no máximo cerca de 600 palavras e sem fazer trabalho nenhum:
 
@@ -123,12 +129,16 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 
 **Num time, sem comando nenhum:** o `.claude/settings.json` do scaffold declara `extraKnownMarketplaces` com o repositório da Trama e `enabledPlugins` com `trama-agent@trama`. Ao abrir o projeto e confiar na pasta, o Claude Code oferece instalar o plugin. `trama init` e `trama adopt` já gravam essas duas chaves.
 
-**Versões:** o plugin segue tags `vX.Y.Z`, e o `marketplace.json` aponta para a tag estável. Quem quiser a versão de desenvolvimento instala de um marketplace `trama-dev` apontando para `main`, como o Superpowers separa `superpowers-dev`.
+**Versões:**
+
+- **Subir a versão a cada mudança no plugin.** O Claude Code guarda o plugin em cache pela versão (`~/.claude/plugins/cache/trama/trama-agent/<versão>/`) e só atualiza um plugin instalado quando ela muda. Sem isso, `claude plugin update` responde "already at the latest version" e os projetos não recebem a mudança. Como a versão do plugin é a do `pyproject.toml`, as duas sobem juntas.
+- **`"source": "./"` não fixa tag.** Ele segue o ref de onde o marketplace foi adicionado, hoje `main`. Para fixar uma tag estável, a entrada do `marketplace.json` usa uma fonte git com `ref`, ou o fixo fica num marketplace separado. A versão de desenvolvimento pode ficar num marketplace `trama-dev` apontando para `main`, como o Superpowers separa `superpowers-dev`.
 
 ### 3.6 Hooks
 
 - **Um lugar só:** os guardas saem do `.claude/settings.json` do scaffold e vão para `hooks/hooks.json` do plugin, com `${CLAUDE_PLUGIN_ROOT}`. Ficar nos dois lugares rodaria cada guarda duas vezes.
-- **Fora de um projeto Trama:** cada guarda continua só com a biblioteca padrão (RN-701). Quando a pasta do projeto não tem `.trama/`, ele sai com 0 sem fazer nada, para o plugin não bloquear outros repositórios. Dentro de um projeto Trama continua falhando fechado (RN-706).
+- **Fora de um projeto Trama:** cada guarda continua só com a biblioteca padrão (RN-701) e acha a pasta do projeto como o `SessionStart`, subindo até a ancestral mais próxima com `.trama/`. Só quando nenhuma tem `.trama/` ele sai com 0 sem fazer nada, para o plugin não bloquear outros repositórios. Numa subpasta como `app/`, e em qualquer lugar dentro de um projeto Trama, continua falhando fechado (RN-706).
+- **Windows:** o Claude Code roda hooks pelo Git Bash, onde `python3` costuma faltar ou ser o atalho da Microsoft Store. Os comandos tentam `python3`, depois `python`, depois `py -3`. Falta testar num Windows de verdade.
 - **Guardas portáteis:** o pre-commit e o CI (RN-708) não mudam, porque não dependem do Claude Code.
 
 ## 4. Etapas em ordem
@@ -137,7 +147,7 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 | --- | --- | --- |
 | E0 · Spec e instruções | RN-107 e RN-901 revistas, RN-909 a RN-912 novas; RN-905 ajustada, linhas T-46 a T-52 no roadmap, `_trama_dev/CLAUDE.md` apontando para este plano | Spec e roadmap descrevem o plugin; uma sessão nova do Claude Code no repositório sabe que a próxima tarefa é a T-46 |
 | E1 · Esqueleto do plugin (T-46) | `.claude-plugin/plugin.json` e `marketplace.json`, `skills/` com as 10 skills atuais renomeadas, incluindo `agent`, teste de layout | `claude plugin validate .` passa; `/plugin install` de uma cópia local lista `trama-agent:*`; testes de layout no `make check` |
-| E2 · Skill de entrada (T-47) | `skills/using-trama/`, `hooks/session-start`, `hooks/hooks.json` com SessionStart | Numa pasta com `.trama/`, a sessão começa com a skill no contexto; sem `.trama/`, só a linha curta; teste do JSON do hook |
+| E2 · Skill de entrada (T-47) | `skills/using-trama/`, `hooks/session-start`, `hooks/hooks.json` com SessionStart | Na raiz de um projeto, a sessão começa com a skill no contexto; numa subpasta, no repositório da Trama e fora de projeto, a linha certa de cada caso; teste do JSON do hook; versão do plugin subida |
 | E3 · Hooks e subagentes no plugin (T-48) | guardas em `hooks/`, `agents/` vindo de `.trama/agents/`, settings do scaffold só com permissões | Mesmos testes de hook de hoje passando a partir do plugin; guarda sai com 0 fora de projeto Trama |
 | E4 · CLI instalável (T-49) | `trama --version`, conferência de versão no SessionStart, skills chamando `trama …` | Num projeto sem `tools/trama/`, `/trama-agent:plan` roda até o fim com o CLI instalado por `uv tool install` |
 | E5 · Instalação de time (T-50) | `trama init` e `trama adopt` gravam `extraKnownMarketplaces` e `enabledPlugins`; README com os dois caminhos | Clonar um scaffold e confiar na pasta oferece o plugin sem comando |
@@ -171,4 +181,4 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 
 1. **Nome do plugin:** `trama-agent`, no marketplace `trama`. A instalação fica `/plugin install trama-agent@trama`, e as skills aparecem como `trama-agent:<nome>`.
 2. **A skill `trama-agente`:** entra no plugin, como `skills/agent/` (`trama-agent:agent`), mesmo com o Hermes congelado.
-3. **O CLI no PATH ou via `uvx`:** ainda em aberto. A sugestão é `uv tool install`, porque `uvx` baixa a cada chamada e deixa as skills mais lentas. Decidir até a T-49.
+3. **O CLI no PATH ou via `uvx`:** ainda em aberto. A sugestão é `uv tool install`, porque o `uvx` resolve o pacote a cada chamada (ele guarda os ambientes em cache, mas confere a resolução toda vez) e deixa as skills mais lentas. Decidir até a T-49.
