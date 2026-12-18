@@ -2,7 +2,7 @@
 name: agent
 description: "Orchestrate multi-agent workflows using Hermes agents with Trama skills."
 version: "1.0.0"
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Trama Agent Orchestration Skill

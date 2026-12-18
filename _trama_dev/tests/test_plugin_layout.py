@@ -29,7 +29,10 @@ EXPECTED_SKILLS = {
     "review",
     "rules",
 }
-HUMAN_ONLY_SKILLS = {"approve"}
+# approve is a human gate (RN-509); agent is the frozen Hermes skill, run
+# only when the human names it, since only the entry skill and orchestrate
+# invoke other skills (RN-910).
+HUMAN_ONLY_SKILLS = {"agent", "approve"}
 OLD_NAMES = (
     "entrevista",
     "regras",
@@ -41,6 +44,8 @@ OLD_NAMES = (
     "revisar",
     "orquestrador",
     "agente",
+    "publicar",
+    "teste-guiado",
 )
 
 

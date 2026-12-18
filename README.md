@@ -90,6 +90,8 @@ Trama ships its skills as the Claude Code plugin `trama-agent`. Install it once 
 
 The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/SKILL.md`.
 
+For now the skills run the CLI as `uv run trama …`, so they work only in the Trama repository or a scaffold made from it, where `tools/trama/` exists. In another repository those commands fail until the installable CLI lands (T-49).
+
 | Skill | Purpose |
 |-------|---------|
 | `interview` | Interview - records the briefing and objectives |
