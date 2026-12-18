@@ -468,10 +468,10 @@ A fase 2 transforma a Trama num repositório base que serve aos dois começos: u
 | ID | Tarefa | Arquivos | Pronto quando |
 | --- | --- | --- | --- |
 | T-28 | Repositório base como template | configuração do repositório no GitHub, `README.md`, `_trama_dev/`, `tools/trama/novo.py` | "Use this template" (ou `gh repo create meu-app --template <você>/trama`) seguido de `/trama-iniciar` gera o scaffold do produto, sem os arquivos de desenvolvimento da Trama, e cria o repositório público do app em app/ |
-| T-29 | Pastas por ferramenta | `.agents/skills/`, links em `.claude/skills/`, `.trama/targets.toml`, `trama sync` | Claude Code, Codex e Copilot listam as mesmas skills; sem suporte a links, `trama sync` copia e o CI recusa cópias divergentes |
+| T-29 | Pastas por ferramenta | `.agents/skills/` gerada a partir de `skills/` do plugin, `.trama/targets.toml`, `trama sync` | Codex e Copilot listam as mesmas skills que o plugin mostra no Claude Code; sem suporte a links, `trama sync` copia e o CI recusa cópias divergentes |
 | T-30 | Skill trama-adotar e `trama adotar` | `.agents/skills/trama-adotar/`, `tools/trama/adotar.py` | Para um repositório existente, `--dry-run` mostra o scaffold que seria criado; sem a flag, cria o scaffold com o repositório em `app/` e só abre no app um PR com o job de CI |
 | T-31 | Guardas portáteis e `trama doctor` | `trama scope check --staged` no pre-commit e no CI, `tools/trama/doctor.py` | Commit fora do escopo falha em qualquer ferramenta; o `doctor` aponta o que falta |
-| T-32 | Atualização a partir do base | `trama atualizar --versao <tag>` | Projeto derivado recebe skills e hooks de uma tag nova, com diff antes; arquivo editado localmente nunca é sobrescrito sem confirmação |
+| T-32 | Atualização a partir do base | `trama update --version <tag>` | Projeto derivado recebe os templates e a configuração de uma tag nova, com diff antes; skills, subagentes e hooks vêm do plugin (RN-905); arquivo editado localmente nunca é sobrescrito sem confirmação |
 | T-33 | Teste de aceite duplo | `_trama_dev/evals/adocao.md`, `_trama_dev/evals/portabilidade.md` | Portão 2: o piloto de projeto existente passa 3 tarefas pelo fluxo, e uma tarefa do Quadro Vivo fica verde no Codex e no Claude Code |
 
 **Produto novo (T-28)**
@@ -506,11 +506,11 @@ Os hooks guarda-segredos e formatar ficam ligados desde o primeiro dia. Depois d
 **Pastas por ferramenta (T-29)**
 
 - Conferido em 9 de dezembro de 2026: o Codex lê `.agents/skills/` e segue links simbólicos; o Copilot lê `.github/skills/`, `.claude/skills/` ou `.agents/skills/`; o Claude Code lê `.claude/skills/`.
-- Fonte única em `.agents/skills/`; em `.claude/skills/`, um link por skill. Teste no começo da tarefa se o Claude Code e o Agent SDK carregam skills por link; se não, `trama sync` passa a copiar e o CI confere que as cópias batem.
+- Fonte única em `skills/` do plugin (RN-901, mudada em 18/12/2026). O Claude Code lê as skills pelo plugin. `trama sync` gera `.agents/skills/` para o Codex e o Copilot, por link ou por cópia, e o CI confere que as cópias batem.
 - O frontmatter mantém os campos extras do Claude Code (`disable-model-invocation`, `context`, `agent`). O Claude Code ignora campos que não conhece; a T-33 confirma que Codex e Copilot também carregam as skills com eles. Se alguma ferramenta recusar, o `trama sync` gera para a pasta dela cópias só com os seis campos do padrão.
 - O Copilot lê as duas pastas; a T-33 registra se ele mostra skills duplicadas e escolhe a combinação de pastas que evita isso.
 
-**Atualização (T-32):** `trama atualizar` baixa as skills, hooks e templates de uma tag do repositório base, compara com o projeto e aplica só o que você confirmar. O `.trama/config.toml` guarda a versão instalada.
+**Atualização (T-32):** `trama update` baixa os templates e a configuração de uma tag do repositório base (skills, subagentes e hooks vêm do plugin, RN-905), compara com o projeto e aplica só o que você confirmar. O `.trama/config.toml` guarda a versão instalada.
 
 **Piloto do modo projeto existente:** um repositório seu sem IA, de preferência o `react_sales_app`, que junta este teste com a ideia de "refatoração em público" do seu brainstorm.
 
