@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The skills call `uv run --project tools/trama trama …` instead of `uv run trama …`, which fails at the scaffold root because the only `pyproject.toml` is in `tools/trama/`.
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.
 
 ### Added
