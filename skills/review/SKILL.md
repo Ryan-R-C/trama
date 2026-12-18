@@ -11,7 +11,7 @@ allowed-tools: Bash(uv run trama review run *), Bash(uv run trama review show *)
 2. Run `uv run trama review run $0` to review the task branch diff.
 3. View the report with `uv run trama review show $0` to see the findings.
 4. If there is a "block" finding, do not move to the PR: fix first and ask for a new review.
-5. If there are no blocks, gather the "fix" and "suggestion" findings and present them to the approver before moving to `/trama-publicar`.
+5. If there are no blocks, gather the "fix" and "suggestion" findings and present them to the approver before the task is published.
 
 Security checklist applied to all findings:
 - Input validated in views (Pydantic schemas, never trust the raw body)

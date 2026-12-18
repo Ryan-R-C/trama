@@ -20,8 +20,8 @@ Claude Code runs every shell command in its sandbox and refuses to start where t
 
 | Path | Holds |
 |---|---|
-| `.agents/skills/<skill>/` | Skills, one folder each (`SKILL.md` plus sibling files). The source of truth. |
-| `.claude/skills/` | Links to `.agents/skills/`, recreated by `trama sync`. Do not edit. |
+| Skills | They come from the Claude Code plugin `trama-agent` (`/plugin install trama-agent@trama`) and show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/` in the Trama base repository. |
+| `.agents/skills/` | Copies for Codex and Copilot, generated from the plugin's skills by `trama sync`. Do not edit. |
 | `.claude/agents/` | Subagents: explorer, planner, implementer, architecture reviewer, security reviewer. |
 | `.claude/settings.json` | Permissions, sandbox and hooks for Claude Code. |
 | `.trama/hooks/` | Guards that run around tool calls. |
@@ -43,18 +43,18 @@ The scaffold never holds app code, and the app never holds specs, plans or appro
 
 Each step reads and writes files; nothing depends on the chat history.
 
-1. `trama-interview` records the briefing word for word and the goals with a priority (`HIGH`, `MEDIUM`, `LOW`).
-2. `trama-rules` writes the project rules, each with an example and an expected test.
-3. `trama-architecture` records the stack, the layers and one ADR per real choice.
+1. `trama-agent:interview` records the briefing word for word and the goals with a priority (`HIGH`, `MEDIUM`, `LOW`).
+2. `trama-agent:rules` writes the project rules, each with an example and an expected test.
+3. `trama-agent:architecture` records the stack, the layers and one ADR per real choice.
 4. **Gate 1:** a human approves the spec.
-5. `trama-plan` splits the work into tasks: one layer each, with the files it may edit.
+5. `trama-agent:plan` splits the work into tasks: one layer each, with the files it may edit.
 6. **Gate 2:** a human approves the plan, whole.
-7. `trama-implement` works one task per branch (`t-NNN-k-<slug>`) in the app, tests first.
-8. `trama-review` runs the architecture and security reviewers on the diff.
-9. `trama-publish` opens the pull request in the app.
+7. `trama-agent:implement` works one task per branch (`t-NNN-k-<slug>`) in the app, tests first.
+8. `trama-agent:review` runs the architecture and security reviewers on the diff.
+9. `trama-agent:publish` opens the pull request in the app.
 10. **Gate 3:** a human merges it.
 
-Existing projects start with `trama-adopt`, which maps the app without changing it; new products start with `trama-init`.
+Existing projects start with `trama-agent:adopt`, which maps the app without changing it; new products start with `trama-agent:init`.
 
 ## Commands
 
