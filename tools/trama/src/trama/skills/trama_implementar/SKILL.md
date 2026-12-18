@@ -6,7 +6,7 @@ disable-model-invocation: true
 allowed-tools: Bash(uv run trama implement *), Bash(uv run trama task show *), Bash(uv run trama task list *), Bash(uv run trama implement status *), Read, Glob
 ---
 
-1. Load the plan file from `docs/plans/<NNN-slug>.md`. If not found, list available plans with `trama plan list`.
+1. Load the plan file from `docs/plans/<NNN-slug>.md`. If not found, list the files in `docs/plans/`.
 
 2. Parse the plan and find the task with `uv run trama task show $0`. If the task is not found, stop and explain what's missing.
 
