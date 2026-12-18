@@ -58,13 +58,14 @@ O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na esp
 4. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
 5. **Teste manual da T-03**, numa máquina local.
 6. **RN-509 depende da RN-507.** `TRAMA_AGENT` é uma camada que um agente comum respeita: um agente pode apagar a variável ou escrever um JSON de aprovação à mão, e `verify-approvals` só confere hash e autor bot. A garantia vem da RN-507 (`event_id` e workflow de rótulo), que não existe ainda. O hook `secrets_guard` também não bloqueia escrita em `.trama/approvals/` pelo Bash (RN-703).
-7. **Empilhamento:** o #26 depende do #22 e o #30 depende do #29. O dono decide se essas dependências são exceção à regra abaixo ou se os PRs saem de novo da `main` depois dos merges.
+7. **Empilhamento do #26:** ele depende do #22; depois do merge do #22, a base muda para a `main`.
 
 Decididas pelo dono em 18/12:
 
 - **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
 - **`trama project` sai do código.**
 - **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar.
+- **Exceção aceita:** o #30 (T-47) fica empilhado no #29 (T-46), porque depende dele.
 
 ## Requisitos da máquina local
 
