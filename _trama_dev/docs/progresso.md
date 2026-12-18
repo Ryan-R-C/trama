@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 18/12/2026, a partir da `main` em `e8ad572` e de uma revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md`.
+Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md`.
 
 ## Como ler
 
@@ -11,8 +11,8 @@ Atualizado em 18/12/2026, a partir da `main` em `e8ad572` e de uma revisão cont
 
 ## Estado da `main`
 
-- **CI vermelho desde o PR 18** (sete merges seguidos): ruff, formato e mypy falham. Correção na branch `fix/main-ci`: `make check` verde localmente (ruff, formato, mypy, 89 testes, lint-imports, gitleaks).
-- **A `main` aceita merge com CI vermelho.** O ruleset "Proteger branch principal" exige PR, mas não exige o check `Trama · Check`.
+- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências.
+- **A `main` ainda aceita merge com CI vermelho.** O ruleset "Proteger branch principal" exige PR, mas não exige o check `check` do workflow `Trama · Check` (fim da T-05).
 
 ## Fase 0 · Fundação
 
@@ -52,7 +52,7 @@ O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na esp
 
 ## Pendências e decisões abertas
 
-1. **Proteger a `main` com o check verde** (fim da T-05).
+1. **Proteger a `main` com o check verde** (fim da T-05): em Settings, Rules, "Proteger branch principal", exigir o status check `check` (GitHub Actions). A sessão na nuvem não tem permissão para alterar rulesets.
 2. **Escolher o rumo das divergências da fase 1:** alinhar o código à especificação, ou mudar a especificação primeiro (regra 10 do `_trama_dev/CLAUDE.md`).
 3. **Destino do `trama agent` e do `trama project`:** entram na especificação, ou saem do código.
 4. **Apagar a aprovação de teste** em `.trama/approvals/` (só um humano pode fazer, RN-509).
