@@ -86,6 +86,13 @@ def load_failed_line() -> str:
     )
 
 
+def hook_failed_line() -> str:
+    return (
+        "Trama's start-of-session hook failed. If this is a Trama project, "
+        "load trama-agent:using-trama with the Skill tool before any product request."
+    )
+
+
 def strip_frontmatter(text: str) -> str:
     if text.startswith("---\n"):
         end = text.find("\n---\n", 4)
@@ -123,7 +130,8 @@ def main() -> int:
     try:
         context = context_for(session_dir(read_payload()).resolve())
     except Exception:  # noqa: BLE001 - a session start must never fail
-        context = load_failed_line()
+        # Not known to be a Trama project here, so the line stays neutral.
+        context = hook_failed_line()
     out = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

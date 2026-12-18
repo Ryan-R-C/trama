@@ -236,3 +236,31 @@ def test_rn911_failed_skill_read_does_not_deny_the_project(tmp_path: Path) -> No
     context = _context(_run_session_start(project, script=script))
     assert "no .trama/" not in context
     assert "trama-agent:using-trama" in context
+
+
+def test_rn911_unexpected_hook_error_does_not_claim_a_project(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import importlib.machinery
+    import importlib.util
+    import io
+
+    loader = importlib.machinery.SourceFileLoader(
+        "trama_session_start", str(SESSION_START)
+    )
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    assert spec
+    hook = importlib.util.module_from_spec(spec)
+    loader.exec_module(hook)
+
+    def broken(start: Path) -> str:
+        raise PermissionError("cannot read the folder")
+
+    monkeypatch.setattr(hook, "context_for", broken)
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+    assert hook.main() == 0
+    context = json.loads(capsys.readouterr().out)["hookSpecificOutput"][
+        "additionalContext"
+    ]
+    assert "This is a Trama project" not in context
+    assert "If this is a Trama project" in context
