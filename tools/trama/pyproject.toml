@@ -4,7 +4,12 @@ version = "0.1.0.dev0"
 description = "Agent skills that take a conversation or a task description to an approved pull request."
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = ["pydantic", "click", "pyyaml"]
+dependencies = [
+    "pydantic",
+    "click",
+    "pyyaml",
+    "psutil>=7.2.2",
+]
  
 [project.scripts]
 trama = "trama.cli:main"
@@ -13,7 +18,14 @@ trama = "trama.cli:main"
 dev = ["pytest>=8", "ruff>=0.5.0", "mypy>=1.10.0", "import-linter>=2.17.0", "types-PyYAML"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.5.0", "mypy>=1.10.0", "import-linter>=2.17.0", "types-PyYAML"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5.0",
+    "mypy>=1.10.0",
+    "import-linter>=2.17.0",
+    "types-PyYAML",
+    "types-psutil>=7.2.2.20261217",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]
