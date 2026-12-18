@@ -18,7 +18,7 @@ Sources of truth:
 
 ## Where we are
 
-Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of the roadmap (what is merged, what is only a stub, what is next) in 30 lines at most. A task is done only when its PR is merged into `main` with CI green; a stub, a branch or a label is not done. Update that file in the same PR that changes the state, and move older entries to `_trama_dev/docs/implementation_status.md`.
+Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of the roadmap (what is merged, what is only a stub, what is next), kept short: under 80 lines. A task is done only when its PR is merged into `main` with CI green; a stub, a branch or a label is not done. Update that file in the same PR that changes the state, and move older entries to `_trama_dev/docs/implementation_status.md`.
 
 The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. Do not restructure toward the target outside a roadmap task that says so.
 
@@ -102,6 +102,8 @@ These commands exist today (checked on 18/12/2026). Add a command here only afte
 uv sync --project tools/trama
 make check                                   # gen-schemas, ruff, format check, mypy, pytest, lint-imports, gitleaks
 uv run --project tools/trama pytest _trama_dev/tests -q
+python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
+uv run --project tools/trama trama validate {approval|board|plan|spec} <file>
 uv run --project tools/trama trama --help    # lists the commands that exist; trust it over this file
 ```
 
@@ -147,7 +149,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - Mark a roadmap task done, or give it a label, because a stub, a skeleton or a branch exists. Done means merged with CI green.
 - Start a task whose dependencies in the roadmap are not merged, or stack two tasks on one branch.
 - Write a skill that only prints a template and call it implemented: a skill is done when its tests cover the behavior its RN describes.
-- Commit while `make check` fails, or skip the pre-commit hooks.
+- Commit while `make check` fails (there is no pre-commit config yet; it comes with T-04).
 
 ## Open questions
 
