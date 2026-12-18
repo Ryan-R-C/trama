@@ -137,7 +137,7 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 ### 3.6 Hooks
 
 - **Um lugar só:** os guardas saem do `.claude/settings.json` do scaffold e vão para `hooks/hooks.json` do plugin, com `${CLAUDE_PLUGIN_ROOT}`. Ficar nos dois lugares rodaria cada guarda duas vezes.
-- **Fora de um projeto Trama:** cada guarda continua só com a biblioteca padrão (RN-701) e acha a pasta do projeto como o `SessionStart`, subindo até a ancestral mais próxima com `.trama/`. Só quando nenhuma tem `.trama/` ele sai com 0 sem fazer nada, para o plugin não bloquear outros repositórios. Numa subpasta como `app/`, e em qualquer lugar dentro de um projeto Trama, continua falhando fechado (RN-706).
+- **Pasta do projeto e guardas:** cada guarda continua só com a biblioteca padrão (RN-701) e acha a pasta do projeto como o `SessionStart`, subindo até a ancestral mais próxima com `.trama/`. Só quando nenhuma tem `.trama/` ele sai com 0 sem fazer nada, para o plugin não bloquear outros repositórios. Numa subpasta como `app/`, e em qualquer lugar dentro de um projeto Trama, continua falhando fechado (RN-706).
 - **Windows:** o Claude Code roda hooks pelo Git Bash, onde `python3` costuma faltar ou ser o atalho da Microsoft Store. Os comandos tentam `python3`, depois `python`, depois `py -3`. Falta testar num Windows de verdade.
 - **Guardas portáteis:** o pre-commit e o CI (RN-708) não mudam, porque não dependem do Claude Code.
 
@@ -145,7 +145,7 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 
 | Etapa | O que entra | Pronto quando |
 | --- | --- | --- |
-| E0 · Spec e instruções | RN-107 e RN-901 revistas, RN-909 a RN-912 novas; RN-905 ajustada, linhas T-46 a T-52 no roadmap, `_trama_dev/CLAUDE.md` apontando para este plano | Spec e roadmap descrevem o plugin; uma sessão nova do Claude Code no repositório sabe que a próxima tarefa é a T-46 |
+| E0 · Spec e instruções | RN-107 e RN-901 revistas, RN-909 a RN-912 novas; RN-905 ajustada, linhas T-46 a T-52 no roadmap, `_trama_dev/CLAUDE.md` apontando para este plano | Spec e roadmap descrevem o plugin; uma sessão nova do Claude Code no repositório sabe que a próxima tarefa é a primeira linha T-46 a T-52 cujo PR não foi mergeado |
 | E1 · Esqueleto do plugin (T-46) | `.claude-plugin/plugin.json` e `marketplace.json`, `skills/` com as 10 skills atuais renomeadas, incluindo `agent`, teste de layout | `claude plugin validate .` passa; `/plugin install` de uma cópia local lista `trama-agent:*`; testes de layout no `make check` |
 | E2 · Skill de entrada (T-47) | `skills/using-trama/`, `hooks/session-start`, `hooks/hooks.json` com SessionStart | Na raiz de um projeto, a sessão começa com a skill no contexto; numa subpasta, no repositório da Trama e fora de projeto, a linha certa de cada caso; teste do JSON do hook; versão do plugin subida |
 | E3 · Hooks e subagentes no plugin (T-48) | guardas em `hooks/`, `agents/` vindo de `.trama/agents/`, settings do scaffold só com permissões | Mesmos testes de hook de hoje passando a partir do plugin; guarda sai com 0 fora de projeto Trama |
