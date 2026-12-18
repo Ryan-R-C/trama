@@ -141,3 +141,49 @@ def test_rn706_review_refuses_branch_of_other_task(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exc:
         review_task("T-002-1", root)
     assert exc.value.code == 1
+
+
+def test_rn706_git_diff_refuses_repo_without_merge_base(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import ReviewInputError, git_diff
+
+    root = tmp_path / "scaffold"
+    app = root / "app"
+    app.mkdir(parents=True)
+    _git(app, "init", "-q", "-b", "t-001-1-feature")
+    (app / "x.py").write_text("x = 1\n")
+    _git(app, "add", ".")
+    _git(app, "commit", "-q", "-m", "feature")
+    with pytest.raises(ReviewInputError, match="No merge base"):
+        git_diff(root, "t-001-1-feature")
+
+
+def test_rn706_git_diff_falls_back_to_scaffold_app_folder(tmp_path: Path) -> None:
+    from trama.revisar import git_diff, review_repo
+
+    root = tmp_path / "scaffold"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    (root / "README.md").write_text("scaffold\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "scaffold")
+    _git(root, "switch", "-q", "-c", "t-001-1-feature")
+    (root / "app").mkdir()
+    (root / "app" / "x.py").write_text("x = 1\n")
+    (root / "notes.md").write_text("outside app\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "feature")
+    assert review_repo(root) == root
+    diff = git_diff(root, "t-001-1-feature")
+    assert "app/x.py" in diff
+    assert "notes.md" not in diff
+
+
+def test_rn706_empty_diff_says_to_commit(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import ReviewInputError, git_diff
+
+    root = _scaffold_with_app(tmp_path, "", "")
+    (root / "app" / "draft.py").write_text("x = 1\n")
+    with pytest.raises(ReviewInputError, match="Commit the changes"):
+        git_diff(root, "t-001-1-feature")

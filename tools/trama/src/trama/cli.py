@@ -1,6 +1,7 @@
 """CLI for Trama tools."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -173,15 +174,18 @@ def approvals_status(type, root_path):
 @click.option("--note", "notes", default="", help="Notes")
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
-    import os
+    from trama.approvals import (
+        _git_config_approver,
+        agent_marker_set,
+        record_approval,
+    )
 
-    if os.environ.get("TRAMA_AGENT") == "1":
+    if agent_marker_set():
         click.echo(
-            "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
+            "❌ Approval denied: TRAMA_AGENT is set. Use 'trama verify-approvals' instead.",
             err=True,
         )
         sys.exit(1)
-    from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(document).resolve()
     root = Path.cwd()
@@ -527,13 +531,21 @@ def review_show(task_id, root):
 
 # --- T-24: agent ------------------------------------------------------------
 
-# RN-509: an agent never approves. Agents started here never get the approval
-# skill, and they run with TRAMA_AGENT=1 so `trama approve` refuses them.
-_APPROVAL_SKILLS = {"trama-aprovar", "trama-approve"}
+# RN-509: an agent never approves. Agents started here never get an approval
+# skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
+# `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
+# respects, not the guarantee, which comes from RN-507.
+_APPROVAL_MARKERS = ("aprov", "approv")
+
+
+def _is_approval_skill(skill_name: str) -> bool:
+    """True when any skill in the list names an approval skill."""
+    items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
+    return any(marker in item for item in items for marker in _APPROVAL_MARKERS)
 
 
 def _refuse_approval_skill(command: str, skill_name: str) -> None:
-    if skill_name and skill_name.strip().lower() in _APPROVAL_SKILLS:
+    if _is_approval_skill(skill_name):
         click.echo(
             f"❌ Agent {command} denied: approval skills are for humans only (RN-509).",
             err=True,
