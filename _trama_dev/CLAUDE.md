@@ -123,8 +123,8 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 
 1. **Read `_trama_dev/docs/plano-plugin.md` first.** It has the target layout, the routing table, the map of which skill calls which, the tests and the stages.
 2. **Work the stages in order, one roadmap task per branch and PR:** T-46 (plugin skeleton), T-47 (entry skill and `SessionStart` hook), T-48 (hooks and subagents in the plugin), T-49 (installable CLI), T-50 (team install), T-51 (routing tests), T-52 (pilot and release). T-46 is next. Do not start one before the previous one is merged.
-3. **Two open questions block T-46** (spec section 14): the plugin and marketplace name, and whether `trama-agente` goes into the plugin. Ask the owner before starting it.
-4. **Plugin skills drop the `trama-` prefix in the folder name** (`skills/plan/`, shown as `trama:plan`), overriding the Skills convention below for `skills/` (RN-909).
+3. **Settled by the owner on 18/12/2026:** the plugin is named `trama-agent`, in the marketplace `trama` (`/plugin install trama-agent@trama`), and the `trama-agente` skill goes into the plugin as `skills/agent/`.
+4. **Plugin skills drop the `trama-` prefix in the folder name** (`skills/plan/`, shown as `trama-agent:plan`), overriding the Skills convention below for `skills/` (RN-909).
 5. **Gates stay human.** `approve`, `publish` and `guided-test` keep `disable-model-invocation: true`; the entry skill only tells the human what to type. A routing change that would let the model call one of them is a spec change first.
 6. **Where the Structure section below still shows `.agents/skills/` and `.claude/skills/` as the source, RN-901 as amended wins:** the source is `skills/`, and `trama sync` generates `.agents/skills/` for other tools.
 
@@ -158,5 +158,3 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 
 - [Q 1.3] Owner and name of the base repository (proposal: `Ryan-R-C/trama`). Blocks T-28.
 - [Q 9.5] Stack of the new-product pilot (proposal: Python with FastAPI and PostgreSQL). Blocks T-27.
-- [Plugin] Plugin and marketplace name (proposal: `trama@trama`). Blocks T-46.
-- [Plugin] Whether `trama-agente`, which uses the frozen Hermes integration, goes into the plugin (proposal: not until the spec covers Hermes). Blocks T-46.
