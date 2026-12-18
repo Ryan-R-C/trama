@@ -1,5 +1,5 @@
 ---
-name: trama-regras
+name: rules
 description: Extracts business rules from an approved briefing and records them as RN-NNN with rule, example, source and expected test. Use when the spec has approved objectives and someone asks to formalize behavior.
 argument-hint: "[briefing path]"
 allowed-tools: Read Write Grep Glob Bash(uv run trama *)

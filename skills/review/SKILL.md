@@ -1,5 +1,5 @@
 ---
-name: trama-revisar
+name: review
 description: Reviews a PR or task diff for architecture and security, generating a report in docs/reviews/<ID>.md. Use after implementing a task and before opening the PR.
 disable-model-invocation: true
 argument-hint: "[task ID]"

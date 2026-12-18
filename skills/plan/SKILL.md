@@ -1,5 +1,5 @@
 ---
-name: trama-plano
+name: plan
 description: Turns the approved spec into a plan of small tasks, each with its MVC layer, allowed files, acceptance criteria, and tests that cite the RNs. Use when the spec has a valid approval and someone asks to plan or break the work into tasks.
 argument-hint: "[plan title]"
 allowed-tools: Read Grep Glob Bash(uv run trama *)
@@ -17,4 +17,4 @@ Current spec status:
 6. Order by priority and dependency: high-priority objectives first; within them, models before services and services before controllers. If something marked high looks secondary, say why in one line and ask before continuing.
 7. List risks and what is left for later.
 8. Run `uv run trama validate` on the plan and fix until it passes.
-9. End with a 5-line summary and ask: "Review the plan and approve it with /trama-aprovar plan <path>".
+9. End with a 5-line summary and ask: "Review the plan and approve it with /trama-agent:approve plan <path>".

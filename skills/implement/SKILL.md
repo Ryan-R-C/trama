@@ -1,5 +1,5 @@
 ---
-name: trama-implementar
+name: implement
 description: Implements tasks from a plan by generating file scaffolds. Use after planning to turn task IDs into physical files with proper MVC structure.
 argument-hint: "[task ID]"
 disable-model-invocation: true

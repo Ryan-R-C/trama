@@ -1,5 +1,5 @@
 ---
-name: trama-aprovar
+name: approve
 description: Records the human approval of a spec, a plan, or a PR.
 disable-model-invocation: true
 argument-hint: "[spec|plan|pr] [path]"

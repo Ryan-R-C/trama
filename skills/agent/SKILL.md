@@ -1,5 +1,5 @@
 ---
-name: trama-agente
+name: agent
 description: "Orchestrate multi-agent workflows using Hermes agents with Trama skills."
 version: "1.0.0"
 disable-model-invocation: false
@@ -22,7 +22,7 @@ Orchestrates multi-agent workflows using the `trama agent` CLI commands. Use whe
 
 Analyze the task and decide:
 - How many agents?
-- Which skill per agent? (trama-arquitetura, trama-plano, trama-implementar, trama-revisar, etc.)
+- Which skill per agent? (the CLI names: trama-arquitetura, trama-plano, trama-implementar, trama-revisar, etc.)
 - Coordination strategy: shared context, sequential handoff, or independent parallel
 
 ### 2. Spawn Agents
@@ -69,13 +69,13 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 
 ### Sequential Handoff
 ```
-Agent 1 (trama-arquitetura) → creates ADR + skeleton
+Agent 1 (trama-agent:architecture) → creates ADR + skeleton
        ↓
-Agent 2 (trama-plano) → creates plan from spec
+Agent 2 (trama-agent:plan) → creates plan from spec
        ↓
-Agent 3 (trama-implementar) → implements tasks
+Agent 3 (trama-agent:implement) → implements tasks
        ↓
-Agent 4 (trama-revisar) → reviews diffs
+Agent 4 (trama-agent:review) → reviews diffs
 ```
 
 ### Parallel Independent
@@ -103,7 +103,7 @@ trama agent worktree "Rewrite auth module" /repo --skill trama-implementar
 This skill bridges the gap between **human-driven Trama** (you run CLI commands) and **agent-driven Trama** (agents run skills autonomously). The typical loop:
 
 1. You: `trama agent spawn --skill trama-plano "Create plan from spec"`
-2. Agent: Runs `trama-plano` skill, creates plan, saves to `docs/plans/`
+2. Agent: Runs `trama-agent:plan` skill, creates plan, saves to `docs/plans/`
 3. You: `trama approve plan <plan_file>` → records approval
 4. You: `trama agent multi -n 2 --skill trama-implementar "Implement tasks T-001, T-002"`
 5. Agents: Implement in worktrees, create diffs
