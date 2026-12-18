@@ -30,9 +30,9 @@ Each product gets two public repositories: the scaffold (process docs, specs, ap
 uv sync --project tools/trama    # Install trama package
 
 # --- On main today ---
-trama init --briefing <file>     # Generate project skeleton from a briefing
+trama init --briefing <file>     # Scaffold a product from a briefing
 trama plan new --spec <file>     # Generate a plan from an approved spec
-trama review <task-id>           # Review the diff of a task's branch
+trama review diff|check|show <task-id>  # Diff to review, publish gate, report
 trama board add|init|move|show   # Kanban board (moves only through here)
 trama approvals status <type>    # Show approval state (valid/invalid/none)
 trama approve spec|plan|pr <doc> # Record a human approval (RN-503)
@@ -42,8 +42,7 @@ trama verify-approvals           # Check approval hashes and authors
 
 # --- Landing via open PRs #7-#13 (not on main yet) ---
 trama task show|list             # Inspect tasks and status (#8, #9)
-trama implement task <ID>        # Scaffold a task's MVC layers (#8)
-trama review run|show <task-id>  # Run a review / show its report (#11)
+trama implement status --plan <file>  # Status of every task in a plan (#8)
 trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
 ```
 

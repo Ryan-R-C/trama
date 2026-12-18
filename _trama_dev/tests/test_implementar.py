@@ -1,11 +1,11 @@
-"""T-22: implement tests."""
+"""T-22: task status read by the trama-implementar skill."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from trama.contracts.plan import Plan, Task
-from trama.implementar import implement_task, show_task_status
+from trama.implementar import show_task_status
 
 
 def make_plan(tmp_path: Path) -> Plan:
@@ -28,22 +28,6 @@ def make_plan(tmp_path: Path) -> Plan:
     )
 
 
-def test_implement_task_creates_files(tmp_path):
-    plan = make_plan(tmp_path)
-    task = plan.tasks[0]
-    created = implement_task(task, tmp_path)
-    assert any("app/models/user.py" in p.as_posix() for p in created)
-    assert any("tests/models/test_user.py" in p.as_posix() for p in created)
-
-
-def test_implement_task_idempotent(tmp_path):
-    plan = make_plan(tmp_path)
-    task = plan.tasks[0]
-    implement_task(task, tmp_path)
-    created = implement_task(task, tmp_path)
-    assert created == []
-
-
 def test_show_task_status_found(tmp_path):
     plan = make_plan(tmp_path)
     status = show_task_status("T-001-1", plan)
@@ -52,6 +36,8 @@ def test_show_task_status_found(tmp_path):
     assert status["title"] == "criar modelo"
     assert status["layer"] == "model"
     assert "app/models/user.py" in status["files"]
+    assert status["acceptance"] == ["user is saved"]
+    assert status["tests"] == ["test_user"]
 
 
 def test_show_task_status_not_found(tmp_path):
@@ -59,3 +45,12 @@ def test_show_task_status_not_found(tmp_path):
     status = show_task_status("T-999-9", plan)
     assert status["found"] is False
     assert "not found" in status["error"]
+
+
+def test_cli_no_longer_scaffolds_placeholder_code():
+    from click.testing import CliRunner
+    from trama.cli import main
+
+    result = CliRunner().invoke(main, ["implement", "task", "T-001-1", "--plan", "x"])
+    assert result.exit_code != 0
+    assert "No such command" in result.output
