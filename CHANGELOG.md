@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Claude Code plugin skeleton (T-46, RN-909): the repository is now the plugin `trama-agent` and the marketplace `trama` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The ten skills moved from `tools/trama/src/trama/skills/*/SKILL.md` to `skills/<name>/SKILL.md` with English names (`interview`, `rules`, `architecture`, `plan`, `board`, `approve`, `implement`, `review`, `orchestrate`, `agent`), shown as `/trama-agent:<name>`, and call each other by those names. `_trama_dev/tests/test_plugin_layout.py` checks the manifests, versions, names, sizes and folder contents. `trama agent` now refuses the approval skill under its plugin names too (`approve`, `trama-agent:approve`), and `agent` became human-only like `approve` (RN-509, RN-910). `docs/commands.md` and `AGENTS.md` use the plugin names.
+- Claude Code plugin skeleton (T-46, RN-909): the repository is now the plugin `trama-agent` and the marketplace `trama` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The ten skills moved from `tools/trama/src/trama/skills/*/SKILL.md` to `skills/<name>/SKILL.md` with English names (`interview`, `rules`, `architecture`, `plan`, `board`, `approve`, `implement`, `review`, `orchestrate`, `agent`), shown as `/trama-agent:<name>`, and call each other by those names. `_trama_dev/tests/test_plugin_layout.py` checks the manifests, versions, names, sizes and folder contents. `agent` became human-only like `approve` (RN-509, RN-910); `trama agent` refusing the approval skill under its plugin names comes with #22, which must merge first. `docs/commands.md` and `AGENTS.md` use the plugin names.
 
 ### Fixed
 

@@ -528,16 +528,6 @@ def review_show(task_id, root):
 # --- T-24: agent ------------------------------------------------------------
 
 
-# RN-509: an agent must never load the human-only approval skill. It is
-# "trama-aprovar" in the CLI and "approve" / "trama-agent:approve" in the plugin.
-_APPROVAL_SKILL_MARKERS = ("aprovar", "approve")
-
-
-def _is_approval_skill(skill_name: str) -> bool:
-    name = skill_name.lower()
-    return any(marker in name for marker in _APPROVAL_SKILL_MARKERS)
-
-
 @main.group("agent")
 def agent_cmd():
     """Spawn and manage Hermes agents for autonomous work (T-24)."""
@@ -578,10 +568,10 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
     if (
         os.environ.get("TRAMA_AGENT") == "1"
         and skill_name
-        and _is_approval_skill(skill_name)
+        and "aprovar" in skill_name.lower()
     ):
         click.echo(
-            "❌ Agent spawn denied: the approval skill is blocked when TRAMA_AGENT=1.",
+            "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
         )
         sys.exit(1)
@@ -652,10 +642,10 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
     if (
         os.environ.get("TRAMA_AGENT") == "1"
         and skill_name
-        and _is_approval_skill(skill_name)
+        and "aprovar" in skill_name.lower()
     ):
         click.echo(
-            "❌ Agent multi denied: the approval skill is blocked when TRAMA_AGENT=1.",
+            "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
         )
         sys.exit(1)
@@ -750,10 +740,10 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
     if (
         os.environ.get("TRAMA_AGENT") == "1"
         and skill_name
-        and _is_approval_skill(skill_name)
+        and "aprovar" in skill_name.lower()
     ):
         click.echo(
-            "❌ Agent worktree denied: the approval skill is blocked when TRAMA_AGENT=1.",
+            "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
             err=True,
         )
         sys.exit(1)
