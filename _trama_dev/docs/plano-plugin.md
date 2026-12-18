@@ -31,8 +31,8 @@ O repositório `Ryan-R-C/trama`, que é público, passa a ser também o plugin e
 
 ```text
 .claude-plugin/
-  plugin.json            # name: "trama", versão igual à do pacote tools/trama
-  marketplace.json       # marketplace "trama" com o plugin em "./"
+  plugin.json            # name: "trama-agent", versão igual à do pacote tools/trama
+  marketplace.json       # marketplace "trama" com o plugin "trama-agent" em "./"
 skills/
   using-trama/SKILL.md   # skill de entrada (nova)
   interview/  rules/  architecture/  plan/  board/
@@ -46,13 +46,13 @@ hooks/
 tools/trama/             # CLI, sem mudança de lugar
 ```
 
-- **Nomes:** no Claude Code as skills ficam com o prefixo do plugin, como `/trama:plan` e `/trama:implement`. As pastas usam os nomes finais em inglês que a spec já fechou, sem o prefixo `trama-`, para não virar `trama:trama-plan`.
+- **Nomes:** no Claude Code as skills ficam com o prefixo do plugin, como `/trama-agent:plan` e `/trama-agent:implement`. As pastas usam os nomes finais em inglês que a spec já fechou, sem o prefixo `trama-`, para não virar `trama-agent:trama-plan`.
 - **Codex e Copilot:** `trama sync` (T-29) passa a gerar `.agents/skills/` a partir de `skills/` do plugin. A fonte única muda de lugar, mas a portabilidade da RN-901 continua.
 - **Scaffold:** o repositório do produto continua guardando o que é dele: `.trama/` (config, quadro, aprovações), `docs/` e `app/`. Skills, subagentes e hooks deixam de ser copiados para cada scaffold e vêm do plugin. Isso também resolve boa parte da T-32 (atualização), porque atualizar o plugin atualiza todos os projetos.
 
 ### 3.2 A skill de entrada `using-trama`
 
-O hook `SessionStart` injeta a skill inteira quando a pasta do projeto tem `.trama/`. Em qualquer outro projeto ele injeta uma linha só: a Trama está instalada e `/trama:init` ou `/trama:adopt` começam. Assim o plugin não pesa em repositórios que não usam a Trama.
+O hook `SessionStart` injeta a skill inteira quando a pasta do projeto tem `.trama/`. Em qualquer outro projeto ele injeta uma linha só: a Trama está instalada e `/trama-agent:init` ou `/trama-agent:adopt` começam. Assim o plugin não pesa em repositórios que não usam a Trama.
 
 Conteúdo, com no máximo cerca de 600 palavras e sem fazer trabalho nenhum:
 
@@ -65,18 +65,18 @@ Conteúdo, com no máximo cerca de 600 palavras e sem fazer trabalho nenhum:
 
 | Situação nos arquivos ou no pedido | Skill |
 | --- | --- |
-| Ideia ou tarefa nova sem `docs/spec/00-briefing.md` | `trama:interview` |
-| Briefing sem `02-rules.md`, ou regra nova pedida | `trama:rules` |
-| Regras prontas sem ADR de arquitetura | `trama:architecture` |
-| Spec sem aprovação válida | parar: o humano digita `/trama:approve spec` |
-| Spec aprovada sem plano, ou mudança de escopo | `trama:plan` |
-| Plano sem aprovação válida | parar: o humano digita `/trama:approve plan` |
-| Cartão em Approved ou In Progress | `trama:implement <ID> <plano>` |
-| Branch de tarefa com commits e sem `docs/reviews/<ID>.md` | `trama:review <ID> <plano>` |
-| `trama review check <ID>` verde | dizer ao humano para digitar `/trama:publish <ID>` |
-| "Mostra o quadro", "move o cartão" | `trama:board` |
-| "Roda tudo", "continua de onde parou" | `trama:orchestrate` |
-| Repositório existente sem `.trama/` | `trama:adopt` |
+| Ideia ou tarefa nova sem `docs/spec/00-briefing.md` | `trama-agent:interview` |
+| Briefing sem `02-rules.md`, ou regra nova pedida | `trama-agent:rules` |
+| Regras prontas sem ADR de arquitetura | `trama-agent:architecture` |
+| Spec sem aprovação válida | parar: o humano digita `/trama-agent:approve spec` |
+| Spec aprovada sem plano, ou mudança de escopo | `trama-agent:plan` |
+| Plano sem aprovação válida | parar: o humano digita `/trama-agent:approve plan` |
+| Cartão em Approved ou In Progress | `trama-agent:implement <ID> <plano>` |
+| Branch de tarefa com commits e sem `docs/reviews/<ID>.md` | `trama-agent:review <ID> <plano>` |
+| `trama review check <ID>` verde | dizer ao humano para digitar `/trama-agent:publish <ID>` |
+| "Mostra o quadro", "move o cartão" | `trama-agent:board` |
+| "Roda tudo", "continua de onde parou" | `trama-agent:orchestrate` |
+| Repositório existente sem `.trama/` | `trama-agent:adopt` |
 
 3. **Portões:** `approve`, `publish` e `guided-test` têm `disable-model-invocation: true` e o agente nunca os chama (RN-509, RN-609). A skill de entrada só diz ao humano o comando exato a digitar.
 4. **Sinais de que o agente está pulando a Trama**, no mesmo formato do Superpowers. Por exemplo:
@@ -90,8 +90,8 @@ Conteúdo, com no máximo cerca de 600 palavras e sem fazer trabalho nenhum:
 ```mermaid
 flowchart LR
   U[using-trama] --> I[interview] --> R[rules] --> A[architecture]
-  A --> G1{{/trama:approve spec}} --> P[plan] --> G2{{/trama:approve plan}}
-  G2 --> IM[implement] --> RV[review] --> G3{{/trama:publish}}
+  A --> G1{{/trama-agent:approve spec}} --> P[plan] --> G2{{/trama-agent:approve plan}}
+  G2 --> IM[implement] --> RV[review] --> G3{{/trama-agent:publish}}
   RV -- bloqueia --> IM
   U --> B[board]
   U --> O[orchestrate]
@@ -118,10 +118,10 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 
 ```text
 /plugin marketplace add Ryan-R-C/trama
-/plugin install trama@trama
+/plugin install trama-agent@trama
 ```
 
-**Num time, sem comando nenhum:** o `.claude/settings.json` do scaffold declara `extraKnownMarketplaces` com o repositório da Trama e `enabledPlugins` com `trama@trama`. Ao abrir o projeto e confiar na pasta, o Claude Code oferece instalar o plugin. `trama init` e `trama adopt` já gravam essas duas chaves.
+**Num time, sem comando nenhum:** o `.claude/settings.json` do scaffold declara `extraKnownMarketplaces` com o repositório da Trama e `enabledPlugins` com `trama-agent@trama`. Ao abrir o projeto e confiar na pasta, o Claude Code oferece instalar o plugin. `trama init` e `trama adopt` já gravam essas duas chaves.
 
 **Versões:** o plugin segue tags `vX.Y.Z`, e o `marketplace.json` aponta para a tag estável. Quem quiser a versão de desenvolvimento instala de um marketplace `trama-dev` apontando para `main`, como o Superpowers separa `superpowers-dev`.
 
@@ -136,10 +136,10 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 | Etapa | O que entra | Pronto quando |
 | --- | --- | --- |
 | E0 · Spec e instruções | RN-107 e RN-901 revistas, RN-909 a RN-912 novas; RN-905 ajustada, linhas T-46 a T-52 no roadmap, `_trama_dev/CLAUDE.md` apontando para este plano | Spec e roadmap descrevem o plugin; uma sessão nova do Claude Code no repositório sabe que a próxima tarefa é a T-46 |
-| E1 · Esqueleto do plugin (T-46) | `.claude-plugin/plugin.json` e `marketplace.json`, `skills/` com as 9 skills atuais renomeadas (agente fica de fora até a decisão da seção 6), teste de layout | `claude plugin validate .` passa; `/plugin install` de uma cópia local lista `trama:*`; testes de layout no `make check` |
+| E1 · Esqueleto do plugin (T-46) | `.claude-plugin/plugin.json` e `marketplace.json`, `skills/` com as 10 skills atuais renomeadas, incluindo `agent`, teste de layout | `claude plugin validate .` passa; `/plugin install` de uma cópia local lista `trama-agent:*`; testes de layout no `make check` |
 | E2 · Skill de entrada (T-47) | `skills/using-trama/`, `hooks/session-start`, `hooks/hooks.json` com SessionStart | Numa pasta com `.trama/`, a sessão começa com a skill no contexto; sem `.trama/`, só a linha curta; teste do JSON do hook |
 | E3 · Hooks e subagentes no plugin (T-48) | guardas em `hooks/`, `agents/` vindo de `.trama/agents/`, settings do scaffold só com permissões | Mesmos testes de hook de hoje passando a partir do plugin; guarda sai com 0 fora de projeto Trama |
-| E4 · CLI instalável (T-49) | `trama --version`, conferência de versão no SessionStart, skills chamando `trama …` | Num projeto sem `tools/trama/`, `/trama:plan` roda até o fim com o CLI instalado por `uv tool install` |
+| E4 · CLI instalável (T-49) | `trama --version`, conferência de versão no SessionStart, skills chamando `trama …` | Num projeto sem `tools/trama/`, `/trama-agent:plan` roda até o fim com o CLI instalado por `uv tool install` |
 | E5 · Instalação de time (T-50) | `trama init` e `trama adopt` gravam `extraKnownMarketplaces` e `enabledPlugins`; README com os dois caminhos | Clonar um scaffold e confiar na pasta oferece o plugin sem comando |
 | E6 · Testes de roteamento (T-51) | `_trama_dev/evals/roteamento/` com prompts reais e o esperado de cada um, rodados com `claude -p` | Pelo menos 12 prompts (um por linha da tabela 3.2), 90% chamando a skill certa; nenhum chamando `approve` ou `publish` |
 | E7 · Piloto e versão (T-52) | tag `v0.2.0`, dois devs usando no dia a dia por uma semana, ajustes da skill de entrada | Relato do piloto em `_trama_dev/evals/piloto-plugin.md` com o que a skill errou e o que foi corrigido |
@@ -167,8 +167,8 @@ As skills hoje chamam `uv run --project tools/trama trama …`, que só funciona
 - **Versão do CLI diferente da do plugin:** o `SessionStart` confere e avisa (E4).
 - **RN-107:** a decisão de trazer o plugin para a 1.0 muda o escopo. A E0 registra o porquê na spec.
 
-## 6. Decisões em aberto
+## 6. Decisões do dono (18/12)
 
-1. **Nome do marketplace e do plugin:** `trama@trama` é a sugestão. Mudar depois quebra a instalação de quem já tem.
-2. **O destino da skill `trama-agente`:** ela usa o Hermes, que o dono congelou em 18/12. A sugestão é deixá-la fora do plugin até a spec tratar o Hermes.
-3. **O CLI no PATH ou via `uvx`:** a sugestão é `uv tool install`, porque `uvx` baixa a cada chamada e deixa as skills mais lentas.
+1. **Nome do plugin:** `trama-agent`, no marketplace `trama`. A instalação fica `/plugin install trama-agent@trama`, e as skills aparecem como `trama-agent:<nome>`.
+2. **A skill `trama-agente`:** entra no plugin, como `skills/agent/` (`trama-agent:agent`), mesmo com o Hermes congelado.
+3. **O CLI no PATH ou via `uvx`:** ainda em aberto. A sugestão é `uv tool install`, porque `uvx` baixa a cada chamada e deixa as skills mais lentas. Decidir até a T-49.
