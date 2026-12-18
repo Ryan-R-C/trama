@@ -43,43 +43,47 @@ def task_id_from_branch(branch: str) -> str | None:
     return None
 
 
+class ReviewInputError(Exception):
+    """The diff to review could not be read or is empty (RN-706: fail closed)."""
+
+
+def review_repo(root: Path) -> Path:
+    """Repository that holds the code under review.
+
+    The app lives in the scaffold's `app/` folder with its own git (RN-102),
+    and the scaffold ignores that folder, so the diff must come from there.
+    """
+    app = root / "app"
+    return app if (app / ".git").exists() else root
+
+
+def _run_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args], cwd=repo, capture_output=True, text=True, check=False
+    )
+
+
 def git_diff(root: Path, branch: str) -> str:
-    """Return diff between branch and merge base."""
-    try:
-        base = subprocess.run(
-            ["git", "merge-base", "HEAD", "main"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
-        if not base:
-            base = subprocess.run(
-                ["git", "merge-base", "HEAD", "master"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=False,
-            ).stdout.strip()
+    """Return the diff of the current branch against its merge base with main.
+
+    Raises ReviewInputError when the diff cannot be computed or is empty, so
+    a review never approves code it did not read (RN-706).
+    """
+    repo = review_repo(root)
+    base = ""
+    for trunk in ("main", "master"):
+        base = _run_git(repo, "merge-base", "HEAD", trunk).stdout.strip()
         if base:
-            result = subprocess.run(
-                ["git", "diff", base, "HEAD", "--", "app/"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            return result.stdout
-        result = subprocess.run(
-            ["git", "diff", "--", "app/"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return result.stdout
-    except subprocess.CalledProcessError as exc:
-        return f"Error calculating diff: {exc.stderr}"
+            break
+    if not base:
+        raise ReviewInputError(f"No merge base with main in {repo}")
+    pathspec = [] if repo != root else ["--", "app/"]
+    result = _run_git(repo, "diff", base, "HEAD", *pathspec)
+    if result.returncode != 0:
+        raise ReviewInputError(f"Could not compute diff: {result.stderr.strip()}")
+    if not result.stdout.strip():
+        raise ReviewInputError(f"Empty diff on branch '{branch}' in {repo}")
+    return result.stdout
 
 
 # --- Security and architecture rules (read-only, does not modify code) ---
@@ -171,20 +175,26 @@ def review_diff(diff_text: str) -> list[dict]:
 def review_task(task_id: str, root: Path = Path(".")) -> Path:
     """Review a task's branch and write docs/reviews/<ID>.md."""
     root = Path(root).resolve()
-    branch = get_current_branch(root)
+    branch = get_current_branch(review_repo(root))
 
     if not branch:
         click.echo("❌ Could not determine current branch", err=True)
         raise SystemExit(1)
 
     inferred = task_id_from_branch(branch)
-    if inferred and inferred != task_id:
+    expected = task_id_from_branch(task_id.lower()) or task_id
+    if inferred != expected:
         click.echo(
-            f"⚠️  Branch '{branch}' appears to be task {inferred}, not {task_id}",
+            f"❌ Branch '{branch}' is not the branch of task {task_id}",
             err=True,
         )
+        raise SystemExit(1)
 
-    diff_text = git_diff(root, branch)
+    try:
+        diff_text = git_diff(root, branch)
+    except ReviewInputError as exc:
+        click.echo(f"❌ {exc}. Nothing was reviewed.", err=True)
+        raise SystemExit(1) from exc
     findings = review_diff(diff_text)
 
     # Classify
