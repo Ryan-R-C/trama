@@ -1,7 +1,7 @@
 {
   "name": "trama-agent",
   "description": "Trama skills for Claude Code: take an idea or a task to an approved pull request, with human approval of the spec, the plan and the PR.",
-  "version": "0.1.0-dev.1",
+  "version": "0.1.0",
   "author": {
     "name": "Ryan-R-C"
   },
