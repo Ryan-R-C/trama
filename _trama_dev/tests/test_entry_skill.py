@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ ENTRY_SKILL = SKILLS_DIR / "using-trama" / "SKILL.md"
 HOOKS_JSON = ROOT / "hooks" / "hooks.json"
 SESSION_START = ROOT / "hooks" / "session-start"
 WORD_LIMIT = 650
+CONTEXT_LIMIT = 10_000
 # Skills the agent must never invoke: the human types them (RN-509, RN-609).
 GATE_SKILLS = {"approve", "publish", "guided-test"}
 
@@ -30,10 +32,12 @@ def _frontmatter(skill_md: Path) -> dict:
     return data
 
 
-def _run_session_start(cwd: Path, payload: dict | None = None) -> dict:
+def _run_session_start(
+    cwd: Path, payload: dict | None = None, script: Path = SESSION_START
+) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
     result = subprocess.run(
-        [sys.executable, str(SESSION_START)],
+        [sys.executable, str(script)],
         input=json.dumps(payload if payload is not None else {"cwd": str(cwd)}),
         capture_output=True,
         text=True,
@@ -108,6 +112,34 @@ def test_rn911_hooks_json_starts_the_session_hook() -> None:
     [hook] = entry["hooks"]
     assert hook["type"] == "command"
     assert "${CLAUDE_PLUGIN_ROOT}/hooks/session-start" in hook["command"]
+    assert hook["timeout"] <= 10
+
+
+def test_rn911_hook_falls_back_when_python3_is_missing(tmp_path: Path) -> None:
+    """Git Bash on Windows often has `python` or `py` but no `python3`."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash not available")
+    [entry] = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"][
+        "SessionStart"
+    ]
+    command = entry["hooks"][0]["command"]
+    assert "python3 " in command and "python " in command and "py -3 " in command
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "python").symlink_to(sys.executable)
+    env = {"PATH": str(bin_dir), "CLAUDE_PLUGIN_ROOT": str(ROOT), "HOME": str(tmp_path)}
+    result = subprocess.run(
+        [bash, "-c", command],
+        input=json.dumps({"cwd": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "no .trama/" in _context(json.loads(result.stdout))
 
 
 def test_rn911_hooks_json_points_only_to_files_that_exist() -> None:
@@ -126,6 +158,7 @@ def test_rn701_session_start_uses_only_the_standard_library() -> None:
 def test_rn911_trama_project_gets_the_entry_skill(tmp_path: Path) -> None:
     (tmp_path / ".trama").mkdir()
     context = _context(_run_session_start(tmp_path))
+    assert len(context) < CONTEXT_LIMIT
     assert "# Using Trama" in context
     assert "| invoke `trama-agent:interview` |" in context
     assert not context.lstrip().startswith("---"), "frontmatter leaked into the context"
@@ -165,3 +198,41 @@ def test_rn911_bad_input_never_breaks_the_session(tmp_path: Path, stdin: str) ->
     )
     assert result.returncode == 0
     json.loads(result.stdout)
+
+
+def test_rn911_subfolder_of_a_project_asks_to_open_the_root(tmp_path: Path) -> None:
+    (tmp_path / ".trama").mkdir()
+    app = tmp_path / "app" / "src"
+    app.mkdir(parents=True)
+    context = _context(_run_session_start(app))
+    assert "no .trama/" not in context
+    assert str(tmp_path.resolve()) in context
+    assert "Open the session at that root" in context
+
+
+@pytest.mark.parametrize("subfolder", ["", "tools"])
+def test_rn911_base_repo_is_not_routed(tmp_path: Path, subfolder: str) -> None:
+    (tmp_path / ".trama").mkdir()
+    (tmp_path / "_trama_dev").mkdir()
+    session = tmp_path / subfolder
+    session.mkdir(exist_ok=True)
+    context = _context(_run_session_start(session))
+    assert "_trama_dev/CLAUDE.md" in context
+    assert "# Using Trama" not in context
+
+
+def test_rn911_this_repository_is_the_base_repo() -> None:
+    context = _context(_run_session_start(ROOT))
+    assert "Trama base repository" in context
+
+
+def test_rn911_failed_skill_read_does_not_deny_the_project(tmp_path: Path) -> None:
+    plugin = tmp_path / "plugin"
+    (plugin / "hooks").mkdir(parents=True)
+    script = plugin / "hooks" / "session-start"
+    shutil.copy(SESSION_START, script)
+    project = tmp_path / "project"
+    (project / ".trama").mkdir(parents=True)
+    context = _context(_run_session_start(project, script=script))
+    assert "no .trama/" not in context
+    assert "trama-agent:using-trama" in context

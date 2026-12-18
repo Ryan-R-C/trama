@@ -34,7 +34,7 @@ A question that changes no file needs no skill: just answer it.
 | "Show the board", "move the card" | invoke `trama-agent:board` |
 | "Run it all", "continue where it stopped" | invoke `trama-agent:orchestrate` |
 
-When two rows match, take the earliest stage that is not done. The Hermes skill `trama-agent:agent` is frozen: use it only when the human names it.
+When two rows match, take the earliest stage that is not done. The Hermes skill is frozen and human-only: only the human types `/trama-agent:agent`.
 
 ## Gates are human
 

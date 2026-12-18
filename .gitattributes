@@ -1,0 +1,4 @@
+# Skills and hooks are read with LF line endings (frontmatter parsing, the
+# session-start hook), also on Windows with core.autocrlf=true.
+skills/** text eol=lf
+hooks/** text eol=lf

@@ -92,7 +92,9 @@ The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skil
 
 For now the skills run the CLI as `uv run trama …`, so they work only in the Trama repository or a scaffold made from it, where `tools/trama/` exists. In another repository those commands fail until the installable CLI lands (T-49).
 
-You don't have to call them by hand. In a folder with `.trama/`, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In any other folder the hook adds one short line and nothing else.
+You don't have to call them by hand. At the root of a Trama project, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In a subfolder such as `app/` the hook asks you to open the session at the project root, in the Trama repository itself it points to `_trama_dev/CLAUDE.md`, and anywhere else it adds one short line. The hook runs with `python3`, then `python`, then `py -3`, for Git Bash on Windows (not yet tested on a Windows machine).
+
+Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `marketplace.json` and `tools/trama/pyproject.toml`): Claude Code only updates an installed plugin when the version changes.
 
 | Skill | Purpose |
 |-------|---------|

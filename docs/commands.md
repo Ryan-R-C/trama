@@ -41,7 +41,7 @@ flowchart TD
 
 Three mechanisms, in order of autonomy:
 
-1. **`trama-agent:orchestrate` skill** — one trigger runs the whole chain: it invokes each skill in order, checks approval state with `trama approvals status`, and halts at each of the three gates. After the human runs `trama approve <gate>`, the next trigger resumes from where it stopped.
+1. **`trama-agent:orchestrate` skill** (at the root of a Trama project, the entry skill `trama-agent:using-trama` loads at session start and picks the skill for the current stage) — one trigger runs the whole chain: it invokes each skill in order, checks approval state with `trama approvals status`, and halts at each of the three gates. After the human runs `trama approve <gate>`, the next trigger resumes from where it stopped.
 2. **`trama init --briefing <file>`** — one-shot skeleton generator: validates the briefing, generates spec and plan, scaffolds a fastapi-mvc app and creates the board. Use for greenfield products; the orchestrator for everything else.
 3. **`trama agent multi --skill trama-<name>`** *(after PRs #7/#12)* — spawns parallel Hermes agents loaded with one skill for bulk work (e.g., implementing several independent tasks at once); `trama agent wait` blocks until they finish.
 
