@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Claude Code plugin skeleton (T-46, RN-909): the repository is now the plugin `trama-agent` and the marketplace `trama` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The ten skills moved from `tools/trama/src/trama/skills/*/SKILL.md` to `skills/<name>/SKILL.md` with English names (`interview`, `rules`, `architecture`, `plan`, `board`, `approve`, `implement`, `review`, `orchestrate`, `agent`), shown as `/trama-agent:<name>`, and call each other by those names. `_trama_dev/tests/test_plugin_layout.py` checks the manifests, versions, names, sizes and folder contents.
+- Entry skill `using-trama` and the plugin's start-of-session hook (T-47, RN-910, RN-911). `hooks/hooks.json` runs `hooks/session-start` on `startup|clear|compact`: in a folder with `.trama/` it puts `using-trama` in the session context, and anywhere else it adds one short line. `using-trama` reads the spec, plan, approvals and board and routes each product request to the skill for its stage; at a human gate it only gives the command to type. `implement` and `review` can now be invoked by the model, because they neither push nor approve; `approve` stays human-only. `_trama_dev/tests/test_entry_skill.py` checks the routing table, the gates and the hook's output with and without `.trama/`.
 
 ### Fixed
 

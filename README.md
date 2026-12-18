@@ -90,8 +90,11 @@ Trama ships its skills as the Claude Code plugin `trama-agent`. Install it once 
 
 The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/SKILL.md`.
 
+You don't have to call them by hand. In a folder with `.trama/`, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In any other folder the hook adds one short line and nothing else.
+
 | Skill | Purpose |
 |-------|---------|
+| `using-trama` | Entry skill - loaded at session start, routes each request to the skill for its stage |
 | `interview` | Interview - records the briefing and objectives |
 | `rules` | Rules - writes the business rules (RN-NNN) |
 | `architecture` | Architecture - documents stack and ADRs |
@@ -103,7 +106,7 @@ The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skil
 | `orchestrate` | Runs the whole flow and stops at each human gate |
 | `agent` | Multi-agent workflows with Hermes |
 
-The plan for the plugin, including the entry skill that will route each request, is in `_trama_dev/docs/plano-plugin.md`.
+The plan for the plugin is in `_trama_dev/docs/plano-plugin.md`.
 
 ---
 

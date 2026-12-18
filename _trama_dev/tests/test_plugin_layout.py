@@ -28,6 +28,7 @@ EXPECTED_SKILLS = {
     "plan",
     "review",
     "rules",
+    "using-trama",
 }
 HUMAN_ONLY_SKILLS = {"approve"}
 OLD_NAMES = (

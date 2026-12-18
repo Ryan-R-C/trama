@@ -1,0 +1,167 @@
+"""Entry skill and session start of the plugin (T-47, RN-910, RN-911)."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SKILLS_DIR = ROOT / "skills"
+ENTRY_SKILL = SKILLS_DIR / "using-trama" / "SKILL.md"
+HOOKS_JSON = ROOT / "hooks" / "hooks.json"
+SESSION_START = ROOT / "hooks" / "session-start"
+WORD_LIMIT = 650
+# Skills the agent must never invoke: the human types them (RN-509, RN-609).
+GATE_SKILLS = {"approve", "publish", "guided-test"}
+
+
+def _frontmatter(skill_md: Path) -> dict:
+    match = re.match(
+        r"^---\n(.*?)\n---\n", skill_md.read_text(encoding="utf-8"), re.DOTALL
+    )
+    assert match
+    data = yaml.safe_load(match.group(1))
+    assert isinstance(data, dict)
+    return data
+
+
+def _run_session_start(cwd: Path, payload: dict | None = None) -> dict:
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    result = subprocess.run(
+        [sys.executable, str(SESSION_START)],
+        input=json.dumps(payload if payload is not None else {"cwd": str(cwd)}),
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        env=env,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+    return out
+
+
+def _context(out: dict) -> str:
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert isinstance(context, str)
+    return context
+
+
+def _referenced_skills(text: str) -> list[tuple[str, bool]]:
+    """(skill, typed_by_human) for every trama-agent:<name> in the text."""
+    return [
+        (m.group(2), m.group(1) == "/")
+        for m in re.finditer(r"(/?)trama-agent:([a-z][a-z-]*)", text)
+    ]
+
+
+def test_rn910_entry_skill_is_short() -> None:
+    assert len(ENTRY_SKILL.read_text(encoding="utf-8").split()) <= WORD_LIMIT
+
+
+def test_rn910_routing_cites_only_skills_that_exist() -> None:
+    text = ENTRY_SKILL.read_text(encoding="utf-8")
+    missing = {
+        name for name, _ in _referenced_skills(text) if not (SKILLS_DIR / name).is_dir()
+    }
+    assert not missing, f"using-trama routes to skills that don't exist: {missing}"
+
+
+def test_rn910_entry_skill_never_invokes_a_gate() -> None:
+    text = ENTRY_SKILL.read_text(encoding="utf-8")
+    invoked = {
+        name for name, typed_by_human in _referenced_skills(text) if not typed_by_human
+    }
+    assert not invoked & GATE_SKILLS
+    # A gate shows up only as the command the human types.
+    assert "`/trama-agent:approve spec`" in text
+    assert "`/trama-agent:approve plan`" in text
+
+
+def test_rn910_skills_the_entry_skill_invokes_are_model_invocable() -> None:
+    text = ENTRY_SKILL.read_text(encoding="utf-8")
+    for name in {
+        name for name, typed_by_human in _referenced_skills(text) if not typed_by_human
+    }:
+        fm = _frontmatter(SKILLS_DIR / name / "SKILL.md")
+        assert fm.get("disable-model-invocation") is not True, name
+
+
+def test_rn509_gate_skills_stay_human_only() -> None:
+    for name in GATE_SKILLS:
+        skill_md = SKILLS_DIR / name / "SKILL.md"
+        if skill_md.is_file():
+            assert _frontmatter(skill_md).get("disable-model-invocation") is True, name
+
+
+def test_rn911_hooks_json_starts_the_session_hook() -> None:
+    hooks = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]
+    [entry] = hooks["SessionStart"]
+    assert entry["matcher"] == "startup|clear|compact"
+    [hook] = entry["hooks"]
+    assert hook["type"] == "command"
+    assert "${CLAUDE_PLUGIN_ROOT}/hooks/session-start" in hook["command"]
+
+
+def test_rn911_hooks_json_points_only_to_files_that_exist() -> None:
+    text = HOOKS_JSON.read_text(encoding="utf-8")
+    for rel in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"\s\\]+)", text):
+        assert (ROOT / rel).is_file(), rel
+
+
+def test_rn701_session_start_uses_only_the_standard_library() -> None:
+    source = SESSION_START.read_text(encoding="utf-8")
+    imported = set(re.findall(r"^(?:import|from) (\w+)", source, re.MULTILINE))
+    assert imported <= {"__future__", "json", "os", "sys", "pathlib"}
+    assert "trama" not in imported
+
+
+def test_rn911_trama_project_gets_the_entry_skill(tmp_path: Path) -> None:
+    (tmp_path / ".trama").mkdir()
+    context = _context(_run_session_start(tmp_path))
+    assert "# Using Trama" in context
+    assert "| invoke `trama-agent:interview` |" in context
+    assert not context.lstrip().startswith("---"), "frontmatter leaked into the context"
+
+
+def test_rn911_other_folder_gets_one_short_line(tmp_path: Path) -> None:
+    context = _context(_run_session_start(tmp_path))
+    assert "\n" not in context
+    assert len(context) < 400
+    assert "no .trama/" in context
+    # Starting a project is named only through skills that exist.
+    for name, _ in _referenced_skills(context):
+        assert (SKILLS_DIR / name).is_dir(), name
+
+
+def test_rn911_project_dir_comes_from_the_hook_input(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    (project / ".trama").mkdir(parents=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    context = _context(_run_session_start(elsewhere, {"cwd": str(project)}))
+    assert "# Using Trama" in context
+
+
+@pytest.mark.parametrize("stdin", ["", "not json", "[1, 2]"])
+def test_rn911_bad_input_never_breaks_the_session(tmp_path: Path, stdin: str) -> None:
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    result = subprocess.run(
+        [sys.executable, str(SESSION_START)],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env=env,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0
+    json.loads(result.stdout)

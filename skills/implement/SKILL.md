@@ -2,7 +2,6 @@
 name: implement
 description: Implements tasks from a plan by generating file scaffolds. Use after planning to turn task IDs into physical files with proper MVC structure.
 argument-hint: "[task ID]"
-disable-model-invocation: true
 allowed-tools: Bash(uv run trama implement *), Bash(uv run trama task show *), Bash(uv run trama task list *), Bash(uv run trama implement status *), Read, Glob
 ---
 

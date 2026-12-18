@@ -1,7 +1,6 @@
 ---
 name: review
 description: Reviews a PR or task diff for architecture and security, generating a report in docs/reviews/<ID>.md. Use after implementing a task and before opening the PR.
-disable-model-invocation: true
 argument-hint: "[task ID]"
 allowed-tools: Bash(uv run trama review run *), Bash(uv run trama review show *), Bash(uv run trama task show *), Read, Glob
 ---
