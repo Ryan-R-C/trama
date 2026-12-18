@@ -1,6 +1,6 @@
 # Review checklist (trama-revisar)
 
-Each item that fails is a `bloqueia` finding unless marked otherwise.
+Each item that fails is a `BLOCKER` finding unless marked otherwise.
 
 ## Architecture (trama-revisor-arquitetura)
 
@@ -9,7 +9,7 @@ Each item that fails is a `bloqueia` finding unless marked otherwise.
 - No import breaks the app's layer contract (`.importlinter` or the stack's equivalent).
 - Every rule the task cites has a test named after it (`test_rn007_...`) that asserts the rule's example (RN-602).
 - No placeholder bodies (`pass`, `TODO`, `NotImplementedError`) in delivered code.
-- Decisions recorded in the ADRs are respected; a deviation needs a new ADR (`corrigir`).
+- Decisions recorded in the ADRs are respected; a deviation needs a new ADR (`FIX`).
 
 ## Security (trama-revisor-seguranca, RN-607)
 
@@ -18,4 +18,4 @@ Each item that fails is a `bloqueia` finding unless marked otherwise.
 - No query built from user text; only bound parameters or the ORM.
 - No secret in code, configuration committed to git, or logs.
 - Errors reach the client without stack trace or internal detail.
-- Every new dependency is justified in one line (`corrigir` when the reason is missing).
+- Every new dependency is justified in one line (`FIX` when the reason is missing).

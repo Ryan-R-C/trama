@@ -106,7 +106,9 @@ def task_diff(task_id: str, root: Path = Path(".")) -> str:
     return git_diff(root, branch)
 
 
-BLOCKING_LEVELS = ("bloqueia", "block", "blocker")
+# Spec section 2.5 names the levels BLOCKER, FIX and SUGGESTION. Older
+# Portuguese spellings still block, so a report never passes by its wording.
+BLOCKING_LEVELS = ("blocker", "block", "bloqueia")
 
 _VERDICT = re.compile(r"^\s*VERDICT:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 
@@ -129,13 +131,18 @@ def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
     verdicts = _VERDICT.findall(text)
     if not verdicts:
         return False, f"{path} has no 'VERDICT:' line"
-    verdict = verdicts[-1].lower()
-    if not verdict.startswith("approved"):
-        return False, f"Verdict is '{verdicts[-1]}'"
+    if len(verdicts) > 1:
+        return False, f"{path} has {len(verdicts)} 'VERDICT:' lines; keep exactly one"
+    if not verdicts[0].lower().startswith("approved"):
+        return False, f"Verdict is '{verdicts[0]}'"
     for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
         cells = [
-            c.strip().strip("*").lower() for c in line.strip().strip("|").split("|")
+            c.strip().strip("*").strip().lower()
+            for c in line.strip().strip("|").split("|")
         ]
-        if line.lstrip().startswith("|") and cells and cells[0] in BLOCKING_LEVELS:
+        # Any column: a level written in another column still blocks.
+        if any(cell in BLOCKING_LEVELS for cell in cells):
             return False, f"Open blocking finding: {line.strip()}"
     return True, "approved for PR"

@@ -22,9 +22,9 @@ disallowedTools: Edit, Write
 
 ## Saida
 Relatorio em `docs/reviews/<ID>-seguranca.md` com tres niveis:
-- **BLOQUEIA** — vulnerabilidade critica (injecao, auth bypass, segredo exposto)
-- **CORRIGIR** — problema provavel (validacao fraca, erro vazando stack trace)
-- **SUGESTAO** — hardening, boas praticas, dependencia com CVE conhecido
+- **BLOCKER** — vulnerabilidade critica (injecao, auth bypass, segredo exposto)
+- **FIX** — problema provavel (validacao fraca, erro vazando stack trace)
+- **SUGGESTION** — hardening, boas praticas, dependencia com CVE conhecido
 
 ## Checklist de Seguranca
 1. **Entrada validada nas views** — schemas Pydantic com constraints, nao confiar em `dict` bruto
@@ -51,15 +51,15 @@ Relatorio em `docs/reviews/<ID>-seguranca.md` com tres niveis:
 ```markdown
 # Revisao de Seguranca - T-003-2
 
-## BLOQUEIA
+## BLOCKER
 - app/services/auth_service.py:34 — Query SQL com f-string: f"SELECT * FROM users WHERE email = '{email}'" (SQL Injection)
 - app/controllers/card_controller.py:56 — Loga `password` em plain text no logger
 
-## CORRIGIR
+## FIX
 - app/views/card_view.py:12 — Schema `CardCreate` nao valida `titulo` (min 1, max 100)
 - tests/services/test_card_service.py — Nao testa autorizacao (usuario A movendo cartao do usuario B)
 
-## SUGESTAO
+## SUGGESTION
 - Adicionar `pip-audit` no `make check`
 - app/services/card_service.py — Considerar rate limiting por usuario em `mover_cartao`
 - Dependencia `new-lib==1.0.0` adicionada sem justificativa no CHANGELOG

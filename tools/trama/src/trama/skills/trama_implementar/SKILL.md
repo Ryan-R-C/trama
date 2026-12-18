@@ -2,7 +2,6 @@
 name: trama-implementar
 description: Implements one task of the approved plan in the app, tests first and only inside the task's files. Use after the plan is approved (gate 2), one task per branch.
 argument-hint: "[task ID] [plan file]"
-disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(uv run trama task show *), Bash(uv run --project tools/trama trama task show *), Bash(uv run trama approvals status *), Bash(uv run --project tools/trama trama approvals status *), Bash(uv run trama board move *), Bash(uv run --project tools/trama trama board move *), Bash(git -C app status *), Bash(git -C app switch *), Bash(git -C app diff *), Bash(git -C app add *), Bash(git -C app commit *), Bash(make -C app check), Bash(make check)
 ---
 

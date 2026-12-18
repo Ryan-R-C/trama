@@ -88,7 +88,7 @@ APPROVED = """# Review of T-001-1
 
 | Level | File | Line | Finding | Action |
 | --- | --- | --- | --- | --- |
-| sugestao | app/views/card.py | 7 | Constrain title in schema | Add max_length |
+| SUGGESTION | app/views/card.py | 7 | Constrain title in schema | Add max_length |
 
 VERDICT: approved for PR
 """
@@ -123,10 +123,31 @@ def test_rn606_review_check_fails_without_report(tmp_path: Path) -> None:
             "VERDICT: approved for PR", "VERDICT: blocked — fix before publishing"
         ),
         APPROVED.replace("VERDICT: approved for PR\n", ""),
-        APPROVED.replace("| sugestao |", "| bloqueia |"),
-        APPROVED.replace("| sugestao |", "| **BLOQUEIA** |"),
+        APPROVED.replace("| SUGGESTION |", "| BLOCKER |"),
+        APPROVED.replace("| SUGGESTION |", "| **BLOCKER** |"),
+        APPROVED.replace("| SUGGESTION |", "| bloqueia |"),
+        APPROVED.replace(
+            "| SUGGESTION | app/views/card.py |", "| app/views/card.py | BLOCKER |"
+        ),
+        APPROVED.replace(
+            "VERDICT: approved for PR",
+            "VERDICT: blocked — fix before publishing\n\n> VERDICT: approved for PR",
+        ),
+        APPROVED.replace(
+            "VERDICT: approved for PR",
+            "VERDICT: blocked — fix before publishing\nVERDICT: approved for PR",
+        ),
     ],
-    ids=["blocked-verdict", "no-verdict", "approved-with-block-row", "bold-block-row"],
+    ids=[
+        "blocked-verdict",
+        "no-verdict",
+        "approved-with-block-row",
+        "bold-block-row",
+        "old-spelling-block-row",
+        "block-level-in-other-column",
+        "quoted-approval-after-block",
+        "two-verdict-lines",
+    ],
 )
 def test_rn606_review_check_fails_closed(tmp_path: Path, text: str) -> None:
     _report(tmp_path, text)

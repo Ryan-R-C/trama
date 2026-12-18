@@ -40,7 +40,7 @@ trama validate <type> <file>     # Validate a spec, approval, board or plan
 trama gen-schemas                # Regenerate JSON Schemas of contracts
 trama verify-approvals           # Check approval hashes and authors
 
-# --- Landing via open PRs #7-#13 (not on main yet) ---
+# --- Tasks and agents ---
 trama task show|list             # Inspect tasks and status (#8, #9)
 trama implement status --plan <file>  # Status of every task in a plan (#8)
 trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
