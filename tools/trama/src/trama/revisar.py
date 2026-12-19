@@ -1,18 +1,21 @@
-"""T-23: trama review - task review engine.
+"""T-23: the deterministic half of `trama-revisar`.
 
-Provides `review_task` that examines a task's branch diff and
-produces a findings report classified by level:
-  - block: violates RN, MVC or security
-  - fix: probable bug
-  - suggestion: optional improvement
+Judging the code is the job of the `trama-revisor-arquitetura` and
+`trama-revisor-seguranca` subagents, driven by the `trama-revisar` skill
+(RN-606). The CLI only does what must not depend on a model:
+
+- `task_diff` hands the reviewers the diff of the task's branch, and fails
+  closed when the branch is not the task's or the diff is empty (RN-706);
+- `review_verdict` reads the consolidated report and says whether it
+  allows publishing: only an explicit approval with no open blocking
+  finding does (RN-606).
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
-
-import click
 
 
 def get_current_branch(root: Path) -> str | None:
@@ -43,195 +46,107 @@ def task_id_from_branch(branch: str) -> str | None:
     return None
 
 
-def git_diff(root: Path, branch: str) -> str:
-    """Return diff between branch and merge base."""
-    try:
-        base = subprocess.run(
-            ["git", "merge-base", "HEAD", "main"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
-        if not base:
-            base = subprocess.run(
-                ["git", "merge-base", "HEAD", "master"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=False,
-            ).stdout.strip()
-        if base:
-            result = subprocess.run(
-                ["git", "diff", base, "HEAD", "--", "app/"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            return result.stdout
-        result = subprocess.run(
-            ["git", "diff", "--", "app/"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return result.stdout
-    except subprocess.CalledProcessError as exc:
-        return f"Error calculating diff: {exc.stderr}"
+class ReviewInputError(Exception):
+    """The diff to review could not be read or is empty (RN-706: fail closed)."""
 
 
-# --- Security and architecture rules (read-only, does not modify code) ---
+def review_repo(root: Path) -> Path:
+    """Repository that holds the code under review.
 
-_SQL_TEXT_PATTERNS = [
-    "execute(",
-    "cursor.execute(",
-    "text(",
-    "query(",
-]
+    The app lives in the scaffold's `app/` folder with its own git (RN-102),
+    and the scaffold ignores that folder, so the diff must come from there.
+    """
+    app = root / "app"
+    return app if (app / ".git").exists() else root
 
 
-def _has_sql_via_string(text: str) -> bool:
-    lower = text.lower()
-    return any(p in lower for p in _SQL_TEXT_PATTERNS) and any(
-        kw in lower for kw in ["select", "insert", "update", "delete", "drop"]
+def _run_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args], cwd=repo, capture_output=True, text=True, check=False
     )
 
 
-def _has_secret_log(text: str) -> bool:
-    lower = text.lower()
-    return any(kw in lower for kw in ["secret", "password", "token", "api_key"])
+def git_diff(root: Path, branch: str) -> str:
+    """Return the diff of the current branch against its merge base with main.
 
-
-def review_diff(diff_text: str) -> list[dict]:
-    """Analyze diff and return a list of findings.
-
-    Each finding is a dict: {level, file, line, description, action}
+    Raises ReviewInputError when the diff cannot be computed or is empty, so
+    a review never approves code it did not read (RN-706).
     """
-    findings: list[dict] = []
-    current_file = None
-
-    for line in diff_text.splitlines():
-        if line.startswith("+++ b/"):
-            current_file = line[6:]
-            continue
-        if line.startswith("@@"):
-            continue
-
-        if current_file is None:
-            continue
-
-        if line.startswith("+") and not line.startswith("+++"):
-            content = line[1:]
-
-            # Security: SQL built from user input
-            if _has_sql_via_string(content):
-                findings.append(
-                    {
-                        "level": "block",
-                        "file": current_file,
-                        "line": "-",
-                        "description": "SQL built via string concatenation or free text (injection risk)",
-                        "action": "Use ORM parameters or prepared statements",
-                    }
-                )
-
-            # Security: secret in log
-            if _has_secret_log(content) and any(
-                kw in content.lower() for kw in ["print", "log", "logger", "debug"]
-            ):
-                findings.append(
-                    {
-                        "level": "block",
-                        "file": current_file,
-                        "line": "-",
-                        "description": "Potential secret leak in log/print",
-                        "action": "Remove sensitive data from output",
-                    }
-                )
-
-            # Architecture: service importing FastAPI
-            if "fastapi" in content.lower() and any(
-                p in current_file for p in ["/services/", "/repositories/", "/models/"]
-            ):
-                findings.append(
-                    {
-                        "level": "fix",
-                        "file": current_file,
-                        "line": "-",
-                        "description": "Service/repo/model imports FastAPI (MVC violation)",
-                        "action": "Move FastAPI logic to controller",
-                    }
-                )
-
-    return findings
-
-
-def review_task(task_id: str, root: Path = Path(".")) -> Path:
-    """Review a task's branch and write docs/reviews/<ID>.md."""
-    root = Path(root).resolve()
-    branch = get_current_branch(root)
-
-    if not branch:
-        click.echo("❌ Could not determine current branch", err=True)
-        raise SystemExit(1)
-
-    inferred = task_id_from_branch(branch)
-    if inferred and inferred != task_id:
-        click.echo(
-            f"⚠️  Branch '{branch}' appears to be task {inferred}, not {task_id}",
-            err=True,
+    repo = review_repo(root)
+    base = ""
+    for trunk in ("main", "master"):
+        base = _run_git(repo, "merge-base", "HEAD", trunk).stdout.strip()
+        if base:
+            break
+    if not base:
+        raise ReviewInputError(f"No merge base with main in {repo}")
+    pathspec = [] if repo != root else ["--", "app/"]
+    result = _run_git(repo, "diff", base, "HEAD", *pathspec)
+    if result.returncode != 0:
+        raise ReviewInputError(f"Could not compute diff: {result.stderr.strip()}")
+    if not result.stdout.strip():
+        raise ReviewInputError(
+            f"Empty diff on branch '{branch}' in {repo}. "
+            "Commit the changes on the task branch first; "
+            "uncommitted changes are not reviewed."
         )
+    return result.stdout
 
-    diff_text = git_diff(root, branch)
-    findings = review_diff(diff_text)
 
-    # Classify
-    blocks = [f for f in findings if f["level"] == "block"]
-    fixes = [f for f in findings if f["level"] == "fix"]
+def task_diff(task_id: str, root: Path = Path(".")) -> str:
+    """Diff of the task's branch, for the reviewers to read.
 
-    if blocks:
-        verdict = "blocked"
-    elif fixes:
-        verdict = "approved with reservations"
-    else:
-        verdict = "approved"
+    Raises ReviewInputError when the current branch cannot be read, belongs
+    to another task, or has nothing to review.
+    """
+    root = Path(root).resolve()
+    branch = get_current_branch(review_repo(root))
+    if not branch:
+        raise ReviewInputError("Could not determine the current branch")
+    inferred = task_id_from_branch(branch)
+    expected = task_id_from_branch(task_id.lower()) or task_id
+    if inferred != expected:
+        raise ReviewInputError(f"Branch '{branch}' is not the branch of task {task_id}")
+    return git_diff(root, branch)
 
-    # Write report
-    reviews_dir = root / "docs" / "reviews"
-    reviews_dir.mkdir(parents=True, exist_ok=True)
-    report_path = reviews_dir / f"{task_id}.md"
 
-    lines: list[str] = []
-    lines.append(f"# Review of {task_id}")
-    lines.append("")
-    lines.append(f"Branch: {branch}")
-    lines.append(f"Verdict: {verdict}")
-    lines.append("")
+# Spec section 2.5 names the levels BLOCKER, FIX and SUGGESTION. Older
+# Portuguese spellings still block, so a report never passes by its wording.
+BLOCKING_LEVELS = ("blocker", "block", "bloqueia")
 
-    if findings:
-        lines.append("## Findings")
-        lines.append("")
-        for f in findings:
-            lines.append(f"- **{f['level']}** — {f['file']}:{f['line']}")
-            lines.append(f"  - {f['description']}")
-            lines.append(f"  - Action: {f['action']}")
-    else:
-        lines.append("## Findings")
-        lines.append("")
-        lines.append("No critical findings found.")
+_VERDICT = re.compile(r"^\s*VERDICT:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 
-    lines.append("")
-    lines.append("---")
-    lines.append("Security checklist applied:")
-    lines.append("- [ ] Input validated in views (Pydantic schemas)")
-    lines.append("- [ ] Authorization checked in service")
-    lines.append("- [ ] SQL only with parameters (no concatenation)")
-    lines.append("- [ ] No secrets in logs/errors/responses")
-    lines.append("- [ ] Errors without stack trace for client")
-    lines.append("- [ ] New dependency justified")
 
-    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    click.echo(f"✅ review recorded: {report_path}")
-    return report_path
+def report_path(task_id: str, root: Path = Path(".")) -> Path:
+    return Path(root) / "docs" / "reviews" / f"{task_id}.md"
+
+
+def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
+    """Whether the consolidated review lets the task be published.
+
+    Fails closed: a missing report, a report without a VERDICT line, a
+    verdict other than approved, or any findings-table row whose level is
+    blocking all keep the task from being published.
+    """
+    path = report_path(task_id, root)
+    if not path.exists():
+        return False, f"No review report at {path}"
+    text = path.read_text(encoding="utf-8")
+    verdicts = _VERDICT.findall(text)
+    if not verdicts:
+        return False, f"{path} has no 'VERDICT:' line"
+    if len(verdicts) > 1:
+        return False, f"{path} has {len(verdicts)} 'VERDICT:' lines; keep exactly one"
+    if not verdicts[0].lower().startswith("approved"):
+        return False, f"Verdict is '{verdicts[0]}'"
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [
+            c.strip().strip("*").strip().lower()
+            for c in line.strip().strip("|").split("|")
+        ]
+        # Any column: a level written in another column still blocks.
+        if any(cell in BLOCKING_LEVELS for cell in cells):
+            return False, f"Open blocking finding: {line.strip()}"
+    return True, "approved for PR"

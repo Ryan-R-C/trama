@@ -30,7 +30,8 @@ A question that changes no file needs no skill: just answer it.
 | The plan has no valid approval | stop; tell the human to type `/trama-agent:approve plan` |
 | A card in Approved or In Progress | invoke `trama-agent:implement <task ID>` |
 | A task branch with commits and no `docs/reviews/<ID>.md` | invoke `trama-agent:review <task ID>` |
-| The review ends with "approved for PR" | stop; tell the human the task is ready to publish, and open the PR only when they ask |
+| `docs/reviews/<ID>.md` ends with `VERDICT: blocked — fix before publishing` | invoke `trama-agent:implement <task ID>` to fix the `BLOCKER` rows, then `trama-agent:review <task ID>` again |
+| `docs/reviews/<ID>.md` ends with `VERDICT: approved for PR` (and `trama review check <ID>` agrees) | stop; tell the human the task is ready to publish, and open the PR only when they ask |
 | "Show the board", "move the card" | invoke `trama-agent:board` |
 | "Run it all", "continue where it stopped" | invoke `trama-agent:orchestrate` |
 

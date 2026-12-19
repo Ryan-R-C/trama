@@ -1,6 +1,7 @@
 """CLI for Trama tools."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -173,15 +174,18 @@ def approvals_status(type, root_path):
 @click.option("--note", "notes", default="", help="Notes")
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
-    import os
+    from trama.approvals import (
+        _git_config_approver,
+        agent_marker_set,
+        record_approval,
+    )
 
-    if os.environ.get("TRAMA_AGENT") == "1":
+    if agent_marker_set():
         click.echo(
-            "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
+            "❌ Approval denied: TRAMA_AGENT is set. Use 'trama verify-approvals' instead.",
             err=True,
         )
         sys.exit(1)
-    from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(document).resolve()
     root = Path.cwd()
@@ -311,26 +315,26 @@ def board_add(title, plan, board_path):
 @click.option("--name", default="MyApplication", help="Project name")
 @click.option("--dest", default="src/my_app", help="Output directory")
 def init_cmd(briefing, name, dest):
-    """Generate complete project skeleton from a briefing.
+    """Create a product scaffold from a briefing.
 
     Flow:
-    1. Validate briefing
-    2. Generate spec from briefing
-    3. Generate plan from spec
-    4. Generate fastapi-mvc skeleton
-    5. Create Kanban board structure
+    1. Copy the briefing, unchanged, to docs/spec/00-briefing.md
+    2. Generate the fastapi-mvc skeleton
+    3. Create the Kanban board
+
+    The spec comes from the trama-entrevista and trama-regras skills, and
+    the plan from trama-plano; nothing here invents objectives or rules.
     """
     from trama.init_project import init_project
 
     result = init_project(Path(dest), Path(briefing).resolve(), name)
     click.echo(f"✅ project created in: {dest}")
-    click.echo(f"   plan: {result.plan_path}")
+    click.echo(f"   briefing: {result.briefing_path}")
     click.echo(f"   board: {result.board_path}")
     click.echo(f"   {len(result.files)} files created")
     click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
-    click.echo("  $ uv sync")
-    click.echo("  $ make check")
+    click.echo("  /trama-entrevista, then /trama-regras and /trama-plano")
 
 
 # Keep alias for compatibility
@@ -338,6 +342,24 @@ init = init_cmd
 
 
 # --- T-21: task -----------------------------------------------------------
+
+
+def _load_plan(plan_path):
+    """Read a plan in the T-06 format (.md with frontmatter) or plain JSON/YAML.
+
+    Exits 1 with a message when the file is not a valid plan.
+    """
+    import yaml
+    from pydantic import ValidationError
+
+    from trama.cli_helpers import load_plan_document
+    from trama.contracts.plan import Plan
+
+    try:
+        return Plan.model_validate(load_plan_document(Path(plan_path)))
+    except (ValidationError, ValueError, yaml.YAMLError) as exc:
+        click.echo(f"❌ Invalid plan {plan_path}: {exc}", err=True)
+        sys.exit(1)
 
 
 @main.group("task")
@@ -357,12 +379,9 @@ def task_cmd():
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_show(task_id, plan_path, board_path):
     """Show the status of a task by ID."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
     result = show_task_status(
         task_id, plan, board_file if board_file.exists() else None
@@ -376,6 +395,10 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Layer: {result['layer']}")
     click.echo(f"  Status: {result['status']}")
     click.echo(f"  Files: {', '.join(result['files'])}")
+    if result.get("acceptance"):
+        click.echo(f"  Acceptance: {'; '.join(result['acceptance'])}")
+    if result.get("tests"):
+        click.echo(f"  Tests: {', '.join(result['tests'])}")
 
 
 @task_cmd.command("list")
@@ -389,12 +412,9 @@ def task_show(task_id, plan_path, board_path):
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_list(plan_path, board_path):
     """List all tasks in a plan with their status."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
 
     for task in plan.tasks:
@@ -410,45 +430,10 @@ def task_list(plan_path, board_path):
 
 @main.group("implement")
 def implement_cmd():
-    """Implement tasks from the plan (T-22)."""
+    """Implementation status of the plan's tasks (T-22).
 
-
-@implement_cmd.command("task")
-@click.argument("task_id")
-@click.option(
-    "--plan",
-    "plan_path",
-    required=True,
-    type=click.Path(exists=True),
-    help="Path to plan file",
-)
-@click.option("--project-root", "root", default=".", type=click.Path())
-def implement_task_cmd(task_id, plan_path, root):
-    """Implement a single task by ID."""
-    import json
-
-    from trama.implementar import implement_task
-
-    plan_path = Path(plan_path)
-    project_root = Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
-    task = next((t for t in plan.tasks if t.id == task_id), None)
-
-    if not task:
-        click.echo(f"❌ Task {task_id} not found in plan", err=True)
-        sys.exit(1)
-
-    created = implement_task(task, project_root)
-    if created:
-        click.echo(f"✅ {task_id} implemented:")
-        for f in created:
-            click.echo(f"   - {f}")
-    else:
-        click.echo(f"✅ {task_id} already implemented (files already exist)")
+    The code itself is written by the trama-implementar skill, tests first.
+    """
 
 
 @implement_cmd.command("status")
@@ -462,17 +447,9 @@ def implement_task_cmd(task_id, plan_path, root):
 @click.option("--project-root", "root", default=".", type=click.Path())
 def implement_status(plan_path, root):
     """Show implementation status of all tasks in a plan."""
-    import json
-
     from trama.implementar import show_task_status
 
-    plan_path = Path(plan_path)
-    Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
+    plan = _load_plan(plan_path)
 
     click.echo(f"Implementation status for plan: {plan.title}")
     click.echo("=" * 50)
@@ -497,15 +474,32 @@ def review_cmd():
     """Code review for task branches (T-23)."""
 
 
-@review_cmd.command("run")
+@review_cmd.command("diff")
 @click.argument("task_id")
-@click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
-def review_run(task_id, root):
-    """Run review on task branch and write report to docs/reviews/<ID>.md."""
-    from trama.revisar import review_task
+@click.option("--root", "root", default=".", type=click.Path(), help="Scaffold root")
+def review_diff_cmd(task_id, root):
+    """Print the diff of the task's branch for the reviewers (RN-606, RN-706)."""
+    from trama.revisar import ReviewInputError, task_diff
 
-    report_path = review_task(task_id, Path(root))
-    click.echo(f"✅ review complete: {report_path}")
+    try:
+        click.echo(task_diff(task_id, Path(root)), nl=False)
+    except ReviewInputError as exc:
+        click.echo(f"❌ {exc}. Nothing to review.", err=True)
+        sys.exit(1)
+
+
+@review_cmd.command("check")
+@click.argument("task_id")
+@click.option("--root", "root", default=".", type=click.Path(), help="Scaffold root")
+def review_check(task_id, root):
+    """Exit 0 only if docs/reviews/<ID>.md approves the task with no open block."""
+    from trama.revisar import review_verdict
+
+    ok, reason = review_verdict(task_id, Path(root))
+    if not ok:
+        click.echo(f"❌ {task_id} cannot be published: {reason}", err=True)
+        sys.exit(1)
+    click.echo(f"✅ {task_id}: {reason}")
 
 
 @review_cmd.command("show")
@@ -518,7 +512,7 @@ def review_show(task_id, root):
 
     if not report_path.exists():
         click.echo(f"❌ No review found for {task_id}", err=True)
-        click.echo(f"   Run: trama review run {task_id}", err=True)
+        click.echo(f"   Run the trama-revisar skill for {task_id}", err=True)
         sys.exit(1)
 
     content = report_path.read_text(encoding="utf-8")
@@ -526,6 +520,35 @@ def review_show(task_id, root):
 
 
 # --- T-24: agent ------------------------------------------------------------
+
+# RN-509: an agent never approves. Agents started here never get an approval
+# skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
+# `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
+# respects, not the guarantee, which comes from RN-507.
+_APPROVAL_MARKERS = ("aprov", "approv")
+
+
+def _is_approval_skill(skill_name: str) -> bool:
+    """True when any skill in the list names an approval skill."""
+    items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
+    return any(marker in item for item in items for marker in _APPROVAL_MARKERS)
+
+
+def _refuse_approval_skill(command: str, skill_name: str) -> None:
+    if _is_approval_skill(skill_name):
+        click.echo(
+            f"❌ Agent {command} denied: approval skills are for humans only (RN-509).",
+            err=True,
+        )
+        sys.exit(1)
+
+
+def _agent_env() -> dict[str, str]:
+    import os
+
+    env = os.environ.copy()
+    env["TRAMA_AGENT"] = "1"
+    return env
 
 
 @main.group("agent")
@@ -560,21 +583,10 @@ def agent_cmd():
 )
 def agent_spawn(prompt, skill_name, profile, background, timeout):
     """Spawn a Hermes agent with a prompt and optional skill."""
-    import os
     import shlex
     import subprocess
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("spawn", skill_name)
 
     cmd = ["hermes", "chat", "-q", prompt]
 
@@ -583,19 +595,22 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
     if profile:
         cmd.extend(["--profile", profile])
 
-    # Pass TRAMA_AGENT=1 to spawned processes
-    env = os.environ.copy()
-    env["TRAMA_AGENT"] = "1"
+    env = _agent_env()
 
     if background:
-        subprocess.Popen(cmd, start_new_session=True)
+        subprocess.Popen(cmd, start_new_session=True, env=env)
         click.echo(
             f"🚀 Agent spawned in background: {' '.join(shlex.quote(c) for c in cmd)}"
         )
     else:
         click.echo(f"▶️  Running agent (timeout: {timeout}s)...")
         result = subprocess.run(
-            cmd, check=False, timeout=timeout, capture_output=True, text=True
+            cmd,
+            check=False,
+            timeout=timeout,
+            capture_output=True,
+            text=True,
+            env=env,
         )
         if result.stdout:
             click.echo(result.stdout)
@@ -634,21 +649,10 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
 )
 def agent_multi(prompt, agents, skill_name, profile, coordinate):
     """Spawn multiple Hermes agents for parallel work."""
-    import os
     import subprocess
     import time
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("multi", skill_name)
 
     procs = []
     for i in range(agents):
@@ -662,7 +666,7 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
         if profile:
             cmd.extend(["--profile", profile])
 
-        proc = subprocess.Popen(cmd, start_new_session=True)
+        proc = subprocess.Popen(cmd, start_new_session=True, env=_agent_env())
         procs.append(proc)
         click.echo(f"🚀 Agent {i + 1}/{agents} started (PID: {proc.pid})")
         time.sleep(0.5)  # Stagger starts
@@ -732,21 +736,10 @@ def agent_wait(timeout):
 )
 def agent_worktree(prompt, repo_path, branch, skill_name):
     """Spawn an agent in a git worktree for isolated code changes."""
-    import os
     import subprocess
     import uuid
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("worktree", skill_name)
 
     repo = Path(repo_path).resolve()
     branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
@@ -766,7 +759,9 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
         cmd.extend(["--skill", skill_name])
 
     click.echo("▶️  Spawning agent in worktree...")
-    subprocess.Popen(cmd, cwd=str(worktree_path), start_new_session=True)
+    subprocess.Popen(
+        cmd, cwd=str(worktree_path), start_new_session=True, env=_agent_env()
+    )
     click.echo(f"🚀 Agent running in {worktree_path}")
     click.echo(f"   Review changes: cd {worktree_path} && git diff")
 
@@ -779,10 +774,9 @@ def agent_skills():
         ("trama-regras", "Business rules extraction (RN-503)"),
         ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
         ("trama-plano", "Task plan creation from spec (T-11)"),
-        ("trama-aprovar", "Approval recording and verification (T-12)"),
         ("trama-quadro", "Kanban board management (T-13)"),
         ("trama-revisar", "Code review with security checklist (T-23)"),
-        ("trama-implementar", "Task implementation scaffolds"),
+        ("trama-implementar", "Implement one task, tests first (T-22)"),
         ("trama-agente", "Agent orchestration & workflow"),
     ]
 
