@@ -1,6 +1,7 @@
 """CLI for Trama tools."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -173,15 +174,18 @@ def approvals_status(type, root_path):
 @click.option("--note", "notes", default="", help="Notes")
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
-    import os
+    from trama.approvals import (
+        _git_config_approver,
+        agent_marker_set,
+        record_approval,
+    )
 
-    if os.environ.get("TRAMA_AGENT") == "1":
+    if agent_marker_set():
         click.echo(
-            "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
+            "❌ Approval denied: TRAMA_AGENT is set. Use 'trama verify-approvals' instead.",
             err=True,
         )
         sys.exit(1)
-    from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(document).resolve()
     root = Path.cwd()
@@ -527,6 +531,35 @@ def review_show(task_id, root):
 
 # --- T-24: agent ------------------------------------------------------------
 
+# RN-509: an agent never approves. Agents started here never get an approval
+# skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
+# `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
+# respects, not the guarantee, which comes from RN-507.
+_APPROVAL_MARKERS = ("aprov", "approv")
+
+
+def _is_approval_skill(skill_name: str) -> bool:
+    """True when any skill in the list names an approval skill."""
+    items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
+    return any(marker in item for item in items for marker in _APPROVAL_MARKERS)
+
+
+def _refuse_approval_skill(command: str, skill_name: str) -> None:
+    if _is_approval_skill(skill_name):
+        click.echo(
+            f"❌ Agent {command} denied: approval skills are for humans only (RN-509).",
+            err=True,
+        )
+        sys.exit(1)
+
+
+def _agent_env() -> dict[str, str]:
+    import os
+
+    env = os.environ.copy()
+    env["TRAMA_AGENT"] = "1"
+    return env
+
 
 @main.group("agent")
 def agent_cmd():
@@ -560,21 +593,10 @@ def agent_cmd():
 )
 def agent_spawn(prompt, skill_name, profile, background, timeout):
     """Spawn a Hermes agent with a prompt and optional skill."""
-    import os
     import shlex
     import subprocess
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("spawn", skill_name)
 
     cmd = ["hermes", "chat", "-q", prompt]
 
@@ -583,19 +605,22 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
     if profile:
         cmd.extend(["--profile", profile])
 
-    # Pass TRAMA_AGENT=1 to spawned processes
-    env = os.environ.copy()
-    env["TRAMA_AGENT"] = "1"
+    env = _agent_env()
 
     if background:
-        subprocess.Popen(cmd, start_new_session=True)
+        subprocess.Popen(cmd, start_new_session=True, env=env)
         click.echo(
             f"🚀 Agent spawned in background: {' '.join(shlex.quote(c) for c in cmd)}"
         )
     else:
         click.echo(f"▶️  Running agent (timeout: {timeout}s)...")
         result = subprocess.run(
-            cmd, check=False, timeout=timeout, capture_output=True, text=True
+            cmd,
+            check=False,
+            timeout=timeout,
+            capture_output=True,
+            text=True,
+            env=env,
         )
         if result.stdout:
             click.echo(result.stdout)
@@ -634,21 +659,10 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
 )
 def agent_multi(prompt, agents, skill_name, profile, coordinate):
     """Spawn multiple Hermes agents for parallel work."""
-    import os
     import subprocess
     import time
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("multi", skill_name)
 
     procs = []
     for i in range(agents):
@@ -662,7 +676,7 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
         if profile:
             cmd.extend(["--profile", profile])
 
-        proc = subprocess.Popen(cmd, start_new_session=True)
+        proc = subprocess.Popen(cmd, start_new_session=True, env=_agent_env())
         procs.append(proc)
         click.echo(f"🚀 Agent {i + 1}/{agents} started (PID: {proc.pid})")
         time.sleep(0.5)  # Stagger starts
@@ -732,21 +746,10 @@ def agent_wait(timeout):
 )
 def agent_worktree(prompt, repo_path, branch, skill_name):
     """Spawn an agent in a git worktree for isolated code changes."""
-    import os
     import subprocess
     import uuid
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("worktree", skill_name)
 
     repo = Path(repo_path).resolve()
     branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
@@ -766,7 +769,9 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
         cmd.extend(["--skill", skill_name])
 
     click.echo("▶️  Spawning agent in worktree...")
-    subprocess.Popen(cmd, cwd=str(worktree_path), start_new_session=True)
+    subprocess.Popen(
+        cmd, cwd=str(worktree_path), start_new_session=True, env=_agent_env()
+    )
     click.echo(f"🚀 Agent running in {worktree_path}")
     click.echo(f"   Review changes: cd {worktree_path} && git diff")
 
@@ -779,7 +784,6 @@ def agent_skills():
         ("trama-regras", "Business rules extraction (RN-503)"),
         ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
         ("trama-plano", "Task plan creation from spec (T-11)"),
-        ("trama-aprovar", "Approval recording and verification (T-12)"),
         ("trama-quadro", "Kanban board management (T-13)"),
         ("trama-revisar", "Code review with security checklist (T-23)"),
         ("trama-implementar", "Task implementation scaffolds"),
