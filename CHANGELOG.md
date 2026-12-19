@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- `trama project` and its module, skill and sample data: the command group is not in the specification, had no tests, read Hermes conversation databases from fixed Windows paths, and `generalize` moved every chat to "Geral". Owner decision of 18/12.
+
+### Fixed
+
+- `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
 - Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
