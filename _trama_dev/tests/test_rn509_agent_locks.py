@@ -56,6 +56,11 @@ APPROVAL_SKILL_SPELLINGS = [
     "trama-quadro,trama-aprovar",
     "trama-quadro, trama-approve",
     "trama-quadro trama_aprovar",
+    "trama-approver",
+    "trama-agent:approvals",
+    "aprova",
+    "trama.approve",
+    "trama-aprovação",
 ]
 
 
