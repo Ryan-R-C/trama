@@ -1,5 +1,5 @@
 ---
-name: trama-entrevista
+name: interview
 description: Runs the initial interview for a project or feature and records briefing and objectives in docs/spec/. Use when someone describes an idea or pastes a task without a spec.
 argument-hint: "[project topic]"
 allowed-tools: Read Write Grep Glob Bash(uv run trama board *) Bash(uv run trama validate *) Bash(uv run --project tools/trama trama board *) Bash(uv run --project tools/trama trama validate *)

@@ -1,6 +1,6 @@
 ---
-name: trama-revisar
-description: Reviews a task's branch for architecture and security with two reviewer subagents in parallel, and records the findings in docs/reviews/<ID>.md. Use after trama-implementar and before trama-publicar.
+name: review
+description: Reviews a task's branch for architecture and security with two reviewer subagents in parallel, and records the findings in docs/reviews/<ID>.md. Use after trama-agent:implement and before opening the pull request.
 argument-hint: "[task ID] [plan file]"
 allowed-tools: Read, Write, Glob, Grep, Task, Bash(uv run trama review *), Bash(uv run --project tools/trama trama review *), Bash(uv run trama task show *), Bash(uv run --project tools/trama trama task show *)
 ---
@@ -27,7 +27,7 @@ allowed-tools: Read, Write, Glob, Grep, Task, Bash(uv run trama review *), Bash(
    ```
 
    Levels, with the names of spec section 2.5: **BLOCKER** (breaks a rule, the layer contract or an item of the security checklist), **FIX** (probable bug) and **SUGGESTION** (optional). Keep every finding both reviewers raised; merge only exact duplicates. The report has exactly one VERDICT line, the last one: `VERDICT: approved for PR` when no row is `BLOCKER`, and `VERDICT: blocked — fix before publishing` otherwise.
-4. **Confirm the gate.** Run `uv run --project tools/trama trama review check $0`. It exits with an error while the report has no approval or keeps a `BLOCKER` row; in that case do not move on to `/trama-publicar`: fix on the task's branch (`/trama-implementar`) and review again.
-5. With no blocks, present the `FIX` and `SUGGESTION` findings to the approver before `/trama-publicar`.
+4. **Confirm the gate.** Run `uv run --project tools/trama trama review check $0`. It exits with an error while the report has no approval or keeps a `BLOCKER` row; in that case do not open the pull request: fix on the task's branch (`trama-agent:implement`) and review again.
+5. With no blocks, present the `FIX` and `SUGGESTION` findings to the approver before the pull request is opened.
 
 Expected result: `docs/reviews/<ID>.md` with every finding classified, a final VERDICT line, and `trama review check` agreeing with it.

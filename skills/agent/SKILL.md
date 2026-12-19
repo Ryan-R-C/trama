@@ -1,8 +1,8 @@
 ---
-name: trama-agente
+name: agent
 description: "Orchestrate multi-agent workflows using Hermes agents with Trama skills."
 version: "1.0.0"
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Trama Agent Orchestration Skill
@@ -22,7 +22,7 @@ Orchestrates multi-agent workflows using the `trama agent` CLI commands. Use whe
 
 Analyze the task and decide:
 - How many agents?
-- Which skill per agent? (trama-arquitetura, trama-plano, trama-implementar, trama-revisar, etc.)
+- Which skill per agent? (the CLI names: trama-arquitetura, trama-plano, trama-implementar, trama-revisar, etc.)
 - Coordination strategy: shared context, sequential handoff, or independent parallel
 
 ### 2. Spawn Agents
@@ -42,14 +42,16 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 
 ### 3. Monitor & Collect
 
-- Check agent outputs in terminal/tmux
-- For worktree agents: `cd <worktree> && git diff`
-- Aggregate results, resolve conflicts, run tests
+45|- Check agent outputs in terminal/tmux
+46|- **Wait for agents**: `trama agent wait` (monitors hermes processes)
+47|- For worktree agents: `cd <worktree> && git diff`
+48|- Aggregate results, resolve conflicts, run tests
 
 ### 4. Validate & Approve
 
 - Run `trama verify-approvals` on any approvals created
-- Use `trama review <task_id>` for code review findings
+- Run the \`trama-revisar\` skill for code review findings; \`trama review check <task_id>\` says whether the task can be published
+- Use \`trama agent wait\` to wait for background review agents
 - Move board cards: `trama board move <card> <column>`
 
 ## Agent Skill Mapping
@@ -60,7 +62,6 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 | Business Rules | `trama-regras` | `--skill trama-regras` |
 | Architecture | `trama-arquitetura` | `--skill trama-arquitetura` |
 | Plan Creation | `trama-plano` | `--skill trama-plano` |
-| Approvals | `trama-aprovar` | `--skill trama-aprovar` |
 | Kanban Board | `trama-quadro` | `--skill trama-quadro` |
 | Code Review | `trama-revisar` | `--skill trama-revisar` |
 
@@ -68,13 +69,13 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 
 ### Sequential Handoff
 ```
-Agent 1 (trama-arquitetura) → creates ADR + skeleton
+Agent 1 (trama-agent:architecture) → creates ADR + skeleton
        ↓
-Agent 2 (trama-plano) → creates plan from spec
+Agent 2 (trama-agent:plan) → creates plan from spec
        ↓
-Agent 3 (trama-implementar) → implements tasks
+Agent 3 (trama-agent:implement) → implements tasks
        ↓
-Agent 4 (trama-revisar) → reviews diffs
+Agent 4 (trama-agent:review) → reviews diffs
 ```
 
 ### Parallel Independent
@@ -102,11 +103,11 @@ trama agent worktree "Rewrite auth module" /repo --skill trama-implementar
 This skill bridges the gap between **human-driven Trama** (you run CLI commands) and **agent-driven Trama** (agents run skills autonomously). The typical loop:
 
 1. You: `trama agent spawn --skill trama-plano "Create plan from spec"`
-2. Agent: Runs `trama-plano` skill, creates plan, saves to `docs/plans/`
+2. Agent: Runs `trama-agent:plan` skill, creates plan, saves to `docs/plans/`
 3. You: `trama approve plan <plan_file>` → records approval
 4. You: `trama agent multi -n 2 --skill trama-implementar "Implement tasks T-001, T-002"`
 5. Agents: Implement in worktrees, create diffs
-6. You: `trama review <task_id>` on each diff
+6. You: run `/trama-agent:review <task_id>` on each branch
 7. You: `trama board move <card> Review` → `Done`
 
 ## Safety

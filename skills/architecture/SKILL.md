@@ -1,5 +1,5 @@
 ---
-name: trama-arquitetura
+name: architecture
 description: Chooses the architecture preset, lists entities and integrations, and records each structural decision as an ADR. Use when the spec is approved and the project needs the initial structure (fastapi-mvc or nextjs-app).
 argument-hint: "[preset]"
 allowed-tools: Read Write Grep Glob Bash(uv run trama validate *) Bash(uv run --project tools/trama trama validate *)

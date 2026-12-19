@@ -80,16 +80,31 @@ Trama/
 
 ## Skills
 
-Trama includes these built-in skills for autonomous agents:
+Trama ships its skills as the Claude Code plugin `trama-agent`. Install it once per machine:
+
+```text
+/plugin marketplace add Ryan-R-C/trama
+/plugin install trama-agent@trama
+```
+
+The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/SKILL.md`.
+
+For now the skills run the CLI as `uv run trama …`, so they work only in the Trama repository or a scaffold made from it, where `tools/trama/` exists. In another repository those commands fail until the installable CLI lands (T-49).
 
 | Skill | Purpose |
 |-------|---------|
-| `trama-plano` | Planning - splits work into tasks |
-| `trama-regras` | Rules - writes project rules |
-| `trama-arquitetura` | Architecture - documents stack and ADRs |
-| `trama-revisar` | Review - security and architecture checks |
-| `trama-aprovar` | Approvals - records human approvals |
-| `trama-quadro` | Board - Kanban board management |
+| `interview` | Interview - records the briefing and objectives |
+| `rules` | Rules - writes the business rules (RN-NNN) |
+| `architecture` | Architecture - documents stack and ADRs |
+| `plan` | Planning - splits work into tasks |
+| `board` | Board - Kanban board management |
+| `approve` | Approvals - records human approvals (typed by a human only) |
+| `implement` | Implementation - one task, tests first |
+| `review` | Review - security and architecture checks |
+| `orchestrate` | Runs the whole flow and stops at each human gate |
+| `agent` | Multi-agent workflows with Hermes |
+
+The plan for the plugin, including the entry skill that will route each request, is in `_trama_dev/docs/plano-plugin.md`.
 
 ---
 

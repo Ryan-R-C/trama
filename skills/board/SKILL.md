@@ -1,5 +1,5 @@
 ---
-name: trama-quadro
+name: board
 description: Shows the Kanban board and moves cards only through the CLI, which applies the transition table. One card per task when assembling the plan. Use when someone asks to see the board, create cards from a plan, or move a card.
 argument-hint: "[command]"
 allowed-tools: Read Grep Glob Bash(uv run trama board *) Bash(uv run trama plan *) Bash(uv run --project tools/trama trama board *) Bash(uv run --project tools/trama trama plan *)

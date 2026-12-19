@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code plugin skeleton (T-46, RN-909): the repository is now the plugin `trama-agent` and the marketplace `trama` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The ten skills moved from `tools/trama/src/trama/skills/*/SKILL.md` to `skills/<name>/SKILL.md` with English names (`interview`, `rules`, `architecture`, `plan`, `board`, `approve`, `implement`, `review`, `orchestrate`, `agent`), shown as `/trama-agent:<name>`, and call each other by those names. `_trama_dev/tests/test_plugin_layout.py` checks the manifests, versions, names, sizes and folder contents. `agent` became human-only like `approve` (RN-509, RN-910); `trama agent` refusing the approval skill under its plugin names comes with #22, which must merge first. `docs/commands.md` and `AGENTS.md` use the plugin names.
+
 ### Removed
 
 - `trama project` and its module, skill and sample data: the command group is not in the specification, had no tests, read Hermes conversation databases from fixed Windows paths, and `generalize` moved every chat to "Geral". Owner decision of 18/12.
@@ -14,9 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
-- The code of a task and its review are now written by the `trama-implementar` and `trama-revisar` skills, as the roadmap asks (T-22, T-23), instead of Python stand-ins. `trama-implementar` writes the rule-named tests first and stops at files outside the task (RN-602, RN-604); `trama-revisar` runs the architecture and security reviewer subagents in parallel with a new `checklist.md` and consolidates `docs/reviews/<ID>.md` with a final `VERDICT` line (RN-606, RN-607).
+- The code of a task and its review are now written by the `trama-agent:implement` and `trama-agent:review` skills, as the roadmap asks (T-22, T-23), instead of Python stand-ins. `trama-agent:implement` writes the rule-named tests first and stops at files outside the task (RN-602, RN-604); `trama-agent:review` runs the architecture and security reviewer subagents in parallel with a new `checklist.md` and consolidates `docs/reviews/<ID>.md` with a final `VERDICT` line (RN-606, RN-607).
 - `trama review run` gives way to `trama review diff <ID>`, which prints the task's diff for the reviewers and still fails closed (RN-706), and `trama review check <ID>`, which exits 0 only when the report approves the task with no open `BLOCKER` finding (levels `BLOCKER`, `FIX` and `SUGGESTION`, spec section 2.5) and exactly one `VERDICT` line. `trama task show` also prints the task's acceptance criteria and tests.
-- `trama init` copies the briefing unchanged to `docs/spec/00-briefing.md` and no longer derives objectives, rules or a plan from it; those come from `trama-entrevista`, `trama-regras` and `trama-plano`.
+- `trama init` copies the briefing unchanged to `docs/spec/00-briefing.md` and no longer derives objectives, rules or a plan from it; those come from `trama-agent:interview`, `trama-agent:rules` and `trama-agent:plan`.
 - The security review is now a required layer of the code review (RN-606, RN-607): the security reviewer must run from the plugin, the review report must list it and carry a security section, and `trama review check` must refuse a report without them. The security checklist grows from six to ten items, adding personal data, least-privilege tokens and permissions, dependency audits, dangerous commands in hooks and workflows, and prompt injection from content read from outside. Roadmap task T-53 implements it, right after T-48.
 - Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
 
