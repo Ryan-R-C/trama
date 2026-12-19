@@ -12,8 +12,8 @@ How every command and skill relates, in delivery order. Nothing becomes code bef
 | **Gate 1** | — | `trama approve spec` | `.trama/approvals/spec.json` | **human** |
 | 4. Plan | `trama-plano` | `trama plan`, `trama board` | `docs/plans/*.md`, `.trama/board.json` | — |
 | **Gate 2** | — | `trama approve plan` | `.trama/approvals/plan.json` | **human** |
-| 5. Implement | `trama-implementar` | `trama implement <task>`, `trama task list` | app code, one branch per task | — |
-| 6. Review | `trama-revisar` | `trama review run <task>`, `trama review show <task>` | `docs/reviews/<task>.md` | — |
+| 5. Implement | `trama-implementar` | `trama task show`, `trama board move` | app code, one branch per task, tests first | — |
+| 6. Review | `trama-revisar` | `trama review diff <task>`, `trama review check <task>` | `docs/reviews/<task>.md` | — |
 | 7. Publish | — | `gh pr create` | pull request | — |
 | **Gate 3** | — | `trama approve pr` | `.trama/approvals/pr.json` | **human** |
 | 8. Merge | — | `gh pr merge` (human) | — | — |
@@ -29,7 +29,7 @@ flowchart TD
     G1 --> P[trama-plano + trama board]
     P --> G2{{Gate 2: trama approve plan}}
     G2 --> IMP[trama-implementar<br/>one branch per task]
-    IMP --> REV[trama-revisar<br/>review run / review show]
+    IMP --> REV[trama-revisar<br/>review diff / review check]
     REV --> PR[gh pr create]
     PR --> G3{{Gate 3: trama approve pr}}
     G3 --> M[human merges]
@@ -40,7 +40,7 @@ flowchart TD
 Three mechanisms, in order of autonomy:
 
 1. **`trama-orquestrador` skill** — one trigger runs the whole chain: it invokes each skill in order, checks approval state with `trama approvals status`, and halts at each of the three gates. After the human runs `trama approve <gate>`, the next trigger resumes from where it stopped.
-2. **`trama init --briefing <file>`** — one-shot skeleton generator: validates the briefing, generates spec and plan, scaffolds a fastapi-mvc app and creates the board. Use for greenfield products; the orchestrator for everything else.
+2. **`trama init --briefing <file>`** — creates a greenfield scaffold: copies the briefing unchanged to `docs/spec/00-briefing.md` and creates the board. The spec and the plan then come from `trama-entrevista`, `trama-regras` and `trama-plano`.
 3. **`trama agent multi --skill trama-<name>`** — spawns parallel Hermes agents loaded with one skill for bulk work (e.g., implementing several independent tasks at once); `trama agent wait` blocks until they finish.
 
 By design the pipeline is not fully hands-off: the three gates exist so a human types every approval (RN-503). Everything between gates is autonomous.
@@ -51,9 +51,9 @@ Available on `main` today:
 
 | Command | Purpose |
 |---|---|
-| `trama init` | Generate complete project skeleton from a briefing |
+| `trama init` | Create a product scaffold from a briefing |
 | `trama plan` | Task plans (`docs/plans/`) |
-| `trama review run/show` | Run a review of a task's branch / show its report |
+| `trama review diff/check/show <task-id>` | Diff for the reviewers, publish gate, report |
 | `trama approve spec\|plan\|pr` | Record a human approval (RN-503) |
 | `trama approvals status spec\|plan\|pr` | Show approval state (source for skills) |
 | `trama verify-approvals` | Check hashes; commit author is not the requester |
@@ -61,7 +61,7 @@ Available on `main` today:
 | `trama validate` | Validate a spec, approval, board or plan document |
 | `trama gen-schemas` | Regenerate JSON Schemas of the contracts |
 | `trama task show/list` | Inspect tasks and their status |
-| `trama implement task/status` | Scaffold a task's MVC layers |
+| `trama implement status` | Status of every task in a plan |
 | `trama agent skills/spawn/multi/worktree/wait` | Spawn and manage Hermes agents |
 
 Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `uv run --project tools/trama trama --help` lists what exists on your branch.

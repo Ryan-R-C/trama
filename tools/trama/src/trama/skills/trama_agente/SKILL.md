@@ -50,7 +50,7 @@ trama agent worktree "Refactor user service" /path/to/repo --skill trama-impleme
 ### 4. Validate & Approve
 
 - Run `trama verify-approvals` on any approvals created
-- Run \`trama review run <task_id>\` for code review findings
+- Run the \`trama-revisar\` skill for code review findings; \`trama review check <task_id>\` says whether the task can be published
 - Use \`trama agent wait\` to wait for background review agents
 - Move board cards: `trama board move <card> <column>`
 
@@ -107,7 +107,7 @@ This skill bridges the gap between **human-driven Trama** (you run CLI commands)
 3. You: `trama approve plan <plan_file>` → records approval
 4. You: `trama agent multi -n 2 --skill trama-implementar "Implement tasks T-001, T-002"`
 5. Agents: Implement in worktrees, create diffs
-6. You: `trama review <task_id>` on each diff
+6. You: run `/trama-revisar <task_id>` on each branch
 7. You: `trama board move <card> Review` → `Done`
 
 ## Safety

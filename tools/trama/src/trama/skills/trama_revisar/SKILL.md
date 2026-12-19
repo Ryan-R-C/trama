@@ -1,28 +1,33 @@
 ---
 name: trama-revisar
-description: Reviews a PR or task diff for architecture and security, generating a report in docs/reviews/<ID>.md. Use after implementing a task and before opening the PR.
-disable-model-invocation: true
-argument-hint: "[task ID]"
-allowed-tools: Bash(uv run trama review run *), Bash(uv run trama review show *), Bash(uv run trama task show *), Read, Glob
+description: Reviews a task's branch for architecture and security with two reviewer subagents in parallel, and records the findings in docs/reviews/<ID>.md. Use after trama-implementar and before trama-publicar.
+argument-hint: "[task ID] [plan file]"
+allowed-tools: Read, Write, Glob, Grep, Task, Bash(uv run trama review *), Bash(uv run --project tools/trama trama review *), Bash(uv run trama task show *), Bash(uv run --project tools/trama trama task show *)
 ---
 
-!`uv run --project tools/trama trama task show $0`
+!`uv run --project tools/trama trama task show $0 --plan $1`
 
-1. If the task is not in "In Progress", stop and say what is missing to start.
-2. Run `uv run --project tools/trama trama review run $0` to review the task branch diff.
-3. View the report with `uv run --project tools/trama trama review show $0` to see the findings.
-4. If there is a "block" finding, do not move to the PR: fix first and ask for a new review.
-5. If there are no blocks, gather the "fix" and "suggestion" findings and present them to the approver before moving to `/trama-publicar`.
+1. **Get the diff.** Run `uv run --project tools/trama trama review diff $0`. If it exits with an error (wrong branch, empty diff, no base), stop and say so: nothing is approved without a diff to read (RN-706).
+2. **Review in parallel (RN-606).** Delegate at the same time to the `trama-revisor-arquitetura` and `trama-revisor-seguranca` subagents. Give each the diff, the task above, the rules it cites from `docs/spec/02-rules.md` and this skill's [checklist.md](checklist.md). Each one only points out findings with file and line; neither edits code.
+3. **Consolidate** both results into `docs/reviews/$0.md`, in the docs language, in this shape:
 
-Security checklist applied to all findings:
-- Input validated in views (Pydantic schemas, never trust the raw body)
-- Authorization checked in the service (who can do what)
-- No SQL assembled from user text (always parameters)
-- No secrets in logs, errors, or responses
-- Errors without stack trace for the client
-- New dependency justified in one line in the PR
+   ```markdown
+   # Review of T-003-2
 
-Expected result:
-- File docs/reviews/<ID>.md with the "# Review of <ID>" section
-- Findings table: level, file, line, description, action
-- Final line: "VERDICT: approved for PR" or "VERDICT: blocked — fix before publishing"
+   Branch: t-003-2-reject-card-over-limit
+   Reviewers: trama-revisor-arquitetura, trama-revisor-seguranca
+
+   | Level | File | Line | Finding | Action |
+   | --- | --- | --- | --- | --- |
+   | BLOCKER | app/services/card.py | 42 | Query built with user text | Use a bound parameter |
+   | FIX | app/controllers/card.py | 18 | 500 returns the stack trace | Map the error to 422 |
+   | SUGGESTION | app/views/card.py | 7 | Title length only checked in service | Also constrain the schema |
+
+   VERDICT: blocked — fix before publishing
+   ```
+
+   Levels, with the names of spec section 2.5: **BLOCKER** (breaks a rule, the layer contract or an item of the security checklist), **FIX** (probable bug) and **SUGGESTION** (optional). Keep every finding both reviewers raised; merge only exact duplicates. The report has exactly one VERDICT line, the last one: `VERDICT: approved for PR` when no row is `BLOCKER`, and `VERDICT: blocked — fix before publishing` otherwise.
+4. **Confirm the gate.** Run `uv run --project tools/trama trama review check $0`. It exits with an error while the report has no approval or keeps a `BLOCKER` row; in that case do not move on to `/trama-publicar`: fix on the task's branch (`/trama-implementar`) and review again.
+5. With no blocks, present the `FIX` and `SUGGESTION` findings to the approver before `/trama-publicar`.
+
+Expected result: `docs/reviews/<ID>.md` with every finding classified, a final VERDICT line, and `trama review check` agreeing with it.

@@ -1,10 +1,13 @@
-"""T-23: tests for revisar module."""
+"""T-23: the deterministic half of trama-revisar (diff and verdict)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from trama.revisar import review_diff, task_id_from_branch
+import pytest
+from click.testing import CliRunner
+from trama.cli import main
+from trama.revisar import task_id_from_branch
 
 
 def test_task_id_from_branch() -> None:
@@ -12,63 +15,6 @@ def test_task_id_from_branch() -> None:
     assert task_id_from_branch("t-001-1-name") == "T-001-1"
     assert task_id_from_branch("main") is None
     assert task_id_from_branch("feature-x") is None
-
-
-def test_review_diff_blocks_sql_concatenation(tmp_path: Path) -> None:
-    diff = """diff --git a/app/services/user_service.py b/app/services/user_service.py
-index 1234567..abcdefg 100644
---- a/app/services/user_service.py
-+++ b/app/services/user_service.py
-@@ -1,3 +1,4 @@
-+def get_user(name):
-+    return execute("SELECT * FROM users WHERE name = '" + name + "'")
-"""
-    findings = review_diff(diff)
-    blocks = [f for f in findings if f["level"] == "block"]
-    assert len(blocks) >= 1
-    assert "SQL" in blocks[0]["description"]
-
-
-def test_review_diff_blocks_secret_log(tmp_path: Path) -> None:
-    diff = """diff --git a/app/controllers/auth_controller.py b/app/controllers/auth_controller.py
-index 1234567..abcdefg 100644
---- a/app/controllers/auth_controller.py
-+++ b/app/controllers/auth_controller.py
-@@ -1,3 +1,4 @@
-+print(f"User password: {password}")
-"""
-    findings = review_diff(diff)
-    blocks = [f for f in findings if f["level"] == "block"]
-    assert len(blocks) >= 1
-    assert "secret" in blocks[0]["description"].lower()
-
-
-def test_review_diff_flags_fastapi_in_service(tmp_path: Path) -> None:
-    diff = """diff --git a/app/services/order_service.py b/app/services/order_service.py
-index 1234567..abcdefg 100644
---- a/app/services/order_service.py
-+++ b/app/services/order_service.py
-@@ -1,3 +1,4 @@
-+from fastapi import HTTPException
-"""
-    findings = review_diff(diff)
-    fixes = [f for f in findings if f["level"] == "fix"]
-    assert len(fixes) >= 1
-    assert "MVC" in fixes[0]["description"]
-
-
-def test_review_diff_clean_code(tmp_path: Path) -> None:
-    diff = """diff --git a/app/models/user.py b/app/models/user.py
-index 1234567..abcdefg 100644
---- a/app/models/user.py
-+++ b/app/models/user.py
-@@ -1,3 +1,4 @@
-+class User:
-+    name: str
-+    email: str
-"""
-    findings = review_diff(diff)
-    assert len(findings) == 0
 
 
 # --- RN-706: the review fails closed -------------------------------------
@@ -108,39 +54,105 @@ def _scaffold_with_app(tmp_path: Path, app_file: str, content: str) -> Path:
     return root
 
 
-def test_rn706_review_reads_app_git_and_blocks(tmp_path: Path) -> None:
-    from trama.revisar import review_task
-
-    root = _scaffold_with_app(
-        tmp_path,
-        "services/user_service.py",
-        "def get(name):\n"
-        '    return execute("SELECT * FROM users WHERE name = \'" + name + "\'")\n',
+def test_rn606_review_diff_prints_the_app_diff(tmp_path: Path) -> None:
+    root = _scaffold_with_app(tmp_path, "services/card.py", "LIMIT = 10\n")
+    result = CliRunner().invoke(
+        main, ["review", "diff", "T-001-1", "--root", str(root)]
     )
-    report = review_task("T-001-1", root)
-    assert "Verdict: blocked" in report.read_text()
-    assert report.parent == root / "docs" / "reviews"
+    assert result.exit_code == 0, result.output
+    assert "+LIMIT = 10" in result.output
+    assert "README" not in result.output
 
 
-def test_rn706_review_refuses_empty_diff(tmp_path: Path) -> None:
-    import pytest
-    from trama.revisar import review_task
-
+def test_rn706_review_diff_refuses_empty_diff(tmp_path: Path) -> None:
     root = _scaffold_with_app(tmp_path, "", "")
-    with pytest.raises(SystemExit) as exc:
-        review_task("T-001-1", root)
-    assert exc.value.code == 1
-    assert not (root / "docs" / "reviews").exists()
+    result = CliRunner().invoke(
+        main, ["review", "diff", "T-001-1", "--root", str(root)]
+    )
+    assert result.exit_code == 1
+    assert "Nothing to review" in result.output
 
 
-def test_rn706_review_refuses_branch_of_other_task(tmp_path: Path) -> None:
-    import pytest
-    from trama.revisar import review_task
-
+def test_rn706_review_diff_refuses_branch_of_other_task(tmp_path: Path) -> None:
     root = _scaffold_with_app(tmp_path, "x.py", "x = 1\n")
-    with pytest.raises(SystemExit) as exc:
-        review_task("T-002-1", root)
-    assert exc.value.code == 1
+    result = CliRunner().invoke(
+        main, ["review", "diff", "T-002-1", "--root", str(root)]
+    )
+    assert result.exit_code == 1
+    assert "not the branch of task T-002-1" in result.output
+
+
+# --- RN-606: a blocking finding keeps the task from being published --------
+
+APPROVED = """# Review of T-001-1
+
+| Level | File | Line | Finding | Action |
+| --- | --- | --- | --- | --- |
+| SUGGESTION | app/views/card.py | 7 | Constrain title in schema | Add max_length |
+
+VERDICT: approved for PR
+"""
+
+
+def _report(root: Path, text: str) -> None:
+    path = root / "docs" / "reviews" / "T-001-1.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _check(root: Path):
+    return CliRunner().invoke(main, ["review", "check", "T-001-1", "--root", str(root)])
+
+
+def test_rn606_review_check_passes_approved_report(tmp_path: Path) -> None:
+    _report(tmp_path, APPROVED)
+    result = _check(tmp_path)
+    assert result.exit_code == 0, result.output
+
+
+def test_rn606_review_check_fails_without_report(tmp_path: Path) -> None:
+    result = _check(tmp_path)
+    assert result.exit_code == 1
+    assert "No review report" in result.output
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        APPROVED.replace(
+            "VERDICT: approved for PR", "VERDICT: blocked — fix before publishing"
+        ),
+        APPROVED.replace("VERDICT: approved for PR\n", ""),
+        APPROVED.replace("| SUGGESTION |", "| BLOCKER |"),
+        APPROVED.replace("| SUGGESTION |", "| **BLOCKER** |"),
+        APPROVED.replace("| SUGGESTION |", "| bloqueia |"),
+        APPROVED.replace(
+            "| SUGGESTION | app/views/card.py |", "| app/views/card.py | BLOCKER |"
+        ),
+        APPROVED.replace(
+            "VERDICT: approved for PR",
+            "VERDICT: blocked — fix before publishing\n\n> VERDICT: approved for PR",
+        ),
+        APPROVED.replace(
+            "VERDICT: approved for PR",
+            "VERDICT: blocked — fix before publishing\nVERDICT: approved for PR",
+        ),
+    ],
+    ids=[
+        "blocked-verdict",
+        "no-verdict",
+        "approved-with-block-row",
+        "bold-block-row",
+        "old-spelling-block-row",
+        "block-level-in-other-column",
+        "quoted-approval-after-block",
+        "two-verdict-lines",
+    ],
+)
+def test_rn606_review_check_fails_closed(tmp_path: Path, text: str) -> None:
+    _report(tmp_path, text)
+    result = _check(tmp_path)
+    assert result.exit_code == 1
 
 
 def test_rn706_git_diff_refuses_repo_without_merge_base(tmp_path: Path) -> None:

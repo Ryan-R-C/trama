@@ -14,7 +14,7 @@ Run the pipeline from wherever it stopped. Never skip a gate; gates are typed by
 5. **Gate 1.** If `spec` is not approved, stop: tell the human to run `uv run --project tools/trama trama approve spec` and wait for a new trigger. Do not proceed on your own.
 6. If `spec` is approved but no plan exists: run `trama-plano`. Move cards only via `uv run --project tools/trama trama board`.
 7. **Gate 2.** If `plan` is not approved, stop: tell the human to run `uv run --project tools/trama trama approve plan`.
-8. If `plan` is approved: for the first card in `To Do`, run `trama-implementar` for that task (tests first, one branch per task), then `trama-revisar` with `uv run --project tools/trama trama review run <task-id>`. Fix findings or record them as `DEFAULT` ("to review").
+8. If `plan` is approved: for the first card in `To Do`, run `trama-implementar` for that task (tests first, one branch per task), then `trama-revisar` for the same task. Fix `bloqueia` findings before publishing; record the others as `DEFAULT` ("to review") when no human can answer.
 9. Repeat step 8 for the next card while the session allows; each task ends with its review report in `docs/reviews/`.
 10. **Gate 3.** Open the pull request when asked to publish, then stop: approval and merge are typed by the human (`uv run --project tools/trama trama approve pr`, then merge).
 11. After each published task, update `docs/memory.md` with what changed.
