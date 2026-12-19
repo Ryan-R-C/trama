@@ -17,4 +17,4 @@ Current spec status:
 6. Order by priority and dependency: high-priority objectives first; within them, models before services and services before controllers. If something marked high looks secondary, say why in one line and ask before continuing.
 7. List risks and what is left for later.
 8. Run `uv run --project tools/trama trama validate` on the plan and fix until it passes.
-9. End with a 5-line summary and ask: "Review the plan and approve it with /trama-agent:approve plan <path>".
+9. End with a 5-line summary and ask: "Review the plan and approve it in your own terminal with `uv run --project tools/trama trama approve plan <path>`".

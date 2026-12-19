@@ -103,7 +103,7 @@ Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `ma
 | `architecture` | Architecture - documents stack and ADRs |
 | `plan` | Planning - splits work into tasks |
 | `board` | Board - Kanban board management |
-| `approve` | Approvals - records human approvals (typed by a human only) |
+| `approve` | Approvals - shows the command the human types in their own terminal, and the gate's status (human only) |
 | `implement` | Implementation - one task, tests first |
 | `review` | Review - security and architecture checks |
 | `orchestrate` | Runs the whole flow and stops at each human gate |

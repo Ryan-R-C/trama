@@ -233,7 +233,7 @@ def test_rn509_approve_grant_pattern_allows_narrow_grants() -> None:
     )
 
 
-def test_rn509_only_approval_skill_allows_trama_approve() -> None:
+def test_rn509_no_skill_grants_trama_approve() -> None:
     approve = _APPROVE_GRANT
     skills = sorted(SKILLS_DIR.glob("*/SKILL.md"))
     assert skills, f"no skills found in {SKILLS_DIR}"
@@ -246,6 +246,25 @@ def test_rn509_only_approval_skill_allows_trama_approve() -> None:
             ),
             "",
         )
-        if skill.parent.name == "approve":
-            continue
         assert not approve.search(header), f"{skill.parent.name}: {header}"
+
+
+def test_rn503_approve_skill_does_not_run_trama_approve() -> None:
+    # The template denies the approve command to the session (RN-509), so no
+    # skill may inject it with `!`; the human types it in their own terminal.
+    injected = re.compile(r"^\s*!`[^`]*trama approve\b", re.MULTILINE)
+    for skill in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+        text = skill.read_text(encoding="utf-8")
+        assert not injected.search(text), skill.parent.name
+
+
+def test_rn503_approve_skill_shows_the_terminal_command() -> None:
+    text = (SKILLS_DIR / "approve" / "SKILL.md").read_text(encoding="utf-8")
+    assert "uv run --project tools/trama trama approve" in text
+    assert "terminal" in text
+
+
+def test_rn503_approve_skill_keeps_disable_model_invocation() -> None:
+    text = (SKILLS_DIR / "approve" / "SKILL.md").read_text(encoding="utf-8")
+    header = text.split("---")[1]
+    assert re.search(r"^disable-model-invocation:\s*true\s*$", header, re.MULTILINE)

@@ -47,7 +47,7 @@ Este arquivo é a especificação do comportamento da Trama. Cada regra tem um I
 
 | Valor | Quando |
 |---|---|
-| `LOCAL` | Você aprovou na sua máquina, pela skill `trama-approve` ou pelo CLI (RN-503, RN-504). |
+| `LOCAL` | Você aprovou na sua máquina, pelo CLI, no seu próprio terminal (RN-503, RN-504). (Mudado em 19/12/2026: antes dizia "pela skill `trama-approve` ou pelo CLI".) |
 | `GITHUB_LABEL` | Um mantenedor pôs o rótulo `trama:approved` no GitHub (RN-508). |
 | `RUNNER` | Você aprovou pelo painel do runner próprio (fase 3). |
 
@@ -213,7 +213,7 @@ Config  (.trama/config.toml)
 
 **RN-502 — Quem aprova.** [Q 4.2] Só o dono do projeto aprova localmente. No GitHub, só quem tem papel de mantenedor ou admin no scaffold.
 
-**RN-503 — Skill de aprovação.** [Q 4.3] `trama-approve` DEVE ter `disable-model-invocation: true` e DEVE rodar `trama approve` por injeção de contexto (`!`), de modo que o modelo nunca escreva o arquivo de aprovação.
+**RN-503 — Skill de aprovação.** [Q 4.3] A skill de aprovação (`trama-approve`, no plugin `approve`) DEVE manter `disable-model-invocation: true` e NÃO DEVE rodar `trama approve`, nem por injeção de contexto (`!`) nem por `allowed-tools`: as permissões da sessão o negam (RN-509). Ela DEVE mostrar ao humano o comando exato para rodar no próprio terminal (`uv run --project tools/trama trama approve <spec|plan|pr> <caminho>` dentro de um scaffold; `trama approve …` onde o CLI está instalado, RN-912) e o estado atual da aprovação. O modelo continua sem nunca escrever o arquivo de aprovação. (Mudado em 19/12/2026: antes a skill DEVIA rodar `trama approve` por injeção de contexto, o que o `.claude/settings.json` do template bloqueia.)
 
 **RN-504 — CLI de aprovação.** `trama approve <kind> <documento>` DEVE gravar um arquivo novo (nunca sobrescrever um antigo), com `approved_by` tirado do `git config` e `source = LOCAL`. O comando PODE ser rodado direto no seu terminal.
 
@@ -317,7 +317,7 @@ Config  (.trama/config.toml)
 
 **RN-909 — Plugin do Claude Code.** [Decisão do dono, 18/12/2026] O repositório base DEVE ser também um plugin e um marketplace do Claude Code: `.claude-plugin/plugin.json` com `name: "trama-agent"` e a mesma versão do pacote em `tools/trama/`, e `.claude-plugin/marketplace.json`, de nome `trama`, publicando o plugin em `"./"`. Skills ficam em `skills/<nome>/`, subagentes em `agents/` e hooks em `hooks/hooks.json`. As pastas das skills usam o nome final em inglês sem o prefixo `trama-`, porque o Claude Code já mostra `trama-agent:<nome>`. A skill `trama-agente` entra no plugin como `skills/agent/` (decisão do dono, 18/12/2026). Um dev DEVE conseguir instalar tudo com `/plugin marketplace add` e `/plugin install`, e um scaffold DEVE declarar o plugin em `extraKnownMarketplaces` e `enabledPlugins` do `.claude/settings.json`. A versão DEVE subir a cada mudança no plugin, porque o Claude Code guarda o plugin em cache pela versão e só atualiza um plugin instalado quando ela muda. Com `"source": "./"`, o marketplace segue o ref de onde foi adicionado; para fixar uma tag, a entrada DEVE usar uma fonte git com `ref`, ou o fixo fica num marketplace separado.
 
-**RN-910 — Skill de entrada.** [Decisão do dono, 18/12/2026] O plugin DEVE ter a skill `using-trama`, que não faz trabalho: ela lê o estado nos arquivos (briefing, spec, plano, aprovações, quadro) e chama a skill da etapa seguinte, por uma tabela de roteamento escrita na própria skill. Ela NÃO DEVE chamar `approve`, `publish` nem `guided-test`; nesses portões DEVE dizer ao humano o comando exato a digitar (RN-509, RN-609). Enquanto a skill `publish` não existir, depois de uma revisão aprovada a `using-trama` DEVE dizer que a tarefa está pronta para publicar e abrir o PR só quando o humano pedir. Só `using-trama` e `orchestrate` PODEM chamar outra skill. Se o dev pedir para não usar a Trama numa tarefa, a skill obedece, e os hooks continuam valendo.
+**RN-910 — Skill de entrada.** [Decisão do dono, 18/12/2026] O plugin DEVE ter a skill `using-trama`, que não faz trabalho: ela lê o estado nos arquivos (briefing, spec, plano, aprovações, quadro) e chama a skill da etapa seguinte, por uma tabela de roteamento escrita na própria skill. Ela NÃO DEVE chamar `approve`, `publish` nem `guided-test`; nesses portões DEVE dizer ao humano o comando exato a digitar, que no portão de aprovação é o comando de terminal da RN-503 (RN-509, RN-609). Enquanto a skill `publish` não existir, depois de uma revisão aprovada a `using-trama` DEVE dizer que a tarefa está pronta para publicar e abrir o PR só quando o humano pedir. Só `using-trama` e `orchestrate` PODEM chamar outra skill. Se o dev pedir para não usar a Trama numa tarefa, a skill obedece, e os hooks continuam valendo.
 
 **RN-911 — Início de sessão.** Um hook `SessionStart` do plugin, com matcher `startup|clear|compact`, DEVE achar a pasta do projeto: a pasta da sessão ou a ancestral mais próxima que tenha `.trama/`. Então:
 
