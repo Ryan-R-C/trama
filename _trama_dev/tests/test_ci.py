@@ -29,10 +29,15 @@ def _steps() -> list[dict[str, Any]]:
     return steps
 
 
-def test_t05_workflow_runs_on_pull_requests_to_main() -> None:
+def test_t05_workflow_runs_on_every_pull_request_and_on_push_to_main() -> None:
     # PyYAML reads the bare key ``on`` as the boolean True.
     triggers = _workflow()[True]
-    assert triggers["pull_request"]["branches"] == ["main"]
+    # No branch filter on pull_request: a PR stacked on another branch is
+    # checked too, not only PRs whose base is main.
+    assert "pull_request" in triggers
+    pull_request = triggers["pull_request"] or {}
+    assert "branches" not in pull_request
+    assert "branches-ignore" not in pull_request
     assert triggers["push"]["branches"] == ["main"]
 
 
