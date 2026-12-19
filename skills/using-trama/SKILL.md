@@ -25,9 +25,9 @@ A question that changes no file needs no skill: just answer it.
 | An idea or a new task, and no `docs/spec/00-briefing.md` | invoke `trama-agent:interview` |
 | A briefing without `docs/spec/02-rules.md`, or a new rule asked for | invoke `trama-agent:rules` |
 | Rules ready and no ADR in `docs/adr/` for the stack | invoke `trama-agent:architecture` |
-| The spec has no valid approval | stop; tell the human to type `/trama-agent:approve spec` |
+| The spec has no valid approval | stop; tell the human to run `uv run --project tools/trama trama approve spec <path>` in their terminal |
 | The spec is approved and has no plan, or the scope changed | invoke `trama-agent:plan` |
-| The plan has no valid approval | stop; tell the human to type `/trama-agent:approve plan` |
+| The plan has no valid approval | stop; tell the human to run `uv run --project tools/trama trama approve plan <path>` in their terminal |
 | A card in Approved or In Progress | invoke `trama-agent:implement <task ID>` |
 | A task branch with commits and no `docs/reviews/<ID>.md` | invoke `trama-agent:review <task ID>` |
 | `docs/reviews/<ID>.md` ends with `VERDICT: blocked — fix before publishing` | invoke `trama-agent:implement <task ID>` to fix the `BLOCKER` rows, then `trama-agent:review <task ID>` again |
@@ -40,7 +40,7 @@ When two rows match, take the earliest stage that is not done. The Hermes skill 
 ## Gates are human
 
 - `approve` is for the human only. Never invoke it, never run `trama approve` and never edit `.trama/approvals/` (RN-509).
-- At a gate, stop and give the exact command to type. Do not go on until the human says the gate is done.
+- At a gate, stop and give the exact command: the human runs it in their own terminal (the session cannot). `/trama-agent:approve <gate>` shows it. Do not go on until the human says it is done.
 - Only this skill and `trama-agent:orchestrate` invoke other skills. Every other skill ends by suggesting the next one.
 
 ## Signs you are skipping Trama

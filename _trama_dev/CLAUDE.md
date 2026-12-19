@@ -25,7 +25,7 @@ The architecture table below is the target. Today the package is flat (`tools/tr
 
 ## Golden rules
 
-1. **The agent never approves** (RN-509). Never create, edit or delete anything in `.trama/approvals/`, and never call `trama approve` from a tool. Approval only happens through `/trama-approve` typed by a human, the human's own terminal, or the label workflow.
+1. **The agent never approves** (RN-509). Never create, edit or delete anything in `.trama/approvals/`, and never call `trama approve` from a tool. Approval only happens through the human's own terminal running `trama approve` (RN-503), or the label workflow. `/trama-agent:approve` only shows the command and the gate's status.
 2. **Files are the memory** (RN-201). Anything one step hands to another goes into a file that passes `trama validate`. Never rely on conversation history.
 3. **Fail closed** (RN-706). A guard that cannot read its input, the branch or the approval blocks; it never allows.
 4. **Every critical rule exists twice** (RN-708): once as a Claude Code hook and once as a portable guard (pre-commit and CI), because other tools have no hooks.
@@ -139,7 +139,7 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 
 1. Read the task row in `_trama_dev/docs/roadmap.md` and the RN it touches.
 2. Start in plan mode (`claude --permission-mode plan`) and show the plan: files, steps, and how each "done when" item will be verified.
-3. From T-14 on, Trama builds itself: plan with `/trama-plan`, and the human approves with `/trama-approve`. Until then, use Claude Code's plan mode.
+3. From T-14 on, Trama builds itself: plan with `/trama-plan`, and the human approves by running `trama approve` in their own terminal (`/trama-agent:approve` shows the command). Until then, use Claude Code's plan mode.
 4. Write the tests first, named by RN.
 5. Run `make check`, update the CHANGELOG, open the PR with goal, how to test and risks.
 

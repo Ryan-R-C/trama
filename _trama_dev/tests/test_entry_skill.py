@@ -85,8 +85,20 @@ def test_rn910_entry_skill_never_invokes_a_gate() -> None:
     }
     assert not invoked & GATE_SKILLS
     # A gate shows up only as the command the human types.
-    assert "`/trama-agent:approve spec`" in text
-    assert "`/trama-agent:approve plan`" in text
+    assert "trama approve spec" in text
+    assert "trama approve plan" in text
+    assert "own terminal" in text
+
+
+def test_rn503_gate_rows_give_the_terminal_command() -> None:
+    rows = [
+        line
+        for line in ENTRY_SKILL.read_text(encoding="utf-8").splitlines()
+        if line.startswith("|") and "valid approval" in line
+    ]
+    assert len(rows) == 2
+    for row, gate in zip(rows, ("spec", "plan"), strict=True):
+        assert f"uv run --project tools/trama trama approve {gate}" in row
 
 
 def test_rn910_skills_the_entry_skill_invokes_are_model_invocable() -> None:
