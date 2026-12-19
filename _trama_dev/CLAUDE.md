@@ -17,6 +17,12 @@ Sources of truth:
 - **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-52 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
 - **Plugin plan:** `_trama_dev/docs/plano-plugin.md`, the plan for shipping Trama as a Claude Code plugin with an entry skill (owner's decision of 18/12/2026, RN-909 to RN-912).
 
+## Where we are
+
+Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of the roadmap (what is merged, what is only a stub, what is next), kept short: under 80 lines. A task is done only when its PR is merged into `main` with CI green; a stub, a branch or a label is not done. Update that file in the same PR that changes the state, and move older entries to `_trama_dev/docs/implementation_status.md`.
+
+The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. The plugin work (T-46, `_trama_dev/docs/plano-plugin.md`) moves them to `skills/` at the repository root; check `progresso.md` for where they are when you start. Do not restructure toward the target outside a roadmap task that says so.
+
 ## Golden rules
 
 1. **The agent never approves** (RN-509). Never create, edit or delete anything in `.trama/approvals/`, and never call `trama approve` from a tool. Approval only happens through the human's own terminal running `trama approve` (RN-503), or the label workflow. `/trama-agent:approve` only shows the command and the gate's status.
@@ -92,18 +98,18 @@ trama/
 
 ## Commands
 
-These are the planned commands; update this section when they exist.
+These commands exist today (checked on 18/12/2026). Add a command here only after it runs.
 
 ```bash
 uv sync --project tools/trama
-make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks, trama validate, trama sync --check
+make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks (never rewrites files; run make gen-schemas after a contract change)
 uv run --project tools/trama pytest _trama_dev/tests -q
 python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
-uv run --project tools/trama trama --help
-uv run --project tools/trama trama validate
-uv run --project tools/trama trama sync --check
-make evals TASK=<id>                         # phase 4 (T-41)
+uv run --project tools/trama trama validate {approval|board|plan|spec} <file>
+uv run --project tools/trama trama --help    # lists the commands that exist; trust it over this file
 ```
+
+Planned, not yet available: `trama sync --check` and `make evals TASK=<id>` (phase 4, T-41).
 
 Always start Claude Code at the repository root: project hooks load from the session's starting folder (RN-711).
 
@@ -116,6 +122,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - **Hook exit codes.** `PreToolUse`: 2 blocks and stderr is the reason. `Stop`: 2 keeps the turn going and stderr is the instruction. Any other failure inside a guard is caught and turned into 2 (RN-706).
 - **Commits.** Conventional Commits. One roadmap task per branch (`t-11-trama-plan`) and per PR. CHANGELOG under "Unreleased".
 - **Dependencies.** A new dependency needs one line in the PR saying why. Hooks get none.
+- **Contracts.** After changing a model in `contracts/`, run `make gen-schemas` and commit the regenerated schemas. `make check` never regenerates them, so stale schemas fail `test_schemas.py`.
 
 ## Current direction: Trama as a Claude Code plugin
 
@@ -153,6 +160,10 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 - Add application code, presets or stack skeletons to the template (RN-103).
 - Put Trama's own docs in the root `docs/`, `AGENTS.md` or `CLAUDE.md` (RN-206).
 - Reuse any text or file from Urdume.
+- Mark a roadmap task done, or give it a label, because a stub, a skeleton or a branch exists. Done means merged with CI green.
+- Start a task whose dependencies in the roadmap are not merged, unless the owner accepts opening it on top of the previous one's branch; then say so in the PR and move its base to `main` once the previous one merges. Never stack two tasks on one branch.
+- Write a skill that only prints a template and call it implemented: a skill is done when its tests cover the behavior its RN describes.
+- Commit while `make check` fails (there is no pre-commit config yet; it comes with T-04).
 
 ## Open questions
 
