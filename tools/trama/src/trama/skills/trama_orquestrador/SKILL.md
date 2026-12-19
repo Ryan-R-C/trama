@@ -2,7 +2,7 @@
 name: trama-orquestrador
 description: Runs the whole Trama pipeline without manual skill triggering. Use when the user asks to run the flow end to end, continue a delivery, or resume after an approval gate. Executes each skill in order, halts at the three human gates, and resumes from recorded state.
 argument-hint: "[briefing path]"
-allowed-tools: Read Write Edit Glob Grep Bash(uv run trama *) Bash(uv run --project tools/trama trama *)
+allowed-tools: Read Write Edit Glob Grep Bash(uv run trama approvals *) Bash(uv run trama validate *) Bash(uv run trama plan *) Bash(uv run trama board *) Bash(uv run trama task *) Bash(uv run trama implement *) Bash(uv run trama review *) Bash(uv run --project tools/trama trama approvals *) Bash(uv run --project tools/trama trama validate *) Bash(uv run --project tools/trama trama plan *) Bash(uv run --project tools/trama trama board *) Bash(uv run --project tools/trama trama task *) Bash(uv run --project tools/trama trama implement *) Bash(uv run --project tools/trama trama review *)
 ---
 
 Run the pipeline from wherever it stopped. Never skip a gate; gates are typed by the human with `uv run trama approve <gate>`.

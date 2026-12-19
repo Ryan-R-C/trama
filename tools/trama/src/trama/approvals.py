@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -18,6 +19,21 @@ from pathlib import Path
 from trama.contracts.approval import Approval, TaskScope
 
 APPROVALS_DIR = Path(".trama") / "approvals"
+
+# RN-509: values of TRAMA_AGENT that do not mark an agent. Anything else
+# (``1``, ``true``, ``yes``...) does. This is a layer that an ordinary agent
+# respects, not the guarantee: an agent controls its own environment, and the
+# guarantee comes from RN-507 (approval recorded by a GitHub event).
+_AGENT_OFF_VALUES = {"", "0", "false", "no", "off"}
+
+
+class AgentApprovalError(PermissionError):
+    """RN-509: an agent tried to record an approval."""
+
+
+def agent_marker_set() -> bool:
+    """True when TRAMA_AGENT marks the current process as an agent."""
+    return os.environ.get("TRAMA_AGENT", "").strip().lower() not in _AGENT_OFF_VALUES
 
 
 def _approve_home_directory(root: Path) -> Path:
@@ -106,7 +122,12 @@ def record_approval(
     """Record a new approval calculating the current document hash.
 
     For plan (T-14), records task and scope files in the approval file.
+    Refuses when TRAMA_AGENT marks the caller as an agent (RN-509).
     """
+    if agent_marker_set():
+        raise AgentApprovalError(
+            "Approval denied: TRAMA_AGENT is set, and agents never approve (RN-509)."
+        )
 
     doc_path = root / document
     timestamp = at or _dt.datetime.now(_dt.UTC).astimezone().isoformat(
