@@ -535,13 +535,26 @@ def review_show(task_id, root):
 # skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
 # `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
 # respects, not the guarantee, which comes from RN-507.
-_APPROVAL_MARKERS = ("aprov", "approv")
+# Whole segments of a skill name, so a future name that only contains the
+# letters (``trama-aprovisionar``) is not refused.
+_APPROVAL_SEGMENTS = frozenset(
+    {"aprovar", "aprovacao", "aprovação", "approve", "approval"}
+)
 
 
 def _is_approval_skill(skill_name: str) -> bool:
-    """True when any skill in the list names an approval skill."""
+    """True when any skill in the list names an approval skill.
+
+    The list is split on commas and spaces, and each item on ``-``, ``:``
+    and ``/`` (``/trama-agent:approve``); the skill is refused when any
+    segment is an approval word.
+    """
     items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
-    return any(marker in item for item in items for marker in _APPROVAL_MARKERS)
+    return any(
+        segment in _APPROVAL_SEGMENTS
+        for item in items
+        for segment in re.split(r"[-:/]", item)
+    )
 
 
 def _refuse_approval_skill(command: str, skill_name: str) -> None:
