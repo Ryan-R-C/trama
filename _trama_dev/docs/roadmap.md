@@ -468,10 +468,10 @@ A fase 2 transforma a Trama num repositório base que serve aos dois começos: u
 | ID | Tarefa | Arquivos | Pronto quando |
 | --- | --- | --- | --- |
 | T-28 | Repositório base como template | configuração do repositório no GitHub, `README.md`, `_trama_dev/`, `tools/trama/novo.py` | "Use this template" (ou `gh repo create meu-app --template <você>/trama`) seguido de `/trama-iniciar` gera o scaffold do produto, sem os arquivos de desenvolvimento da Trama, e cria o repositório público do app em app/ |
-| T-29 | Pastas por ferramenta | `.agents/skills/`, links em `.claude/skills/`, `.trama/targets.toml`, `trama sync` | Claude Code, Codex e Copilot listam as mesmas skills; sem suporte a links, `trama sync` copia e o CI recusa cópias divergentes |
+| T-29 | Pastas por ferramenta | `.agents/skills/` gerada a partir de `skills/` do plugin, `.trama/targets.toml`, `trama sync` | Codex e Copilot listam as mesmas skills que o plugin mostra no Claude Code; sem suporte a links, `trama sync` copia e o CI recusa cópias divergentes |
 | T-30 | Skill trama-adotar e `trama adotar` | `.agents/skills/trama-adotar/`, `tools/trama/adotar.py` | Para um repositório existente, `--dry-run` mostra o scaffold que seria criado; sem a flag, cria o scaffold com o repositório em `app/` e só abre no app um PR com o job de CI |
 | T-31 | Guardas portáteis e `trama doctor` | `trama scope check --staged` no pre-commit e no CI, `tools/trama/doctor.py` | Commit fora do escopo falha em qualquer ferramenta; o `doctor` aponta o que falta |
-| T-32 | Atualização a partir do base | `trama atualizar --versao <tag>` | Projeto derivado recebe skills e hooks de uma tag nova, com diff antes; arquivo editado localmente nunca é sobrescrito sem confirmação |
+| T-32 | Atualização a partir do base | `trama update --version <tag>` | Projeto derivado recebe os templates e a configuração de uma tag nova, com diff antes; skills, subagentes e hooks vêm do plugin (RN-905); arquivo editado localmente nunca é sobrescrito sem confirmação |
 | T-33 | Teste de aceite duplo | `_trama_dev/evals/adocao.md`, `_trama_dev/evals/portabilidade.md` | Portão 2: o piloto de projeto existente passa 3 tarefas pelo fluxo, e uma tarefa do Quadro Vivo fica verde no Codex e no Claude Code |
 
 **Produto novo (T-28)**
@@ -506,11 +506,11 @@ Os hooks guarda-segredos e formatar ficam ligados desde o primeiro dia. Depois d
 **Pastas por ferramenta (T-29)**
 
 - Conferido em 9 de dezembro de 2026: o Codex lê `.agents/skills/` e segue links simbólicos; o Copilot lê `.github/skills/`, `.claude/skills/` ou `.agents/skills/`; o Claude Code lê `.claude/skills/`.
-- Fonte única em `.agents/skills/`; em `.claude/skills/`, um link por skill. Teste no começo da tarefa se o Claude Code e o Agent SDK carregam skills por link; se não, `trama sync` passa a copiar e o CI confere que as cópias batem.
+- Fonte única em `skills/` do plugin (RN-901, mudada em 18/12/2026). O Claude Code lê as skills pelo plugin. `trama sync` gera `.agents/skills/` para o Codex e o Copilot, por link ou por cópia, e o CI confere que as cópias batem.
 - O frontmatter mantém os campos extras do Claude Code (`disable-model-invocation`, `context`, `agent`). O Claude Code ignora campos que não conhece; a T-33 confirma que Codex e Copilot também carregam as skills com eles. Se alguma ferramenta recusar, o `trama sync` gera para a pasta dela cópias só com os seis campos do padrão.
 - O Copilot lê as duas pastas; a T-33 registra se ele mostra skills duplicadas e escolhe a combinação de pastas que evita isso.
 
-**Atualização (T-32):** `trama atualizar` baixa as skills, hooks e templates de uma tag do repositório base, compara com o projeto e aplica só o que você confirmar. O `.trama/config.toml` guarda a versão instalada.
+**Atualização (T-32):** `trama update` baixa os templates e a configuração de uma tag do repositório base (skills, subagentes e hooks vêm do plugin, RN-905), compara com o projeto e aplica só o que você confirmar. O `.trama/config.toml` guarda a versão instalada.
 
 **Piloto do modo projeto existente:** um repositório seu sem IA, de preferência o `react_sales_app`, que junta este teste com a ideia de "refatoração em público" do seu brainstorm.
 
@@ -625,7 +625,7 @@ A fase 4 transforma o projeto em prova pública: um painel que mostra o fluxo, u
 | T-42 | Benchmark público | `evals/resultados/`, `docs/benchmark.md` | 3 domínios × 3 execuções, com e sem a Trama, tabela publicada com o método |
 | T-43 | Documentação e README bilíngue | `README.md`, `README.en.md`, `docs/guia-15-minutos.md`, GIF da demo | Alguém de fora instala e aprova o primeiro plano seguindo só o guia |
 | T-44 | Lançamento 1.0 | tag, release, template no GitHub | Portão 4: o template no GitHub e o `trama adotar` funcionam a partir da tag |
-| T-45 | Retro e backlog 1.1 | `docs/retro-1.0.md`, cartões novos | Backlog priorizado com o que o benchmark e os pilotos mostraram, incluindo plugin do Claude Code e novos presets |
+| T-45 | Retro e backlog 1.1 | `docs/retro-1.0.md`, cartões novos | Backlog priorizado com o que o benchmark e os pilotos mostraram, incluindo novos presets |
 
 **Harness de evals (T-41)**
 
@@ -650,6 +650,20 @@ A fase 4 transforma o projeto em prova pública: um painel que mostra o fluxo, u
 - [ ] Artigo técnico em inglês (dev.to ou Medium) com arquitetura, contratos, hooks e resultados.
 - [ ] Repositórios fixados no seu GitHub trocados: Trama, quadro-vivo-api e o benchmark.
 - [ ] Crédito ao Urdume e ao Curso em Vídeo como inspiração no README.
+
+## Plugin do Claude Code com skill de entrada (decisão de 18/12/2026)
+
+O dono decidiu em 18/12 que a Trama entra na 1.0 como plugin do Claude Code: o dev instala uma vez e a skill de entrada `using-trama` chama as outras skills conforme o pedido (RN-909 a RN-912). O plano completo, com a tabela de roteamento, o mapa de chamadas, os testes e os riscos, está em `_trama_dev/docs/plano-plugin.md`. Estas tarefas vêm antes da T-29 (sincronização), que passa a gerar `.agents/skills/` a partir de `skills/`, e da T-32 (atualização), que passa a cuidar só dos templates.
+
+| ID | Tarefa | Arquivos | Pronto quando |
+| --- | --- | --- | --- |
+| T-46 | Esqueleto do plugin | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/<nome>/` com as 10 skills de hoje renomeadas, incluindo `agent`, `_trama_dev/tests/test_plugin_layout.py` | `claude plugin validate .` passa; instalar de uma cópia local lista as skills `trama-agent:*`; nome igual à pasta, descrição abaixo de 1.024 caracteres e skill abaixo de 20.000 bytes testados no `make check` |
+| T-47 | Skill de entrada e início de sessão | `skills/using-trama/SKILL.md`, `hooks/hooks.json`, `hooks/session-start` | Na raiz do projeto, a sessão começa com `using-trama` no contexto; numa subpasta, no repositório base (`_trama_dev/`), fora de projeto e com falha de leitura, a linha de cada caso (RN-911); o hook imprime JSON válido em todos e tenta `python3`, depois `python`, depois `py -3`; a versão do plugin subiu; a tabela de roteamento cita só skills que existem e nenhuma skill só-humana |
+| T-48 | Hooks e subagentes no plugin | `hooks/`, `agents/`, `.claude/settings.json` do template só com permissões | Os testes de hook de hoje passam a partir do plugin; cada guarda sai com 0 fora de um projeto Trama; nenhum guarda roda duas vezes |
+| T-49 | CLI instalável | `trama --version`, conferência de versão no `hooks/session-start`, `allowed-tools` das skills com `trama …` | Num projeto sem `tools/trama/`, `/trama-agent:plan` roda até o fim com o CLI instalado por `uv tool install` |
+| T-50 | Instalação de time | `trama init`, `trama adopt`, `README.md` | Clonar um scaffold e confiar na pasta oferece o plugin sem comando nenhum |
+| T-51 | Testes de roteamento | `_trama_dev/evals/roteamento/`, script com `claude -p` | Pelo menos um prompt por linha da tabela de roteamento; 90% chamam a skill certa e nenhum chama `approve` ou `publish` |
+| T-52 | Piloto e versão | tag `v0.2.0`, `_trama_dev/evals/piloto-plugin.md` | Dois devs usam o plugin por uma semana e o relato diz o que a skill de entrada errou e o que foi corrigido |
 
 ## Riscos e como reduzi-los
 
