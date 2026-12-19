@@ -344,6 +344,24 @@ init = init_cmd
 # --- T-21: task -----------------------------------------------------------
 
 
+def _load_plan(plan_path):
+    """Read a plan in the T-06 format (.md with frontmatter) or plain JSON/YAML.
+
+    Exits 1 with a message when the file is not a valid plan.
+    """
+    import yaml
+    from pydantic import ValidationError
+
+    from trama.cli_helpers import load_plan_document
+    from trama.contracts.plan import Plan
+
+    try:
+        return Plan.model_validate(load_plan_document(Path(plan_path)))
+    except (ValidationError, ValueError, yaml.YAMLError) as exc:
+        click.echo(f"❌ Invalid plan {plan_path}: {exc}", err=True)
+        sys.exit(1)
+
+
 @main.group("task")
 def task_cmd():
     """Show and manage task status (T-21)."""
@@ -361,12 +379,9 @@ def task_cmd():
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_show(task_id, plan_path, board_path):
     """Show the status of a task by ID."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
     result = show_task_status(
         task_id, plan, board_file if board_file.exists() else None
@@ -393,12 +408,9 @@ def task_show(task_id, plan_path, board_path):
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_list(plan_path, board_path):
     """List all tasks in a plan with their status."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
 
     for task in plan.tasks:
@@ -429,17 +441,10 @@ def implement_cmd():
 @click.option("--project-root", "root", default=".", type=click.Path())
 def implement_task_cmd(task_id, plan_path, root):
     """Implement a single task by ID."""
-    import json
-
     from trama.implementar import implement_task
 
-    plan_path = Path(plan_path)
     project_root = Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
+    plan = _load_plan(plan_path)
     task = next((t for t in plan.tasks if t.id == task_id), None)
 
     if not task:
@@ -466,17 +471,9 @@ def implement_task_cmd(task_id, plan_path, root):
 @click.option("--project-root", "root", default=".", type=click.Path())
 def implement_status(plan_path, root):
     """Show implementation status of all tasks in a plan."""
-    import json
-
     from trama.implementar import show_task_status
 
-    plan_path = Path(plan_path)
-    Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
+    plan = _load_plan(plan_path)
 
     click.echo(f"Implementation status for plan: {plan.title}")
     click.echo("=" * 50)
