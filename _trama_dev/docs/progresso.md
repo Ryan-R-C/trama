@@ -22,7 +22,7 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 | T-02 Regras para agentes   | Feito   | PR 2                                                                                                                                                                                                  |
 | T-03 Permissões e sandbox  | Parcial | PR 3 mesclado; o teste manual (push pede confirmação, `.env` negado, `/sandbox` ativo) nunca foi registrado                                                                                           |
 | T-04 Checagens locais      | Parcial | A versão revisada (commit `800dad9`, branch `fase-0-progresso`) nunca foi mesclada. A `main` tem outro `Makefile`, sem `.pre-commit-config.yaml` e sem `pre-commit` nas dependências |
-| T-05 CI e proteção da main | Parcial | `check.yml` existe e é exigido pela proteção da `main` desde 18/12, mas repete os comandos em vez de chamar `make check`                                                                    |
+| T-05 CI e proteção da main | Feito   | PR 31: `check.yml` chama `make check`, o gitleaks do CI vê o histórico todo, e a proteção da `main` exige o check `check` desde 18/12 |
 
 ## Fase 1 · Núcleo (T-06 a T-19)
 
