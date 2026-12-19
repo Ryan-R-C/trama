@@ -120,6 +120,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - **Hook exit codes.** `PreToolUse`: 2 blocks and stderr is the reason. `Stop`: 2 keeps the turn going and stderr is the instruction. Any other failure inside a guard is caught and turned into 2 (RN-706).
 - **Commits.** Conventional Commits. One roadmap task per branch (`t-11-trama-plan`) and per PR. CHANGELOG under "Unreleased".
 - **Dependencies.** A new dependency needs one line in the PR saying why. Hooks get none.
+- **Contracts.** After changing a model in `contracts/`, run `make gen-schemas` and commit the regenerated schemas. `make check` never regenerates them, so stale schemas fail `test_schemas.py`.
 
 ## How to work a roadmap task
 
