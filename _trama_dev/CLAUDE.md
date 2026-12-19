@@ -20,7 +20,7 @@ Sources of truth:
 
 Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of the roadmap (what is merged, what is only a stub, what is next), kept short: under 80 lines. A task is done only when its PR is merged into `main` with CI green; a stub, a branch or a label is not done. Update that file in the same PR that changes the state, and move older entries to `_trama_dev/docs/implementation_status.md`.
 
-The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. Do not restructure toward the target outside a roadmap task that says so.
+The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. The plugin work (T-46, `_trama_dev/docs/plano-plugin.md`) moves them to `skills/` at the repository root; check `progresso.md` for where they are when you start. Do not restructure toward the target outside a roadmap task that says so.
 
 ## Golden rules
 
@@ -147,7 +147,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - Put Trama's own docs in the root `docs/`, `AGENTS.md` or `CLAUDE.md` (RN-206).
 - Reuse any text or file from Urdume.
 - Mark a roadmap task done, or give it a label, because a stub, a skeleton or a branch exists. Done means merged with CI green.
-- Start a task whose dependencies in the roadmap are not merged, or stack two tasks on one branch.
+- Start a task whose dependencies in the roadmap are not merged, unless the owner accepts opening it on top of the previous one's branch; then say so in the PR and move its base to `main` once the previous one merges. Never stack two tasks on one branch.
 - Write a skill that only prints a template and call it implemented: a skill is done when its tests cover the behavior its RN describes.
 - Commit while `make check` fails (there is no pre-commit config yet; it comes with T-04).
 
