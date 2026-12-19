@@ -10,6 +10,6 @@ allowed-tools: Read Write Grep Glob Bash(uv run trama board *) Bash(uv run trama
 3. Ask in blocks of up to 4 questions, with the recommendation as the first option: problem, audience, objectives in order, deadline, constraints.
 4. Write `docs/spec/01-objectives.md` from the `templates/objectives.md` template.
 5. List the open questions at the end of the file.
-6. Move the card to the Spec column with `uv run trama board move <card> Spec`.
+6. Move the card to the Spec column with `uv run --project tools/trama trama board move <card> Spec`.
 
 Without a human in the session (server): do not ask — record the assumption marked as "Default — review" and continue.
