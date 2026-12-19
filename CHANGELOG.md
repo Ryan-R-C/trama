@@ -5,10 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
+
 ### Fixed
 
 - RN-509: agents started by `trama agent spawn`, `multi` and `worktree` now really run with `TRAMA_AGENT=1` (the variable was set but never passed to Hermes), and never receive an approval skill, whatever its spelling (`trama-aprovar`, `trama_aprovar`, `approve`, `trama-agent:approve`, or inside a comma-separated list), refused when any segment of the name (split on `-`, `:`, `/` and `.`) starts with `aprov` or `approv`, so variants such as `trama-approver` or `trama.approve` are refused too, and only `trama-aprovisionar`, a known other name, reaches the agent; `trama agent skills` no longer offers it. `trama approve` and `record_approval()` refuse when `TRAMA_AGENT` is set to anything but empty, `0`, `false`, `no` or `off`. Skills other than `trama-aprovar` no longer pre-allow `uv run trama *`, which included `trama approve`. This is a layer that an ordinary agent respects, not a guarantee: an agent controls its own environment and can still unset the variable or write an approval file by hand. The guarantee comes from RN-507 (approval recorded by a GitHub event), which is still pending.
 - RN-706: `trama review run` reads the diff from the app's own git in `app/` (RN-102) instead of the scaffold, which ignores that folder and always gave an empty diff and an "approved" verdict. An empty or unreadable diff, or a branch of another task, now fails without writing a report. Uncommitted changes are not reviewed, and the error says to commit them on the task branch.
+- The CI runs `make check` instead of repeating its commands, and gitleaks there scans the whole history instead of the last commit; it runs on every pull request, whatever its base, so stacked PRs are checked too; `make check` no longer regenerates the schemas, so stale ones fail the check (T-05).
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.
 
 ### Added
