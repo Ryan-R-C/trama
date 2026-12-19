@@ -18,8 +18,6 @@ How every command and skill relates, in delivery order. Nothing becomes code bef
 | **Gate 3** | — | `trama approve pr` | `.trama/approvals/pr.json` | **human** |
 | 8. Merge | — | `gh pr merge` (human) | — | — |
 
-\* commands marked with an asterisk land with open PRs #7–#13 and are not on `main` yet.
-
 ## Flow diagram
 
 ```mermaid
@@ -43,7 +41,7 @@ Three mechanisms, in order of autonomy:
 
 1. **`trama-orquestrador` skill** — one trigger runs the whole chain: it invokes each skill in order, checks approval state with `trama approvals status`, and halts at each of the three gates. After the human runs `trama approve <gate>`, the next trigger resumes from where it stopped.
 2. **`trama init --briefing <file>`** — creates a greenfield scaffold: copies the briefing unchanged to `docs/spec/00-briefing.md` and creates the board. The spec and the plan then come from `trama-entrevista`, `trama-regras` and `trama-plano`.
-3. **`trama agent multi --skill trama-<name>`** *(after PRs #7/#12)* — spawns parallel Hermes agents loaded with one skill for bulk work (e.g., implementing several independent tasks at once); `trama agent wait` blocks until they finish.
+3. **`trama agent multi --skill trama-<name>`** — spawns parallel Hermes agents loaded with one skill for bulk work (e.g., implementing several independent tasks at once); `trama agent wait` blocks until they finish.
 
 By design the pipeline is not fully hands-off: the three gates exist so a human types every approval (RN-503). Everything between gates is autonomous.
 
@@ -62,13 +60,8 @@ Available on `main` today:
 | `trama board` | Kanban board — only moves through here |
 | `trama validate` | Validate a spec, approval, board or plan document |
 | `trama gen-schemas` | Regenerate JSON Schemas of the contracts |
+| `trama task show/list` | Inspect tasks and their status |
+| `trama implement status` | Status of every task in a plan |
+| `trama agent skills/spawn/multi/worktree/wait` | Spawn and manage Hermes agents |
 
-Landing with open PRs:
-
-| Command | PR | Purpose |
-|---|---|---|
-| `trama task show/list` | #8, #9 | Inspect tasks and their status |
-| `trama implement status` | #8 | Status of every task in a plan |
-| `trama review diff/check/show` | #11 | Diff to review / publish gate / report |
-| `trama agent skills/spawn/multi/worktree/wait` | #7, #12 | Spawn and manage Hermes agents |
-| `trama project create/assign/files/list/add-files/generalize` | #9 | Partition chats and files into projects |
+Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `uv run --project tools/trama trama --help` lists what exists on your branch.

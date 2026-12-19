@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- `trama project` and its module, skill and sample data: the command group is not in the specification, had no tests, read Hermes conversation databases from fixed Windows paths, and `generalize` moved every chat to "Geral". Owner decision of 18/12.
+
+### Fixed
+
+- `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
 - The code of a task and its review are now written by the `trama-implementar` and `trama-revisar` skills, as the roadmap asks (T-22, T-23), instead of Python stand-ins. `trama-implementar` writes the rule-named tests first and stops at files outside the task (RN-602, RN-604); `trama-revisar` runs the architecture and security reviewer subagents in parallel with a new `checklist.md` and consolidates `docs/reviews/<ID>.md` with a final `VERDICT` line (RN-606, RN-607).
