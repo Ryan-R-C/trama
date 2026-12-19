@@ -312,26 +312,23 @@ def board_add(title, plan, board_path):
 
 @main.command()
 @click.option("--briefing", required=True, help="Path to briefing markdown file")
-@click.option("--name", default="MyApplication", help="Project name")
 @click.option("--dest", default="src/my_app", help="Output directory")
-def init_cmd(briefing, name, dest):
+def init_cmd(briefing, dest):
     """Create a product scaffold from a briefing.
 
     Flow:
     1. Copy the briefing, unchanged, to docs/spec/00-briefing.md
-    2. Generate the fastapi-mvc skeleton
-    3. Create the Kanban board
+    2. Create the Kanban board
 
     The spec comes from the trama-entrevista and trama-regras skills, and
     the plan from trama-plano; nothing here invents objectives or rules.
     """
     from trama.init_project import init_project
 
-    result = init_project(Path(dest), Path(briefing).resolve(), name)
+    result = init_project(Path(dest), Path(briefing).resolve())
     click.echo(f"✅ project created in: {dest}")
     click.echo(f"   briefing: {result.briefing_path}")
     click.echo(f"   board: {result.board_path}")
-    click.echo(f"   {len(result.files)} files created")
     click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
     click.echo("  /trama-entrevista, then /trama-regras and /trama-plano")
