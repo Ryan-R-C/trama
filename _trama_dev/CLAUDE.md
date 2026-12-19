@@ -100,7 +100,7 @@ These commands exist today (checked on 18/12/2026). Add a command here only afte
 
 ```bash
 uv sync --project tools/trama
-make check                                   # gen-schemas, ruff, format check, mypy, pytest, lint-imports, gitleaks
+make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks (never rewrites files; run make gen-schemas after a contract change)
 uv run --project tools/trama pytest _trama_dev/tests -q
 python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
 uv run --project tools/trama trama validate {approval|board|plan|spec} <file>
