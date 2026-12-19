@@ -315,26 +315,26 @@ def board_add(title, plan, board_path):
 @click.option("--name", default="MyApplication", help="Project name")
 @click.option("--dest", default="src/my_app", help="Output directory")
 def init_cmd(briefing, name, dest):
-    """Generate complete project skeleton from a briefing.
+    """Create a product scaffold from a briefing.
 
     Flow:
-    1. Validate briefing
-    2. Generate spec from briefing
-    3. Generate plan from spec
-    4. Generate fastapi-mvc skeleton
-    5. Create Kanban board structure
+    1. Copy the briefing, unchanged, to docs/spec/00-briefing.md
+    2. Generate the fastapi-mvc skeleton
+    3. Create the Kanban board
+
+    The spec comes from the trama-entrevista and trama-regras skills, and
+    the plan from trama-plano; nothing here invents objectives or rules.
     """
     from trama.init_project import init_project
 
     result = init_project(Path(dest), Path(briefing).resolve(), name)
     click.echo(f"✅ project created in: {dest}")
-    click.echo(f"   plan: {result.plan_path}")
+    click.echo(f"   briefing: {result.briefing_path}")
     click.echo(f"   board: {result.board_path}")
     click.echo(f"   {len(result.files)} files created")
     click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
-    click.echo("  $ uv sync")
-    click.echo("  $ make check")
+    click.echo("  /trama-entrevista, then /trama-regras and /trama-plano")
 
 
 # Keep alias for compatibility
@@ -342,6 +342,24 @@ init = init_cmd
 
 
 # --- T-21: task -----------------------------------------------------------
+
+
+def _load_plan(plan_path):
+    """Read a plan in the T-06 format (.md with frontmatter) or plain JSON/YAML.
+
+    Exits 1 with a message when the file is not a valid plan.
+    """
+    import yaml
+    from pydantic import ValidationError
+
+    from trama.cli_helpers import load_plan_document
+    from trama.contracts.plan import Plan
+
+    try:
+        return Plan.model_validate(load_plan_document(Path(plan_path)))
+    except (ValidationError, ValueError, yaml.YAMLError) as exc:
+        click.echo(f"❌ Invalid plan {plan_path}: {exc}", err=True)
+        sys.exit(1)
 
 
 @main.group("task")
@@ -361,12 +379,9 @@ def task_cmd():
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_show(task_id, plan_path, board_path):
     """Show the status of a task by ID."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
     result = show_task_status(
         task_id, plan, board_file if board_file.exists() else None
@@ -380,6 +395,10 @@ def task_show(task_id, plan_path, board_path):
     click.echo(f"  Layer: {result['layer']}")
     click.echo(f"  Status: {result['status']}")
     click.echo(f"  Files: {', '.join(result['files'])}")
+    if result.get("acceptance"):
+        click.echo(f"  Acceptance: {'; '.join(result['acceptance'])}")
+    if result.get("tests"):
+        click.echo(f"  Tests: {', '.join(result['tests'])}")
 
 
 @task_cmd.command("list")
@@ -393,12 +412,9 @@ def task_show(task_id, plan_path, board_path):
 @click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
 def task_list(plan_path, board_path):
     """List all tasks in a plan with their status."""
-    import json
-
-    from trama.contracts.plan import Plan
     from trama.implementar import show_task_status
 
-    plan = Plan.model_validate(json.loads(Path(plan_path).read_text()))
+    plan = _load_plan(plan_path)
     board_file = Path(board_path)
 
     for task in plan.tasks:
@@ -414,45 +430,10 @@ def task_list(plan_path, board_path):
 
 @main.group("implement")
 def implement_cmd():
-    """Implement tasks from the plan (T-22)."""
+    """Implementation status of the plan's tasks (T-22).
 
-
-@implement_cmd.command("task")
-@click.argument("task_id")
-@click.option(
-    "--plan",
-    "plan_path",
-    required=True,
-    type=click.Path(exists=True),
-    help="Path to plan file",
-)
-@click.option("--project-root", "root", default=".", type=click.Path())
-def implement_task_cmd(task_id, plan_path, root):
-    """Implement a single task by ID."""
-    import json
-
-    from trama.implementar import implement_task
-
-    plan_path = Path(plan_path)
-    project_root = Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
-    task = next((t for t in plan.tasks if t.id == task_id), None)
-
-    if not task:
-        click.echo(f"❌ Task {task_id} not found in plan", err=True)
-        sys.exit(1)
-
-    created = implement_task(task, project_root)
-    if created:
-        click.echo(f"✅ {task_id} implemented:")
-        for f in created:
-            click.echo(f"   - {f}")
-    else:
-        click.echo(f"✅ {task_id} already implemented (files already exist)")
+    The code itself is written by the trama-implementar skill, tests first.
+    """
 
 
 @implement_cmd.command("status")
@@ -466,17 +447,9 @@ def implement_task_cmd(task_id, plan_path, root):
 @click.option("--project-root", "root", default=".", type=click.Path())
 def implement_status(plan_path, root):
     """Show implementation status of all tasks in a plan."""
-    import json
-
     from trama.implementar import show_task_status
 
-    plan_path = Path(plan_path)
-    Path(root)
-
-    plan_json = json.loads(plan_path.read_text())
-    from trama.contracts.plan import Plan
-
-    plan = Plan(**plan_json)
+    plan = _load_plan(plan_path)
 
     click.echo(f"Implementation status for plan: {plan.title}")
     click.echo("=" * 50)
@@ -501,15 +474,32 @@ def review_cmd():
     """Code review for task branches (T-23)."""
 
 
-@review_cmd.command("run")
+@review_cmd.command("diff")
 @click.argument("task_id")
-@click.option("--root", "root", default=".", type=click.Path(), help="Repository root")
-def review_run(task_id, root):
-    """Run review on task branch and write report to docs/reviews/<ID>.md."""
-    from trama.revisar import review_task
+@click.option("--root", "root", default=".", type=click.Path(), help="Scaffold root")
+def review_diff_cmd(task_id, root):
+    """Print the diff of the task's branch for the reviewers (RN-606, RN-706)."""
+    from trama.revisar import ReviewInputError, task_diff
 
-    report_path = review_task(task_id, Path(root))
-    click.echo(f"✅ review complete: {report_path}")
+    try:
+        click.echo(task_diff(task_id, Path(root)), nl=False)
+    except ReviewInputError as exc:
+        click.echo(f"❌ {exc}. Nothing to review.", err=True)
+        sys.exit(1)
+
+
+@review_cmd.command("check")
+@click.argument("task_id")
+@click.option("--root", "root", default=".", type=click.Path(), help="Scaffold root")
+def review_check(task_id, root):
+    """Exit 0 only if docs/reviews/<ID>.md approves the task with no open block."""
+    from trama.revisar import review_verdict
+
+    ok, reason = review_verdict(task_id, Path(root))
+    if not ok:
+        click.echo(f"❌ {task_id} cannot be published: {reason}", err=True)
+        sys.exit(1)
+    click.echo(f"✅ {task_id}: {reason}")
 
 
 @review_cmd.command("show")
@@ -522,7 +512,7 @@ def review_show(task_id, root):
 
     if not report_path.exists():
         click.echo(f"❌ No review found for {task_id}", err=True)
-        click.echo(f"   Run: trama review run {task_id}", err=True)
+        click.echo(f"   Run the trama-revisar skill for {task_id}", err=True)
         sys.exit(1)
 
     content = report_path.read_text(encoding="utf-8")
@@ -786,7 +776,7 @@ def agent_skills():
         ("trama-plano", "Task plan creation from spec (T-11)"),
         ("trama-quadro", "Kanban board management (T-13)"),
         ("trama-revisar", "Code review with security checklist (T-23)"),
-        ("trama-implementar", "Task implementation scaffolds"),
+        ("trama-implementar", "Implement one task, tests first (T-22)"),
         ("trama-agente", "Agent orchestration & workflow"),
     ]
 

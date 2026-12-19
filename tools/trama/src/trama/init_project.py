@@ -1,44 +1,47 @@
 """T-21: ``trama init`` as a module (engine reused by CLI).
 
-``init_project`` is the engine for ``trama init``: extracts spec from
-briefing, generates plan (``docs/plans/NNN-slug.md`` with frontmatter and
-spec hash), writes fastapi-mvc skeleton (T-20) and initializes board
-in ``.trama/board.json``. Idempotent: running again skips plan number
-and reuses existing board.
+``init_project`` creates the product scaffold: it copies the briefing,
+unchanged, to ``docs/spec/00-briefing.md`` (the interview reads it and
+fills the gaps), writes the fastapi-mvc skeleton (T-20) and initializes
+the board in ``.trama/board.json``.
+
+It does not derive objectives, rules or a plan from the briefing: those
+come from the ``trama-entrevista``, ``trama-regras`` and ``trama-plano``
+skills, which ask the human what the briefing leaves open.
 """
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from trama.board import init_board
-from trama.contracts.spec import Spec
-from trama.plans import create_plan, write_plan_file
 from trama.skills.trama_arquitetura import generate_skeleton
-from trama.skills.trama_entrevista import extract_spec_from_briefing
 
 
 @dataclass(frozen=True)
 class InitResult:
     """Summary of what ``init_project`` created."""
 
-    spec: Spec
-    plan_path: Path
+    briefing_path: Path
     board_path: Path
     files: tuple[str, ...]
 
 
 def init_project(dest: Path, briefing_path: Path, name: str) -> InitResult:
-    """Generate complete project in ``dest`` from briefing."""
+    """Create the scaffold in ``dest`` from the briefing file."""
     dest = Path(dest)
-    spec = extract_spec_from_briefing(Path(briefing_path), name)
+    source = Path(briefing_path)
+    if not source.is_file():
+        raise FileNotFoundError(f"Briefing not found: {source}")
 
-    plans_dir = dest / "docs" / "plans"
-    plan = create_plan(spec, plans_dir, title=name)
-    plan_path = write_plan_file(plan, plans_dir)
+    target_briefing = dest / "docs" / "spec" / "00-briefing.md"
+    if not target_briefing.exists():
+        target_briefing.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target_briefing)
 
-    files = generate_skeleton(spec, name)
+    files = generate_skeleton(name)
     for rel, content in files.items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -48,8 +51,7 @@ def init_project(dest: Path, briefing_path: Path, name: str) -> InitResult:
     init_board(board_path)
 
     return InitResult(
-        spec=spec,
-        plan_path=plan_path,
+        briefing_path=target_briefing,
         board_path=board_path,
         files=tuple(sorted(files)),
     )

@@ -22,9 +22,9 @@ disallowedTools: Edit, Write
 
 ## Saida
 Relatorio em `docs/reviews/<ID>-arquitetura.md` com tres niveis:
-- **BLOQUEIA** — viola RN, MVC, ADR ou contrato de camadas (impede publicacao)
-- **CORRIGIR** — bug provavel, logica incorreta, edge case nao tratado
-- **SUGESTAO** — melhoria de design, padronizacao, refatoracao futura
+- **BLOCKER** — viola RN, MVC, ADR ou contrato de camadas (impede publicacao)
+- **FIX** — bug provavel, logica incorreta, edge case nao tratado
+- **SUGGESTION** — melhoria de design, padronizacao, refatoracao futura
 
 ## Checklist de Arquitetura
 1. **Camadas MVC** — controller nao acessa banco direto; service nao importa FastAPI; repository nao tem regra de negocio; model so tem tabela/relacoes
@@ -49,15 +49,15 @@ Relatorio em `docs/reviews/<ID>-arquitetura.md` com tres niveis:
 ```markdown
 # Revisao de Arquitetura - T-003-2
 
-## BLOQUEIA
+## BLOCKER
 - app/services/card_service.py:45 — Service importa `fastapi.HTTPException` (violacao MVC: service nao deve conhecer framework web)
 - app/controllers/card_controller.py:12 — Controller faz query SQL direta (deve chamar repository)
 
-## CORRIGIR
+## FIX
 - tests/services/test_card_service.py:78 — Teste nao verifica mensagem de erro da RN-07
 - app/models/column.py:22 — Falta constraint `CheckConstraint(limit >= 1)` no model
 
-## SUGESTAO
+## SUGGESTION
 - app/services/card_service.py — Extrair validacao de limite para funcao privada `_validar_limite`
 - docs/plans/003-limite-coluna.md — Adicionar tarefa de migracao para colunas existentes
 ```

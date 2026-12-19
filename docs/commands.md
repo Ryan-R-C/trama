@@ -12,8 +12,8 @@ How every command and skill relates, in delivery order. The skills come from the
 | **Gate 1** | — | `trama approve spec` | `.trama/approvals/spec.json` | **human** |
 | 4. Plan | `trama-agent:plan` | `trama plan`, `trama board` | `docs/plans/*.md`, `.trama/board.json` | — |
 | **Gate 2** | — | `trama approve plan` | `.trama/approvals/plan.json` | **human** |
-| 5. Implement | `trama-agent:implement` | `trama implement <task>`, `trama task list` * | app code, one branch per task | — |
-| 6. Review | `trama-agent:review` | `trama review run <task>`, `trama review show <task>` * | `docs/reviews/<task>.md` | — |
+| 5. Implement | `trama-agent:implement` | `trama task show`, `trama board move` | app code, one branch per task, tests first | — |
+| 6. Review | `trama-agent:review` | `trama review diff <task>`, `trama review check <task>` | `docs/reviews/<task>.md` | — |
 | 7. Publish | — | `gh pr create` | pull request | — |
 | **Gate 3** | — | `trama approve pr` | `.trama/approvals/pr.json` | **human** |
 | 8. Merge | — | `gh pr merge` (human) | — | — |
@@ -31,7 +31,7 @@ flowchart TD
     G1 --> P[trama-agent:plan + trama board]
     P --> G2{{Gate 2: trama approve plan}}
     G2 --> IMP[trama-agent:implement<br/>one branch per task]
-    IMP --> REV[trama-agent:review<br/>review run / review show]
+    IMP --> REV[trama-agent:review<br/>review diff / review check]
     REV --> PR[gh pr create]
     PR --> G3{{Gate 3: trama approve pr}}
     G3 --> M[human merges]
@@ -42,7 +42,7 @@ flowchart TD
 Three mechanisms, in order of autonomy:
 
 1. **`trama-agent:orchestrate` skill** — one trigger runs the whole chain: it invokes each skill in order, checks approval state with `trama approvals status`, and halts at each of the three gates. After the human runs `trama approve <gate>`, the next trigger resumes from where it stopped.
-2. **`trama init --briefing <file>`** — one-shot skeleton generator: validates the briefing, generates spec and plan, scaffolds a fastapi-mvc app and creates the board. Use for greenfield products; the orchestrator for everything else.
+2. **`trama init --briefing <file>`** — creates a greenfield scaffold: copies the briefing unchanged to `docs/spec/00-briefing.md`, scaffolds a fastapi-mvc app and creates the board. The spec and the plan then come from `trama-agent:interview`, `trama-agent:rules` and `trama-agent:plan`.
 3. **`trama agent multi --skill trama-<name>`** *(after PRs #7/#12)* — spawns parallel Hermes agents loaded with one skill for bulk work (e.g., implementing several independent tasks at once); `trama agent wait` blocks until they finish.
 
 By design the pipeline is not fully hands-off: the three gates exist so a human types every approval (RN-503). Everything between gates is autonomous.
@@ -53,9 +53,9 @@ Available on `main` today:
 
 | Command | Purpose |
 |---|---|
-| `trama init` | Generate complete project skeleton from a briefing |
+| `trama init` | Create a product scaffold from a briefing |
 | `trama plan` | Task plans (`docs/plans/`) |
-| `trama review <task-id>` | Review the diff of a task's branch |
+| `trama review diff/check/show <task-id>` | Diff for the reviewers, publish gate, report |
 | `trama approve spec\|plan\|pr` | Record a human approval (RN-503) |
 | `trama approvals status spec\|plan\|pr` | Show approval state (source for skills) |
 | `trama verify-approvals` | Check hashes; commit author is not the requester |
@@ -68,7 +68,7 @@ Landing with open PRs:
 | Command | PR | Purpose |
 |---|---|---|
 | `trama task show/list` | #8, #9 | Inspect tasks and their status |
-| `trama implement task/status` | #8 | Scaffold a task's MVC layers |
-| `trama review run/show` | #11 | Run a review / show its report |
+| `trama implement status` | #8 | Status of every task in a plan |
+| `trama review diff/check/show` | #11 | Diff to review / publish gate / report |
 | `trama agent skills/spawn/multi/worktree/wait` | #7, #12 | Spawn and manage Hermes agents |
 | `trama project create/assign/files/list/add-files/generalize` | #9 | Partition chats and files into projects |

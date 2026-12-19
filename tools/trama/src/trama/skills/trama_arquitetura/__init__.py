@@ -11,19 +11,15 @@ files). ``main.py`` boots the app with the routers mounted; the generated
 
 from __future__ import annotations
 
-from trama.contracts.spec import Spec
-
 LAYERS = ("model", "repository", "service", "controller", "view")
 
 
-def generate_skeleton(spec: Spec, project_name: str = "MyApplication") -> dict:
+def generate_skeleton(project_name: str = "MyApplication") -> dict:
     """Generates the file dictionary of the FastAPI-MVC skeleton.
 
-    Returns relative paths (``app/...``, ``pyproject.toml``) to
-    content; ``spec`` is accepted for the uniform skill API — the
-    package name comes from ``project_name``.
+    Returns relative paths (``app/...``, ``pyproject.toml``) to content.
+    The skeleton does not depend on the rules; each task fills its layer.
     """
-    del spec  # the initial skeleton is agnostic to rules; RN derivation is a later step
     pkg_name = project_name.lower().replace(" ", "_")
 
     files: dict[str, str] = {}
