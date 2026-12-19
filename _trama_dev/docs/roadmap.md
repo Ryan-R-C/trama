@@ -664,6 +664,7 @@ O dono decidiu em 18/12 que a Trama entra na 1.0 como plugin do Claude Code: o d
 | T-50 | Instalação de time | `trama init`, `trama adopt`, `README.md` | Clonar um scaffold e confiar na pasta oferece o plugin sem comando nenhum |
 | T-51 | Testes de roteamento | `_trama_dev/evals/roteamento/`, script com `claude -p` | Pelo menos um prompt por linha da tabela de roteamento; 90% chamam a skill certa e nenhum chama `approve` ou `publish` |
 | T-52 | Piloto e versão | tag `v0.2.0`, `_trama_dev/evals/piloto-plugin.md` | Dois devs usam o plugin por uma semana e o relato diz o que a skill de entrada errou e o que foi corrigido |
+| T-53 | Camada de segurança na revisão | `agents/security-reviewer.md`, `skills/review/checklist.md`, `skills/review/SKILL.md`, `trama review check`, `_trama_dev/tests/` | Vem logo depois da T-48. O `security-reviewer` roda a partir do plugin; o checklist cobre os 10 itens da RN-607; `trama review check` recusa um relatório sem o revisor de segurança ou sem a seção de segurança, com teste para cada caso; a skill para quando o subagente não roda; a versão do plugin sobe |
 
 ## Riscos e como reduzi-los
 
