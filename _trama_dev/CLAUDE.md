@@ -14,7 +14,8 @@ Sources of truth:
 
 - **Specification:** `_trama_dev/docs/regras-de-negocio.md` (Portuguese). Rules have stable IDs `RN-xxx`; implement exactly what is there. Enum and field names in the spec are the names in code.
 - **Product decisions:** https://claude.ai/artifact/FDHULDGFc7ghjAdbyLFSfy (tabs "Visão geral" and "Questões detalhadas"; answers marked "Padrão — revisar" may change).
-- **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-45 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
+- **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-52 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
+- **Plugin plan:** `_trama_dev/docs/plano-plugin.md`, the plan for shipping Trama as a Claude Code plugin with an entry skill (owner's decision of 18/12/2026, RN-909 to RN-912).
 
 ## Where we are
 
@@ -88,7 +89,8 @@ trama/
 └── _trama_dev/                    # removed by trama-init
     ├── CLAUDE.md                  # this file
     ├── docs/regras-de-negocio.md  # specification
-    ├── docs/roadmap.md            # tasks T-01..T-45
+    ├── docs/roadmap.md            # tasks T-01..T-52
+    ├── docs/plano-plugin.md       # plugin plan (RN-909 to RN-912)
     ├── tests/                     # core, CLI, hooks (JSON payloads), parity, skills lint
     ├── evals/                     # harness, hidden tests, results (phase 4)
     └── runner/                    # phase 3
@@ -121,6 +123,17 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - **Commits.** Conventional Commits. One roadmap task per branch (`t-11-trama-plan`) and per PR. CHANGELOG under "Unreleased".
 - **Dependencies.** A new dependency needs one line in the PR saying why. Hooks get none.
 - **Contracts.** After changing a model in `contracts/`, run `make gen-schemas` and commit the regenerated schemas. `make check` never regenerates them, so stale schemas fail `test_schemas.py`.
+
+## Current direction: Trama as a Claude Code plugin
+
+On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with one entry skill, `using-trama`, that routes each request to the right Trama skill, the way Superpowers works. Continue development this way:
+
+1. **Read `_trama_dev/docs/plano-plugin.md` first.** It has the target layout, the routing table, the map of which skill calls which, the tests and the stages.
+2. **Work the stages in order, one roadmap task per branch and PR:** T-46 (plugin skeleton), T-47 (entry skill and `SessionStart` hook), T-48 (hooks and subagents in the plugin), T-49 (installable CLI), T-50 (team install), T-51 (routing tests), T-52 (pilot and release). The next task is the first of these rows whose PR is not merged yet; check the open PRs before starting. Do not start one before the previous one is merged, unless the owner accepts opening it on top of the previous one's branch; then say so in the PR and move its base to `main` once the previous one merges.
+3. **Settled by the owner on 18/12/2026:** the plugin is named `trama-agent`, in the marketplace `trama` (`/plugin install trama-agent@trama`), and the `trama-agente` skill goes into the plugin as `skills/agent/`.
+4. **Plugin skills drop the `trama-` prefix in the folder name** (`skills/plan/`, shown as `trama-agent:plan`), overriding the Skills convention below for `skills/` (RN-909).
+5. **Gates stay human.** `approve`, `publish` and `guided-test` keep `disable-model-invocation: true`; the entry skill only tells the human what to type. A routing change that would let the model call one of them is a spec change first.
+6. **Where the Structure section below still shows `.agents/skills/` and `.claude/skills/` as the source, RN-901 as amended wins:** the source is `skills/`, and `trama sync` generates `.agents/skills/` for other tools.
 
 ## How to work a roadmap task
 

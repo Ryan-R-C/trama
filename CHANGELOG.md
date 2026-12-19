@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
+
 ### Fixed
 
 - The CI runs `make check` instead of repeating its commands, and gitleaks there scans the whole history instead of the last commit; it runs on every pull request, whatever its base, so stacked PRs are checked too; `make check` no longer regenerates the schemas, so stale ones fail the check (T-05).
