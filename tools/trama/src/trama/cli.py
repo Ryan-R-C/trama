@@ -525,13 +525,28 @@ def review_show(task_id, root):
 # skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
 # `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
 # respects, not the guarantee, which comes from RN-507.
-_APPROVAL_MARKERS = ("aprov", "approv")
+# A segment of a skill name that starts with one of these prefixes names the
+# approval skill (``approve``, ``approver``, ``approvals``, ``aprova``...).
+# Only names listed in _NOT_APPROVAL_SEGMENTS, which exist and do something
+# else, are let through, so an unknown variant is refused (fail closed).
+_APPROVAL_PREFIXES = ("aprov", "approv")
+_NOT_APPROVAL_SEGMENTS = frozenset({"aprovisionar"})
 
 
 def _is_approval_skill(skill_name: str) -> bool:
-    """True when any skill in the list names an approval skill."""
+    """True when any skill in the list names an approval skill.
+
+    The list is split on commas and spaces, and each item on ``-``, ``:``,
+    ``/`` and ``.`` (``/trama-agent:approve``, ``trama.approve``); the skill
+    is refused when any segment starts with an approval prefix and is not a
+    known other name.
+    """
     items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
-    return any(marker in item for item in items for marker in _APPROVAL_MARKERS)
+    return any(
+        segment.startswith(_APPROVAL_PREFIXES) and segment not in _NOT_APPROVAL_SEGMENTS
+        for item in items
+        for segment in re.split(r"[-:/.]", item)
+    )
 
 
 def _refuse_approval_skill(command: str, skill_name: str) -> None:
@@ -786,100 +801,6 @@ def agent_skills():
     click.echo(
         '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
     )
-
-
-# --- T-25: projects --------------------------------------------------------
-
-
-@main.group("project")
-def project_cmd():
-    """Manage project grouping of chats (T-25)."""
-
-
-@project_cmd.command("list")
-def project_list():
-    """List all projects and their chats."""
-    from trama.projects import list_projects
-
-    projects = list_projects()
-    for name, proj in projects.items():
-        click.echo(f"\n{name} ({len(proj.chats)} chats, {len(proj.files)} files)")
-        if proj.description:
-            click.echo(f"  {proj.description}")
-
-
-@project_cmd.command("create")
-@click.argument("name")
-@click.option("--desc", "description", default="", help="Project description")
-def project_create(name, description):
-    """Create a new project."""
-    from trama.projects import create_project
-
-    try:
-        create_project(name, description)
-        click.echo(f"✅ Project '{name}' created")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
-
-
-@project_cmd.command("assign")
-@click.argument("chat_id")
-@click.argument("project")
-def project_assign(chat_id, project):
-    """Assign a chat to a project."""
-    from trama.projects import assign_chat_to_project
-
-    try:
-        assign_chat_to_project(chat_id, project)
-        click.echo(f"✅ Chat {chat_id} assigned to {project}")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
-
-
-@project_cmd.command("files")
-@click.argument("project")
-def project_files(project):
-    """List files in a project."""
-    from trama.projects import get_project_files
-
-    files = get_project_files(project)
-    if not files:
-        click.echo(f"No files in project '{project}'")
-        return
-
-    click.echo(f"Files in {project}:")
-    for f in files:
-        click.echo(f"  {f}")
-
-
-@project_cmd.command("generalize")
-def project_generalize():
-    """Move all chats without subject to General project."""
-    from trama.projects import ensure_general_project, load_projects, save_projects
-
-    projects = load_projects()
-    ensure_general_project(projects)
-    save_projects(projects)
-    click.echo("✅ Projects synchronized with General project")
-
-
-@project_cmd.command("add-files")
-@click.argument("project")
-@click.argument("files", nargs=-1)
-def project_add_files(project, files):
-    """Add files to a project (associates files with chats in that project)."""
-    from trama.projects import add_files_to_project
-
-    try:
-        add_files_to_project(project, list(files))
-        click.echo(f"✅ Files added to {project}:")
-        for f in files:
-            click.echo(f"   - {f}")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
 
 
 if __name__ == "__main__":
