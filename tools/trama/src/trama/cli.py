@@ -1,6 +1,7 @@
 """CLI for Trama tools."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -173,15 +174,18 @@ def approvals_status(type, root_path):
 @click.option("--note", "notes", default="", help="Notes")
 def approve_cmd(type, document, approved_by, origin, notes):
     """Record a human approval (T-12, RN-503)."""
-    import os
+    from trama.approvals import (
+        _git_config_approver,
+        agent_marker_set,
+        record_approval,
+    )
 
-    if os.environ.get("TRAMA_AGENT") == "1":
+    if agent_marker_set():
         click.echo(
-            "❌ Approval denied: TRAMA_AGENT=1 is set. Use 'trama verify-approvals' instead.",
+            "❌ Approval denied: TRAMA_AGENT is set. Use 'trama verify-approvals' instead.",
             err=True,
         )
         sys.exit(1)
-    from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(document).resolve()
     root = Path.cwd()
@@ -524,6 +528,50 @@ def review_show(task_id, root):
 
 # --- T-24: agent ------------------------------------------------------------
 
+# RN-509: an agent never approves. Agents started here never get an approval
+# skill, whatever its spelling, and they run with TRAMA_AGENT=1 so
+# `trama approve` refuses them. TRAMA_AGENT is a layer an ordinary agent
+# respects, not the guarantee, which comes from RN-507.
+# A segment of a skill name that starts with one of these prefixes names the
+# approval skill (``approve``, ``approver``, ``approvals``, ``aprova``...).
+# Only names listed in _NOT_APPROVAL_SEGMENTS, which exist and do something
+# else, are let through, so an unknown variant is refused (fail closed).
+_APPROVAL_PREFIXES = ("aprov", "approv")
+_NOT_APPROVAL_SEGMENTS = frozenset({"aprovisionar"})
+
+
+def _is_approval_skill(skill_name: str) -> bool:
+    """True when any skill in the list names an approval skill.
+
+    The list is split on commas and spaces, and each item on ``-``, ``:``,
+    ``/`` and ``.`` (``/trama-agent:approve``, ``trama.approve``); the skill
+    is refused when any segment starts with an approval prefix and is not a
+    known other name.
+    """
+    items = re.split(r"[,\s]+", skill_name.lower().replace("_", "-"))
+    return any(
+        segment.startswith(_APPROVAL_PREFIXES) and segment not in _NOT_APPROVAL_SEGMENTS
+        for item in items
+        for segment in re.split(r"[-:/.]", item)
+    )
+
+
+def _refuse_approval_skill(command: str, skill_name: str) -> None:
+    if _is_approval_skill(skill_name):
+        click.echo(
+            f"❌ Agent {command} denied: approval skills are for humans only (RN-509).",
+            err=True,
+        )
+        sys.exit(1)
+
+
+def _agent_env() -> dict[str, str]:
+    import os
+
+    env = os.environ.copy()
+    env["TRAMA_AGENT"] = "1"
+    return env
+
 
 @main.group("agent")
 def agent_cmd():
@@ -557,21 +605,10 @@ def agent_cmd():
 )
 def agent_spawn(prompt, skill_name, profile, background, timeout):
     """Spawn a Hermes agent with a prompt and optional skill."""
-    import os
     import shlex
     import subprocess
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent spawn denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("spawn", skill_name)
 
     cmd = ["hermes", "chat", "-q", prompt]
 
@@ -580,19 +617,22 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
     if profile:
         cmd.extend(["--profile", profile])
 
-    # Pass TRAMA_AGENT=1 to spawned processes
-    env = os.environ.copy()
-    env["TRAMA_AGENT"] = "1"
+    env = _agent_env()
 
     if background:
-        subprocess.Popen(cmd, start_new_session=True)
+        subprocess.Popen(cmd, start_new_session=True, env=env)
         click.echo(
             f"🚀 Agent spawned in background: {' '.join(shlex.quote(c) for c in cmd)}"
         )
     else:
         click.echo(f"▶️  Running agent (timeout: {timeout}s)...")
         result = subprocess.run(
-            cmd, check=False, timeout=timeout, capture_output=True, text=True
+            cmd,
+            check=False,
+            timeout=timeout,
+            capture_output=True,
+            text=True,
+            env=env,
         )
         if result.stdout:
             click.echo(result.stdout)
@@ -631,21 +671,10 @@ def agent_spawn(prompt, skill_name, profile, background, timeout):
 )
 def agent_multi(prompt, agents, skill_name, profile, coordinate):
     """Spawn multiple Hermes agents for parallel work."""
-    import os
     import subprocess
     import time
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent multi denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("multi", skill_name)
 
     procs = []
     for i in range(agents):
@@ -659,7 +688,7 @@ def agent_multi(prompt, agents, skill_name, profile, coordinate):
         if profile:
             cmd.extend(["--profile", profile])
 
-        proc = subprocess.Popen(cmd, start_new_session=True)
+        proc = subprocess.Popen(cmd, start_new_session=True, env=_agent_env())
         procs.append(proc)
         click.echo(f"🚀 Agent {i + 1}/{agents} started (PID: {proc.pid})")
         time.sleep(0.5)  # Stagger starts
@@ -729,21 +758,10 @@ def agent_wait(timeout):
 )
 def agent_worktree(prompt, repo_path, branch, skill_name):
     """Spawn an agent in a git worktree for isolated code changes."""
-    import os
     import subprocess
     import uuid
 
-    # RN-509: Recusar skill trama-aprovar quando TRAMA_AGENT=1
-    if (
-        os.environ.get("TRAMA_AGENT") == "1"
-        and skill_name
-        and "aprovar" in skill_name.lower()
-    ):
-        click.echo(
-            "❌ Agent worktree denied: skill 'trama-aprovar' is blocked when TRAMA_AGENT=1.",
-            err=True,
-        )
-        sys.exit(1)
+    _refuse_approval_skill("worktree", skill_name)
 
     repo = Path(repo_path).resolve()
     branch = branch or f"agent-{uuid.uuid4().hex[:8]}"
@@ -763,7 +781,9 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
         cmd.extend(["--skill", skill_name])
 
     click.echo("▶️  Spawning agent in worktree...")
-    subprocess.Popen(cmd, cwd=str(worktree_path), start_new_session=True)
+    subprocess.Popen(
+        cmd, cwd=str(worktree_path), start_new_session=True, env=_agent_env()
+    )
     click.echo(f"🚀 Agent running in {worktree_path}")
     click.echo(f"   Review changes: cd {worktree_path} && git diff")
 
@@ -776,7 +796,6 @@ def agent_skills():
         ("trama-regras", "Business rules extraction (RN-503)"),
         ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
         ("trama-plano", "Task plan creation from spec (T-11)"),
-        ("trama-aprovar", "Approval recording and verification (T-12)"),
         ("trama-quadro", "Kanban board management (T-13)"),
         ("trama-revisar", "Code review with security checklist (T-23)"),
         ("trama-implementar", "Task implementation scaffolds"),
@@ -789,100 +808,6 @@ def agent_skills():
     click.echo(
         '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
     )
-
-
-# --- T-25: projects --------------------------------------------------------
-
-
-@main.group("project")
-def project_cmd():
-    """Manage project grouping of chats (T-25)."""
-
-
-@project_cmd.command("list")
-def project_list():
-    """List all projects and their chats."""
-    from trama.projects import list_projects
-
-    projects = list_projects()
-    for name, proj in projects.items():
-        click.echo(f"\n{name} ({len(proj.chats)} chats, {len(proj.files)} files)")
-        if proj.description:
-            click.echo(f"  {proj.description}")
-
-
-@project_cmd.command("create")
-@click.argument("name")
-@click.option("--desc", "description", default="", help="Project description")
-def project_create(name, description):
-    """Create a new project."""
-    from trama.projects import create_project
-
-    try:
-        create_project(name, description)
-        click.echo(f"✅ Project '{name}' created")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
-
-
-@project_cmd.command("assign")
-@click.argument("chat_id")
-@click.argument("project")
-def project_assign(chat_id, project):
-    """Assign a chat to a project."""
-    from trama.projects import assign_chat_to_project
-
-    try:
-        assign_chat_to_project(chat_id, project)
-        click.echo(f"✅ Chat {chat_id} assigned to {project}")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
-
-
-@project_cmd.command("files")
-@click.argument("project")
-def project_files(project):
-    """List files in a project."""
-    from trama.projects import get_project_files
-
-    files = get_project_files(project)
-    if not files:
-        click.echo(f"No files in project '{project}'")
-        return
-
-    click.echo(f"Files in {project}:")
-    for f in files:
-        click.echo(f"  {f}")
-
-
-@project_cmd.command("generalize")
-def project_generalize():
-    """Move all chats without subject to General project."""
-    from trama.projects import ensure_general_project, load_projects, save_projects
-
-    projects = load_projects()
-    ensure_general_project(projects)
-    save_projects(projects)
-    click.echo("✅ Projects synchronized with General project")
-
-
-@project_cmd.command("add-files")
-@click.argument("project")
-@click.argument("files", nargs=-1)
-def project_add_files(project, files):
-    """Add files to a project (associates files with chats in that project)."""
-    from trama.projects import add_files_to_project
-
-    try:
-        add_files_to_project(project, list(files))
-        click.echo(f"✅ Files added to {project}:")
-        for f in files:
-            click.echo(f"   - {f}")
-    except ValueError as e:
-        click.echo(f"❌ {e}", err=True)
-        sys.exit(1)
 
 
 if __name__ == "__main__":
