@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
+- The security review is now a required layer of the code review (RN-606, RN-607): the security reviewer must run from the plugin, the review report must list it and carry a security section, and `trama review check` must refuse a report without them. The security checklist grows from six to ten items, adding personal data, least-privilege tokens and permissions, dependency audits, dangerous commands in hooks and workflows, and prompt injection from content read from outside. Roadmap task T-53 implements it, right after T-48.
 - Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
 
 ### Fixed
