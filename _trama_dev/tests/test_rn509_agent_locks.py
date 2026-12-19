@@ -18,7 +18,7 @@ import pytest
 from click.testing import CliRunner
 from trama.cli import agent_cmd, main
 
-SKILLS_DIR = Path(__file__).resolve().parents[2] / "tools/trama/src/trama/skills"
+SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
 
 
 @pytest.fixture
@@ -246,6 +246,6 @@ def test_rn509_only_approval_skill_allows_trama_approve() -> None:
             ),
             "",
         )
-        if skill.parent.name == "trama_aprovar":
+        if skill.parent.name == "approve":
             continue
         assert not approve.search(header), f"{skill.parent.name}: {header}"
