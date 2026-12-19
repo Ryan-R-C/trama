@@ -56,6 +56,11 @@ APPROVAL_SKILL_SPELLINGS = [
     "trama-quadro,trama-aprovar",
     "trama-quadro, trama-approve",
     "trama-quadro trama_aprovar",
+    "trama-approver",
+    "trama-agent:approvals",
+    "aprova",
+    "trama.approve",
+    "trama-aprovação",
 ]
 
 
@@ -81,7 +86,9 @@ def test_rn509_worktree_agent_never_gets_approval_skill(
     assert not fake_hermes.exists()
 
 
-@pytest.mark.parametrize("skill", ["trama-quadro", "trama-agent:board", "plan"])
+@pytest.mark.parametrize(
+    "skill", ["trama-quadro", "trama-agent:board", "plan", "trama-aprovisionar"]
+)
 def test_rn509_other_skills_still_reach_the_agent(
     fake_hermes: Path, skill: str
 ) -> None:
