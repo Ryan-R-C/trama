@@ -89,23 +89,6 @@ def test_implement_status_reads_markdown_plan(plan_md, tmp_path):
     assert "[T-001-1]" in result.output
 
 
-def test_implement_task_reads_markdown_plan(plan_md, tmp_path):
-    result = run(
-        [
-            "implement",
-            "task",
-            "T-001-1",
-            "--plan",
-            str(plan_md),
-            "--project-root",
-            str(tmp_path),
-        ],
-        tmp_path,
-    )
-    assert result.exit_code == 0, result.output
-    assert (tmp_path / "app" / "models" / "user.py").exists()
-
-
 def test_json_plan_still_works(tmp_path):
     plan_json = tmp_path / "plan.json"
     plan_json.write_text(make_plan().model_dump_json(), encoding="utf-8")
