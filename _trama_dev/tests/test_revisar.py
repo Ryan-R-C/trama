@@ -69,3 +69,121 @@ index 1234567..abcdefg 100644
 """
     findings = review_diff(diff)
     assert len(findings) == 0
+
+
+# --- RN-706: the review fails closed -------------------------------------
+
+
+def _git(repo: Path, *args: str) -> None:
+    import subprocess
+
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+def _scaffold_with_app(tmp_path: Path, app_file: str, content: str) -> Path:
+    """Scaffold whose app/ has its own git (RN-102) and a task branch."""
+    root = tmp_path / "scaffold"
+    app = root / "app"
+    app.mkdir(parents=True)
+    _git(root, "init", "-q", "-b", "main")
+    (root / ".gitignore").write_text("app/\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "scaffold")
+    _git(app, "init", "-q", "-b", "main")
+    (app / "README.md").write_text("app\n")
+    _git(app, "add", ".")
+    _git(app, "commit", "-q", "-m", "app")
+    _git(app, "switch", "-q", "-c", "t-001-1-feature")
+    if content:
+        target = app / app_file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        _git(app, "add", ".")
+        _git(app, "commit", "-q", "-m", "feature")
+    return root
+
+
+def test_rn706_review_reads_app_git_and_blocks(tmp_path: Path) -> None:
+    from trama.revisar import review_task
+
+    root = _scaffold_with_app(
+        tmp_path,
+        "services/user_service.py",
+        "def get(name):\n"
+        '    return execute("SELECT * FROM users WHERE name = \'" + name + "\'")\n',
+    )
+    report = review_task("T-001-1", root)
+    assert "Verdict: blocked" in report.read_text()
+    assert report.parent == root / "docs" / "reviews"
+
+
+def test_rn706_review_refuses_empty_diff(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import review_task
+
+    root = _scaffold_with_app(tmp_path, "", "")
+    with pytest.raises(SystemExit) as exc:
+        review_task("T-001-1", root)
+    assert exc.value.code == 1
+    assert not (root / "docs" / "reviews").exists()
+
+
+def test_rn706_review_refuses_branch_of_other_task(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import review_task
+
+    root = _scaffold_with_app(tmp_path, "x.py", "x = 1\n")
+    with pytest.raises(SystemExit) as exc:
+        review_task("T-002-1", root)
+    assert exc.value.code == 1
+
+
+def test_rn706_git_diff_refuses_repo_without_merge_base(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import ReviewInputError, git_diff
+
+    root = tmp_path / "scaffold"
+    app = root / "app"
+    app.mkdir(parents=True)
+    _git(app, "init", "-q", "-b", "t-001-1-feature")
+    (app / "x.py").write_text("x = 1\n")
+    _git(app, "add", ".")
+    _git(app, "commit", "-q", "-m", "feature")
+    with pytest.raises(ReviewInputError, match="No merge base"):
+        git_diff(root, "t-001-1-feature")
+
+
+def test_rn706_git_diff_falls_back_to_scaffold_app_folder(tmp_path: Path) -> None:
+    from trama.revisar import git_diff, review_repo
+
+    root = tmp_path / "scaffold"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    (root / "README.md").write_text("scaffold\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "scaffold")
+    _git(root, "switch", "-q", "-c", "t-001-1-feature")
+    (root / "app").mkdir()
+    (root / "app" / "x.py").write_text("x = 1\n")
+    (root / "notes.md").write_text("outside app\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "feature")
+    assert review_repo(root) == root
+    diff = git_diff(root, "t-001-1-feature")
+    assert "app/x.py" in diff
+    assert "notes.md" not in diff
+
+
+def test_rn706_empty_diff_says_to_commit(tmp_path: Path) -> None:
+    import pytest
+    from trama.revisar import ReviewInputError, git_diff
+
+    root = _scaffold_with_app(tmp_path, "", "")
+    (root / "app" / "draft.py").write_text("x = 1\n")
+    with pytest.raises(ReviewInputError, match="Commit the changes"):
+        git_diff(root, "t-001-1-feature")
