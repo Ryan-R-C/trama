@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""SessionStart hook of the trama-agent plugin (T-47, RN-911).
+
+The project folder is the session folder or its nearest ancestor with
+.trama/. At the root of a Trama project it puts the using-trama entry skill in
+the session context. In a subfolder, in the Trama base repository (which has
+_trama_dev/) and outside any Trama project it adds one line instead, so the
+plugin costs almost nothing where the skill doesn't apply.
+
+Standard library only (RN-701). It never blocks a session: if anything goes
+wrong it says so in one line and still exits 0.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+SKILLS_DIR = PLUGIN_ROOT / "skills"
+ENTRY_SKILL = SKILLS_DIR / "using-trama" / "SKILL.md"
+# Skills that start a Trama project, named in the short line once they exist.
+START_SKILLS = (("init", "a new product"), ("adopt", "an existing repository"))
+
+
+def read_payload() -> dict:
+    """The hook input Claude Code sends on stdin; empty when run by hand."""
+    if sys.stdin is None or sys.stdin.isatty():
+        return {}
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def session_dir(payload: dict) -> Path:
+    where = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+    return Path(str(where))
+
+
+def find_project_root(start: Path) -> Path | None:
+    """The session folder or its nearest ancestor that has .trama/ (RN-911)."""
+    for folder in (start, *start.parents):
+        if (folder / ".trama").is_dir():
+            return folder
+    return None
+
+
+def short_line() -> str:
+    line = (
+        "Trama (plugin trama-agent) is installed, but this folder has no .trama/, "
+        "so it is not a Trama project. Use the Trama skills here only if the user asks."
+    )
+    starts = [
+        f"`/trama-agent:{name}` ({what})"
+        for name, what in START_SKILLS
+        if (SKILLS_DIR / name / "SKILL.md").is_file()
+    ]
+    if starts:
+        line += " To start one: " + " or ".join(starts) + "."
+    return line
+
+
+def base_repo_line() -> str:
+    return (
+        "This is the Trama base repository (it has _trama_dev/). Don't route product "
+        "requests through the Trama skills here: follow _trama_dev/CLAUDE.md, which "
+        "works from the roadmap."
+    )
+
+
+def subfolder_line(root: Path) -> str:
+    return (
+        f"This folder is inside the Trama project at {root}. Open the session at that "
+        "root to use the Trama skills, whose paths are relative to it."
+    )
+
+
+def load_failed_line() -> str:
+    return (
+        "This is a Trama project, but its entry skill didn't load at session start. "
+        "Load trama-agent:using-trama with the Skill tool before any product request."
+    )
+
+
+def hook_failed_line() -> str:
+    return (
+        "Trama's start-of-session hook failed. If this is a Trama project, "
+        "load trama-agent:using-trama with the Skill tool before any product request."
+    )
+
+
+def strip_frontmatter(text: str) -> str:
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end != -1:
+            return text[end + 5 :].lstrip("\n")
+    return text
+
+
+def entry_context() -> str:
+    body = strip_frontmatter(ENTRY_SKILL.read_text(encoding="utf-8")).rstrip()
+    return (
+        "<trama>\n"
+        "This is a Trama project. Your trama-agent:using-trama skill follows; "
+        "load the other Trama skills with the Skill tool.\n\n"
+        f"{body}\n"
+        "</trama>"
+    )
+
+
+def context_for(start: Path) -> str:
+    root = find_project_root(start)
+    if root is None:
+        return short_line()
+    if (root / "_trama_dev").is_dir():
+        return base_repo_line()
+    if root != start:
+        return subfolder_line(root)
+    try:
+        return entry_context()
+    except Exception:  # noqa: BLE001 - a session start must never fail
+        return load_failed_line()
+
+
+def main() -> int:
+    try:
+        context = context_for(session_dir(read_payload()).resolve())
+    except Exception:  # noqa: BLE001 - a session start must never fail
+        # Not known to be a Trama project here, so the line stays neutral.
+        context = hook_failed_line()
+    out = {
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": context,
+        }
+    }
+    sys.stdout.write(json.dumps(out) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -28,6 +28,7 @@ EXPECTED_SKILLS = {
     "plan",
     "review",
     "rules",
+    "using-trama",
 }
 # approve is a human gate (RN-509); agent is the frozen Hermes skill, run
 # only when the human names it, since only the entry skill and orchestrate
