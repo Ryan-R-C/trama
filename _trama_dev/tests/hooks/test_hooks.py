@@ -5,14 +5,20 @@ secret detection, and formatting rules.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 # The real hooks directory path in the Trama project
-HOOKS_DIR = Path(__file__).parent.parent.parent.parent / ".trama" / "hooks"
-ROOT = HOOKS_DIR.parent.parent  # C:\\Users\\cereb\\trama
+ROOT = Path(__file__).resolve().parents[3]
+HOOKS_DIR = ROOT / "hooks"
+
+
+def _hook_env() -> dict[str, str]:
+    """The hook finds the project from the payload, not from this session."""
+    return {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
 
 
 def run_hook(hook_name: str, payload: dict) -> tuple[int, str, str]:
@@ -27,6 +33,7 @@ def run_hook(hook_name: str, payload: dict) -> tuple[int, str, str]:
         text=True,
         timeout=30,
         check=False,
+        env=_hook_env(),
     )
     return result.returncode, result.stdout, result.stderr
 
