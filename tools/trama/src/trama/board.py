@@ -1,8 +1,9 @@
 """T-13: Kanban board (.trama/board.json).
 
 A card only moves via the ``trama board move`` command, which checks
-the transition against the roadmap table: one step at a time, forward,
-naming the missing requirement.
+the transition against the roadmap table: one step at a time, forward
+(the only move back is Review → In Progress), naming the missing
+requirement.
 """
 
 from __future__ import annotations
@@ -22,6 +23,10 @@ TRANSITIONS: dict[str, str] = {
     "In Progress": "`make check` green and PR open",
     "Review": "PR merged (gate 3)",
 }
+
+# The only move back (spec section 2.3): REVIEW → DOING, when the review has
+# a BLOCKER finding or the pull request got a change request.
+BACKWARD: dict[str, str] = {"Review": "In Progress"}
 
 
 class BoardError(ValueError):
@@ -98,7 +103,10 @@ def create_card(
 
 
 def move_card(path: Path, card_id: str, to: str) -> Card:
-    """Move the card one step forward, or reject naming the requirement."""
+    """Move the card one step forward, or back where section 2.3 allows it.
+
+    Any other move is rejected naming the requirement that is missing.
+    """
     board = load_board(path)
     card = next((c for c in board.cards if c.id == card_id), None)
     if card is None:
@@ -109,11 +117,15 @@ def move_card(path: Path, card_id: str, to: str) -> Card:
         )
     origin = card.column
     idx = board.columns.index(origin)
-    if idx + 1 >= len(board.columns) or board.columns[idx + 1] != to:
+    if idx + 1 >= len(board.columns):
+        raise BoardError(
+            f"transition {origin} → {to} rejected: {origin} is the last column"
+        )
+    if board.columns[idx + 1] != to and BACKWARD.get(origin) != to:
         requirement = TRANSITIONS.get(origin, "transition not allowed")
         raise BoardError(
             f"transition {origin} → {to} rejected: missing {requirement}; "
-            f"move to '{board.columns[idx + 1] if idx + 1 < len(board.columns) else '-'}' first"
+            f"move to '{board.columns[idx + 1]}' first"
         )
     card.column = to
     card.updated_at = _now()
@@ -122,7 +134,7 @@ def move_card(path: Path, card_id: str, to: str) -> Card:
 
 
 def transition_requirements() -> dict[str, str]:
-    """Exit requirements for each column (roadmap table)."""
+    """Requirements to move each column forward (roadmap table)."""
     return dict(TRANSITIONS)
 
 
