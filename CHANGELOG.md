@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama implement status` always printed `pending`: it never read the board, and its `--project-root` option was unused. It now takes each task's status from the column of its card in `<project-root>/.trama/board.json`, like `trama task list`, and still prints `pending` for a task without a card or a project without a board.
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
