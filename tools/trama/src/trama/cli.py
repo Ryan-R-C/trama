@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import click
 import yaml
@@ -33,22 +34,33 @@ def main():
 def validate(doc_type, file_path):
     """Validate a Spec, Approval, Board or Plan document."""
     path = Path(file_path)
+
+    def fail(reason: str) -> NoReturn:
+        click.echo(f"❌ {file_path} invalid {doc_type}: {reason}", err=True)
+        sys.exit(1)
+
     try:
         text = path.read_text(encoding="utf-8")
         if path.suffix in [".yaml", ".yml"]:
             data = yaml.safe_load(text)
         elif text.lstrip().startswith("---"):
             # Plan in Markdown: contract lives in YAML frontmatter (T-06).
-            fm = text.split("---", 2)[1]
+            fm = text.lstrip().split("---", 2)[1]
             data = yaml.safe_load(fm)
+        elif path.suffix == ".md":
+            fail("no YAML frontmatter (the file must start with '---')")
         else:
-            data = json.loads(text)
+            try:
+                data = json.loads(text)
+            except ValueError as e:
+                fail(f"not valid JSON ({e})")
 
+        if not isinstance(data, dict):
+            fail(f"the document must hold a mapping, got {type(data).__name__}")
         CONTRACTS[doc_type](**data)
         click.echo(f"✅ {file_path} is valid {doc_type}.")
     except ValidationError as e:
-        click.echo(f"❌ {file_path} invalid {doc_type}: {e}", err=True)
-        sys.exit(1)
+        fail(str(e))
     except Exception as e:  # noqa: BLE001
         click.echo(
             f"❌ An unexpected error occurred while validating {file_path}: {e}",
