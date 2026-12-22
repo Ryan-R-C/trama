@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
+- `trama approvals status` gave the wrong reason for an invalid approval ("changed after approval" when the document was missing, "hash mismatch" when it had changed) and crashed with a traceback when the latest approval named no document; it now says "is missing", "changed after approval" or "names no document". The status tests check that the line starts with `valid —` or `invalid —`, since "invalid" contains "valid".
 ### Changed
 
 - The code of a task and its review are now written by the `trama-agent:implement` and `trama-agent:review` skills, as the roadmap asks (T-22, T-23), instead of Python stand-ins. `trama-agent:implement` writes the rule-named tests first and stops at files outside the task (RN-602, RN-604); `trama-agent:review` runs the architecture and security reviewer subagents in parallel with a new `checklist.md` and consolidates `docs/reviews/<ID>.md` with a final `VERDICT` line (RN-606, RN-607).
