@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `tools/trama/src/trama/cli.py.bak`, a stale copy of the CLI committed by mistake; `.gitignore` now ignores `*.bak` and `*.orig`.
 - `trama implement task`, which wrote placeholder files with `pass` bodies; the keyword matcher that graded every diff in `trama review run`; and the briefing parser that invented the rule "The application must work correctly" when the briefing had none.
 
 ### Fixed
