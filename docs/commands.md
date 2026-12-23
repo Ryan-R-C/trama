@@ -7,15 +7,15 @@ How every command and skill relates, in delivery order. The skills come from the
 | Step | Skill (agent runs it) | CLI command (this repo) | Artifacts produced | Stops at |
 |---|---|---|---|---|
 | 1. Interview | `trama-agent:interview` | — | `docs/spec/00-briefing.md`, `01-objectives.md` | — |
-| 2. Rules | `trama-agent:rules` | `trama validate docs/spec` | `docs/spec/02-rules.md` (RN-NNN + expected tests) | — |
+| 2. Rules | `trama-agent:rules` | `trama validate spec <file>` | `docs/spec/02-rules.md` (RN-NNN + expected tests) | — |
 | 3. Architecture | `trama-agent:architecture` | — | `docs/adr/*.md` | — |
-| **Gate 1** | — | `trama approve spec` | `.trama/approvals/spec.json` | **human** |
+| **Gate 1** | — | `trama approve spec <doc>` | `.trama/approvals/spec-<doc>-<date>.json` | **human** |
 | 4. Plan | `trama-agent:plan` | `trama plan`, `trama board` | `docs/plans/*.md`, `.trama/board.json` | — |
-| **Gate 2** | — | `trama approve plan` | `.trama/approvals/plan.json` | **human** |
+| **Gate 2** | — | `trama approve plan <doc>` | `.trama/approvals/plan-<doc>-<date>.json` | **human** |
 | 5. Implement | `trama-agent:implement` | `trama task show`, `trama board move` | app code, one branch per task, tests first | — |
 | 6. Review | `trama-agent:review` | `trama review diff <task>`, `trama review check <task>` | `docs/reviews/<task>.md` | — |
 | 7. Publish | — | `gh pr create` | pull request | — |
-| **Gate 3** | — | `trama approve pr` | `.trama/approvals/pr.json` | **human** |
+| **Gate 3** | — | `trama approve pr <doc>` | `.trama/approvals/pr-<doc>-<date>.json` | **human** |
 | 8. Merge | — | `gh pr merge` (human) | — | — |
 
 ## Flow diagram
@@ -52,13 +52,13 @@ Available on `main` today:
 | Command | Purpose |
 |---|---|
 | `trama init` | Create a product scaffold from a briefing |
-| `trama plan` | Task plans (`docs/plans/`) |
+| `trama plan new --spec <file>` | Generate a plan in `docs/plans/` from a spec |
 | `trama review diff/check/show <task-id>` | Diff for the reviewers, publish gate, report |
-| `trama approve spec\|plan\|pr` | Record a human approval (RN-503) |
+| `trama approve spec\|plan\|pr <doc>` | Record a human approval (RN-503), typed by the human in their own terminal |
 | `trama approvals status spec\|plan\|pr` | Show approval state (source for skills) |
-| `trama verify-approvals` | Check hashes; commit author is not the requester |
-| `trama board` | Kanban board — only moves through here |
-| `trama validate` | Validate a spec, approval, board or plan document |
+| `trama verify-approvals` | Check that each approval still matches its document's hash and was not committed by a bot |
+| `trama board init/add/show/move` | Kanban board — only moves through here |
+| `trama validate spec\|approval\|board\|plan <file>` | Validate a spec, approval, board or plan document |
 | `trama gen-schemas` | Regenerate JSON Schemas of the contracts |
 | `trama task show/list` | Inspect tasks and their status |
 | `trama implement status` | Status of every task in a plan |

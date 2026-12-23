@@ -122,3 +122,56 @@ def test_broken_yaml_exits_1_without_traceback(tmp_path):
     result = CliRunner().invoke(main, ["task", "list", "--plan", str(bad)])
     assert result.exit_code == 1
     assert "Invalid plan" in result.output
+
+
+def _write_board(root: Path, column: str) -> None:
+    from trama.contracts.board import Board, Card
+
+    board = Board(
+        cards=[
+            Card(
+                id="T-001-1",
+                title="criar modelo",
+                column=column,
+                plan="docs/plans/001-plano.md",
+                updated_at="2026-12-22T00:00:00+00:00",
+            )
+        ]
+    )
+    path = root / ".trama" / "board.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(board.model_dump_json(indent=2), encoding="utf-8")
+
+
+def test_implement_status_reads_the_board_of_the_project_root(plan_md, tmp_path):
+    """RN-603: the column on the board is the task's status, not always 'pending'."""
+    _write_board(tmp_path, "In Progress")
+    result = run(
+        [
+            "implement",
+            "status",
+            "--plan",
+            str(plan_md),
+            "--project-root",
+            str(tmp_path),
+        ],
+        tmp_path,
+    )
+    assert result.exit_code == 0, result.output
+    assert "[T-001-1] criar modelo — In Progress" in result.output
+
+
+def test_implement_status_without_board_is_pending(plan_md, tmp_path):
+    result = run(
+        [
+            "implement",
+            "status",
+            "--plan",
+            str(plan_md),
+            "--project-root",
+            str(tmp_path),
+        ],
+        tmp_path,
+    )
+    assert result.exit_code == 0, result.output
+    assert "[T-001-1] criar modelo — pending" in result.output
