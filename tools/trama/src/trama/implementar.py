@@ -30,7 +30,7 @@ def show_task_status(task_id: str, plan: Plan, board_path: Path | None = None) -
     if board_path and board_path.exists():
         import json
 
-        board = json.loads(board_path.read_text())
+        board = json.loads(board_path.read_text(encoding="utf-8"))
         card = next(
             (c for c in board.get("cards", []) if c.get("id") == task_id),
             None,
