@@ -140,19 +140,19 @@ def approvals_status(type, root_path):
         return
     candidates.sort(key=lambda item: item[0], reverse=True)
     _at, data = candidates[0]
-    doc_path = root / (data.get("document") or data.get("documento", ""))
-    if doc_path.exists() and compute_document_hash(doc_path) == (data.get("sha256")):
-        click.echo(
-            f"valid — {data.get('document', data.get('documento', ''))} "
-            f"approved by {data.get('approved_by', data.get('aprovado_por', ''))}"
-        )
+    document = data.get("document") or data.get("documento") or ""
+    if not document:
+        # RN-706: fail closed instead of hashing the repository root.
+        click.echo("invalid — the latest approval names no document")
+        return
+    doc_path = root / document
+    if not doc_path.is_file():
+        click.echo(f"invalid — {document} is missing")
+    elif compute_document_hash(doc_path) != data.get("sha256"):
+        click.echo(f"invalid — {document} changed after approval")
     else:
-        change_msg = (
-            "changed after approval" if not doc_path.exists() else "hash mismatch"
-        )
-        click.echo(
-            f"invalid — {data.get('document', data.get('documento', ''))} {change_msg}"
-        )
+        approver = data.get("approved_by") or data.get("aprovado_por") or ""
+        click.echo(f"valid — {document} approved by {approver}")
 
 
 @main.command("approve")
