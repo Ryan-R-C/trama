@@ -90,7 +90,11 @@ def plan_new(spec_path, title, plans_dir):
     """Generate a valid plan from an approved spec (T-11)."""
     from trama.plans import create_plan, write_plan_file
 
-    spec = Spec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
+    try:
+        spec = Spec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
+    except (ValidationError, ValueError) as exc:
+        click.echo(f"❌ Invalid spec {spec_path}: {exc}", err=True)
+        sys.exit(1)
     plans = Path(plans_dir)
     plan = create_plan(spec, plans_dir=plans, title=title)
     path = write_plan_file(plan, plans_dir=plans)
@@ -264,7 +268,11 @@ def board_show(board_path):
     """Show the board by column."""
     from trama.board import load_board
 
-    board = load_board(Path(board_path))
+    try:
+        board = load_board(Path(board_path))
+    except (ValidationError, ValueError) as exc:
+        click.echo(f"❌ Invalid board {board_path}: {exc}", err=True)
+        sys.exit(1)
     for col in board.columns:
         cards = [c for c in board.cards if c.column == col]
         click.echo(f"\n{col} ({len(cards)})")
@@ -287,6 +295,9 @@ def board_move(card_id, to, board_path):
     except BoardError as e:
         click.echo(f"❌ {e}", err=True)
         sys.exit(1)
+    except (ValidationError, ValueError) as exc:
+        click.echo(f"❌ Invalid board {board_path}: {exc}", err=True)
+        sys.exit(1)
     click.echo(f"✅ {card.id} → {card.column}")
 
 
@@ -306,7 +317,11 @@ def board_add(title, plan, board_path):
     """Create a card (one per task when building the plan)."""
     from trama.board import create_card
 
-    card = create_card(Path(board_path), title=title, plan=plan)
+    try:
+        card = create_card(Path(board_path), title=title, plan=plan)
+    except (ValidationError, ValueError) as exc:
+        click.echo(f"❌ Invalid board {board_path}: {exc}", err=True)
+        sys.exit(1)
     click.echo(f"✅ card created: {card.id} (Ideas) — {card.title}")
 
 

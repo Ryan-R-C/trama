@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama plan new --spec` and `trama board show|move|add` fail closed (RN-706) when the spec or `.trama/board.json` is not valid JSON or does not match its contract: they print one `❌ Invalid spec <path>: ...` / `❌ Invalid board <path>: ...` error to stderr and exit 1 instead of crashing with a Python traceback; `_trama_dev/tests/test_cli_invalid_input.py` covers each command.
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
