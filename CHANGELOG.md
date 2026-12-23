@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama approve` refuses a document outside the repository instead of recording its absolute path, and `trama verify-approvals` reports an approval whose document is absolute or climbs out of the repository instead of hashing that file (RN-504, RN-706). The stray `.trama/approvals/plan-doc-2026-12-15.json` on `main` came from this: two CLI tests approved a document outside their working folder. Those tests now run inside it.
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
