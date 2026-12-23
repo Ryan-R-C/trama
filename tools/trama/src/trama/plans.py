@@ -12,11 +12,14 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
+from typing import cast
 
 from trama.contracts.plan import Plan, Task
 from trama.contracts.spec import Spec
+from trama.params import DEFAULTS
 
-MAX_FILES_PER_TASK = 5
+# Section 13 default; kept as an alias for compatibility.
+MAX_FILES_PER_TASK = cast(int, DEFAULTS["MAX_FILES_PER_TASK"])
 LAYERS = ["model", "repository", "service", "controller", "view"]
 
 # File templates per layer (fastapi-mvc convention from roadmap).
@@ -60,13 +63,22 @@ def _slug_from_rule(rn_id: str, rule: str) -> str:
     return _slugify("_".join(words)) or rn_id.lower()
 
 
-def create_plan(spec: Spec, plans_dir: Path, title: str = "") -> Plan:
+def create_plan(
+    spec: Spec,
+    plans_dir: Path,
+    title: str = "",
+    max_files_per_task: int | None = None,
+) -> Plan:
     """Generate a valid Plan from an approved Spec.
 
     One task per business rule, in the first layer where the file mold
     fits within the file limit; the spec hash comes from the JSON
     canonical (same that ``trama validate`` would use).
+
+    ``max_files_per_task`` comes from ``[params]`` in
+    ``.trama/config.toml`` (spec section 13); ``None`` means the default.
     """
+    limit = MAX_FILES_PER_TASK if max_files_per_task is None else max_files_per_task
     numero = next_plan_number(plans_dir)
     spec_hash = _sha256_document(spec.model_dump_json())
 
@@ -80,7 +92,7 @@ def create_plan(spec: Spec, plans_dir: Path, title: str = "") -> Plan:
                 id=f"T-{numero:03d}-{i}",
                 title=rn.rule,
                 layer=layer,
-                files=files[:MAX_FILES_PER_TASK],
+                files=files[:limit],
                 acceptance=[rn.example],
                 tests=[rn.expected_test],
             )

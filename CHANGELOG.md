@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The CLI now reads the `[params]` section of `.trama/config.toml`, as spec section 13 requires, starting with `MAX_FILES_PER_TASK` in `trama plan new` (RN-402); a missing file or parameter uses the section 13 default, and a malformed file, an unknown parameter or a value of the wrong type stops the command with an error naming the file and parameter (RN-706). New module `trama.params` with the defaults table and `load_params`.
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
