@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama approve` no longer overwrites an earlier approval of the same document recorded on the same day: the new file gets a `-2`, `-3`... suffix and is created exclusively, so every approval stays a new file (RN-504).
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 
