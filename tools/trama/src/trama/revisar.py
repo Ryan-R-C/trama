@@ -158,82 +158,189 @@ def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
 
 # --- RN-606/RN-607: the security review is a required layer -----------------
 
-SECURITY_REVIEWER = "security-reviewer"
+SECURITY_REVIEWER = "trama-agent:security-reviewer"
 SECURITY_ITEMS = range(1, 11)  # RN-607 lists ten items.
 
-_REVIEWERS = re.compile(
-    r"^\s*(?:Reviewers|Revisores)\s*:\s*(.*?)\s*$", re.IGNORECASE | re.MULTILINE
-)
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+_FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+_REVIEWERS = re.compile(r"^\s*(?:Reviewers|Revisores)\s*:\s*(.*?)\s*$", re.IGNORECASE)
+_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _SECURITY_TITLE = re.compile(r"^(security|segurança|seguranca)\b", re.IGNORECASE)
+_ITEM = re.compile(r"\*{0,2}([0-9]{1,2})\.?\*{0,2}")
+_SEPARATOR = re.compile(r"^:?-{3,}:?$")
+_EDGES = re.compile(r"^[^\w/]+|[^\w/]+$")
 
 # The report is written in the scaffold's DOCS_LANGUAGE (RN-105), so the
 # results accept the English and the Portuguese words.
-_PASS = {"pass", "ok", "passa", "passou"}
-_FAIL = {"fail", "falha", "falhou"}
-_NOT_APPLICABLE = {"n/a", "na", "not applicable", "não se aplica", "nao se aplica"}
+_PASS = {"pass", "passed", "ok", "passa", "passou", "aprovado", "aprovada"}
+_FAIL = {"fail", "failed", "falha", "falhou", "reprovado", "reprovada"}
+_NOT_APPLICABLE = {
+    "n/a",
+    "na",
+    "not applicable",
+    "não se aplica",
+    "nao se aplica",
+    "não aplicável",
+    "nao aplicavel",
+}
 _FIX = {"fix"}
+_RESULT_HEADERS = {"result", "resultado"}
+_NOTE_HEADERS = {"note", "nota", "reason", "motivo"}
 
 
-def _security_section(text: str) -> list[str] | None:
-    """Lines under the security heading, up to the next heading of its level."""
-    lines = text.splitlines()
-    for start, line in enumerate(lines):
-        heading = _HEADING.match(line)
-        if not heading or not _SECURITY_TITLE.match(heading.group(2)):
+def _unfenced(text: str) -> list[tuple[int, str]]:
+    """Lines outside code fences, so an example in a fence never counts."""
+    lines: list[tuple[int, str]] = []
+    fence: str | None = None
+    for number, line in enumerate(text.splitlines()):
+        opener = _FENCE.match(line)
+        if opener:
+            if fence is None:
+                fence = opener.group(1)
+            elif opener.group(1) == fence:
+                fence = None
             continue
-        level = len(heading.group(1))
-        section: list[str] = []
-        for following in lines[start + 1 :]:
-            nxt = _HEADING.match(following)
-            if nxt and len(nxt.group(1)) <= level:
-                break
-            section.append(following)
-        return section
-    return None
+        if fence is None:
+            lines.append((number, line))
+    return lines
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _word(cell: str) -> str:
+    """A cell as a bare word: no markup, emoji or punctuation at the ends."""
+    return _EDGES.sub("", cell.replace("`", "").strip().strip("_*")).lower()
+
+
+def _tables(lines: list[tuple[int, str]]) -> list[list[tuple[int, str]]]:
+    tables: list[list[tuple[int, str]]] = []
+    current: list[tuple[int, str]] = []
+    previous = -2
+    for number, line in lines:
+        if line.lstrip().startswith("|"):
+            if current and number != previous + 1:
+                tables.append(current)
+                current = []
+            current.append((number, line))
+            previous = number
+        elif current:
+            tables.append(current)
+            current = []
+    if current:
+        tables.append(current)
+    return tables
+
+
+def _reviewers_ok(lines: list[tuple[int, str]]) -> tuple[bool, str]:
+    found = [m.group(1) for _, line in lines if (m := _REVIEWERS.match(line))]
+    if not found:
+        return False, "the report has no 'Reviewers:' line (RN-606)"
+    if len(found) > 1:
+        return (
+            False,
+            f"the report has {len(found)} 'Reviewers:' lines; keep exactly one",
+        )
+    names = [_word(name) for name in found[0].split(",")]
+    if SECURITY_REVIEWER not in names:
+        return False, (
+            f"the 'Reviewers:' line does not list {SECURITY_REVIEWER}; "
+            "the security review is required (RN-606)"
+        )
+    return True, ""
+
+
+def _under_security_heading(headings: list[tuple[int, int, str]], line: int) -> bool:
+    """Whether the line sits under a security heading or one of its subsections."""
+    level = 7
+    for number, depth, title in reversed(headings):
+        if number >= line or depth >= level:
+            continue
+        if _SECURITY_TITLE.match(title):
+            return True
+        level = depth
+    return False
 
 
 def security_layer(text: str) -> tuple[bool, str]:
     """Whether the report proves the security review ran (RN-606, RN-607).
 
-    The report must list the security reviewer on its `Reviewers:` line and
-    have a security section with a table `| # | Item | Result | Note |` that
-    gives one result for each of the ten RN-607 items. A failed item blocks;
-    `n/a` needs a reason; `fix` is only for item 8, a low or medium
-    vulnerability in a dependency. Fails closed on anything else.
+    The report must name `trama-agent:security-reviewer` on its one
+    `Reviewers:` line and have, under a security heading, one table with a
+    `#` column and a `Result` column that gives one result for each of the
+    ten RN-607 items. A failed item blocks; `n/a` needs a reason; `fix` is
+    only for item 8, a low or medium vulnerability, and needs a note. Code
+    fences are ignored. Fails closed on anything else.
     """
-    reviewers = _REVIEWERS.findall(text)
-    if not reviewers:
-        return False, "the report has no 'Reviewers:' line (RN-606)"
-    if not any(SECURITY_REVIEWER in line for line in reviewers):
-        return False, (
-            f"the 'Reviewers:' line does not list trama-agent:{SECURITY_REVIEWER}; "
-            "the security review is required (RN-606)"
-        )
-    section = _security_section(text)
-    if section is None:
+    lines = _unfenced(text)
+    ok, reason = _reviewers_ok(lines)
+    if not ok:
+        return False, reason
+
+    headings = [
+        (number, len(m.group(1)), m.group(2))
+        for number, line in lines
+        if (m := _HEADING.match(line))
+    ]
+    security_tables = []
+    for table in _tables(lines):
+        header = [_word(c) for c in _cells(table[0][1])]
+        if "#" in [c.replace("`", "").strip() for c in _cells(table[0][1])] and (
+            _RESULT_HEADERS & set(header)
+        ):
+            security_tables.append(table)
+        else:
+            for _, row in table:
+                first = _cells(row)[0] if _cells(row) else ""
+                if _ITEM.fullmatch(first):
+                    return False, (
+                        f"a numbered row sits outside the security table: {row.strip()}"
+                    )
+    if not security_tables:
         return False, "the report has no security section (RN-606)"
+    if len(security_tables) > 1:
+        return False, "the report has more than one security table; keep exactly one"
+    table = security_tables[0]
+    if not _under_security_heading(headings, table[0][0]):
+        return False, (
+            "the security table is not under a security heading "
+            "('## Security' or '## Segurança') (RN-606)"
+        )
+
+    raw_header = [c.replace("`", "").strip() for c in _cells(table[0][1])]
+    header = [_word(c) for c in raw_header]
+    item_col = raw_header.index("#")
+    result_col = next(i for i, c in enumerate(header) if c in _RESULT_HEADERS)
+    note_cols = [i for i, c in enumerate(header) if c in _NOTE_HEADERS]
+
     seen: set[int] = set()
-    for line in section:
-        if not line.lstrip().startswith("|"):
+    for _, row in table[1:]:
+        cells = _cells(row)
+        if all(_SEPARATOR.match(c.replace(" ", "")) for c in cells if c):
             continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not cells or not cells[0].isdigit():
-            continue
-        item = int(cells[0])
+        if len(cells) != len(raw_header):
+            return False, (
+                f"security row has {len(cells)} cells, the header has "
+                f"{len(raw_header)}: {row.strip()}"
+            )
+        match = _ITEM.fullmatch(cells[item_col])
+        if not match:
+            return False, f"security row without an item number 1 to 10: {row.strip()}"
+        item = int(match.group(1))
         if item not in SECURITY_ITEMS:
             return False, f"the security section has an item {item}; RN-607 has 1 to 10"
         if item in seen:
             return False, f"the security section lists item {item} more than once"
         seen.add(item)
-        result = cells[2].strip("*").strip().lower() if len(cells) > 2 else ""
-        note = " ".join(cells[3:]).strip()
+        result = _word(cells[result_col])
+        note = " ".join(cells[i] for i in note_cols)
+        has_note = any(ch.isalpha() for ch in note)
         if result in _PASS:
             continue
         if result in _FAIL:
             return False, f"security item {item} failed; a failed item is a BLOCKER"
         if result in _NOT_APPLICABLE:
-            if not note:
+            if not has_note:
                 return False, (
                     f"security item {item} is marked not applicable without a reason"
                 )
@@ -244,9 +351,14 @@ def security_layer(text: str) -> tuple[bool, str]:
                     f"security item {item} is FIX, but only item 8 (a low or "
                     "medium vulnerability) can be FIX; a failed item is a BLOCKER"
                 )
+            if not has_note:
+                return (
+                    False,
+                    "security item 8 is FIX without a note on the vulnerability",
+                )
             continue
         return False, (
-            f"security item {item} has result '{cells[2] if len(cells) > 2 else ''}'; "
+            f"security item {item} has result '{cells[result_col]}'; "
             "use pass, fail, n/a (with a reason) or fix (item 8 only)"
         )
     missing = [str(i) for i in SECURITY_ITEMS if i not in seen]
