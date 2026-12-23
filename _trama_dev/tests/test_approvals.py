@@ -6,7 +6,11 @@ import json
 from pathlib import Path
 
 from click.testing import CliRunner
-from trama.approvals import compute_document_hash, record_approval
+from trama.approvals import (
+    compute_document_hash,
+    latest_valid_approval,
+    record_approval,
+)
 from trama.cli import main
 from trama.contracts.approval import Approval
 
@@ -111,3 +115,63 @@ def test_cli_verify_approvals_none(tmp_path):
     runner = CliRunner()
     result = runner.invoke(main, ["verify-approvals", "--root", str(tmp_path)])
     assert result.exit_code == 0
+
+
+def _write_plan_approval(root: Path, name: str, doc: Path, at: object, notes: str):
+    """Write an approval file by hand, as two approvals on any day would leave."""
+    approvals = root / ".trama" / "approvals"
+    approvals.mkdir(parents=True, exist_ok=True)
+    data = {
+        "version": 1,
+        "type": "plan",
+        "document": doc.relative_to(root).as_posix(),
+        "sha256": compute_document_hash(doc),
+        "approved_by": "Dev <dev@email.com>",
+        "at": at,
+        "origin": "local",
+        "notes": notes,
+        "task": notes,
+        "scope_tasks": [{"id": notes, "files": [f"app/{notes}.py"]}],
+    }
+    (approvals / f"plan-plan-{name}.json").write_text(json.dumps(data))
+
+
+def test_rn505_latest_valid_approval_compares_instants_not_strings(tmp_path):
+    # 2026-12-22T22:00-03:00 is 2026-12-23T01:00Z: later than 00:30Z,
+    # although its string sorts first. The later approval (and its scope,
+    # RN-510) must win.
+    doc = make_doc(tmp_path / "plan.md", "content")
+    _write_plan_approval(tmp_path, "a", doc, "2026-12-23T00:30:00+00:00", "T-001-1")
+    _write_plan_approval(tmp_path, "b", doc, "2026-12-22T22:00:00-03:00", "T-001-2")
+
+    latest = latest_valid_approval(tmp_path, "plan", doc)
+
+    assert latest is not None
+    assert latest["notes"] == "T-001-2"
+    assert latest["scope_tasks"][0]["files"] == ["app/T-001-2.py"]
+
+
+def test_rn505_latest_valid_approval_unparsable_at_never_wins(tmp_path):
+    doc = make_doc(tmp_path / "plan.md", "content")
+    _write_plan_approval(tmp_path, "a", doc, "2026-12-22T22:00:00-03:00", "T-001-1")
+    _write_plan_approval(tmp_path, "b", doc, "not-a-date", "T-001-2")
+    _write_plan_approval(tmp_path, "c", doc, None, "T-001-3")
+
+    latest = latest_valid_approval(tmp_path, "plan", doc)
+
+    assert latest is not None
+    assert latest["notes"] == "T-001-1"
+
+
+def test_rn505_latest_valid_approval_naive_at_read_as_utc(tmp_path):
+    # A naive "at" is read as UTC: 02:00 (UTC) beats 22:00-03:00 (01:00Z),
+    # and mixing naive and aware values does not raise.
+    doc = make_doc(tmp_path / "plan.md", "content")
+    _write_plan_approval(tmp_path, "a", doc, "2026-12-22T22:00:00-03:00", "T-001-1")
+    _write_plan_approval(tmp_path, "b", doc, "2026-12-23T02:00:00", "T-001-2")
+    _write_plan_approval(tmp_path, "c", doc, "2026-12-23T00:00:00Z", "T-001-3")
+
+    latest = latest_valid_approval(tmp_path, "plan", doc)
+
+    assert latest is not None
+    assert latest["notes"] == "T-001-2"

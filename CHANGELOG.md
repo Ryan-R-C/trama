@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The latest valid approval of a document (RN-505) is now picked by the instant in its `at` field, not by its text: `trama approve` writes local time with a UTC offset, so `2026-12-22T22:00:00-03:00` (01:00 UTC on the 23rd) lost to an earlier `2026-12-23T00:30:00+00:00`, and the scope hook read the older plan approval's scope (RN-510). A naive `at` is read as UTC; a missing or unparsable one sorts as oldest and never wins (a `null` one used to crash the lookup).
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
 ### Changed
 

@@ -207,6 +207,26 @@ def _last_commit_author(root: Path, file_rel: Path) -> tuple[str, str] | None:
     return name, email
 
 
+_OLDEST = _dt.datetime.min.replace(tzinfo=_dt.UTC)
+
+
+def _approval_instant(at: object) -> _dt.datetime:
+    """Instant of an approval's ``at`` for ordering (RN-505).
+
+    A naive value is read as UTC. A missing or unparsable value sorts as
+    the oldest, so it never wins over a dated approval.
+    """
+    if not isinstance(at, str):
+        return _OLDEST
+    try:
+        instant = _dt.datetime.fromisoformat(at)
+    except ValueError:
+        return _OLDEST
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=_dt.UTC)
+    return instant
+
+
 def latest_valid_approval(root: Path, type_: str, doc_path: Path) -> dict | None:
     """Latest approval of ``type_`` whose hash matches the document.
 
@@ -217,7 +237,7 @@ def latest_valid_approval(root: Path, type_: str, doc_path: Path) -> dict | None
     if not approvals_dir.exists():
         return None
     documento_rel = doc_path.relative_to(root).as_posix()
-    candidates: list[tuple[str, dict, Path]] = []
+    candidates: list[tuple[_dt.datetime, dict, Path]] = []
     for file in approvals_dir.glob(f"{type_}-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
@@ -231,7 +251,7 @@ def latest_valid_approval(root: Path, type_: str, doc_path: Path) -> dict | None
             and data.get("documento") != documento_rel
         ):
             continue
-        candidates.append((data.get("at", ""), data, file))
+        candidates.append((_approval_instant(data.get("at")), data, file))
     candidates.sort(key=lambda item: item[0], reverse=True)
     for _at, data, _file in candidates:
         if data.get("sha256") == compute_document_hash(doc_path):
