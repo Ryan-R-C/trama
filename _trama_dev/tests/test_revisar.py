@@ -84,12 +84,31 @@ def test_rn706_review_diff_refuses_branch_of_other_task(tmp_path: Path) -> None:
 
 # --- RN-606: a blocking finding keeps the task from being published --------
 
-APPROVED = """# Review of T-001-1
+SECURITY = """## Security
+
+| # | Item | Result | Note |
+| --- | --- | --- | --- |
+| 1 | Input validated at the edge | pass | |
+| 2 | Authorization checked in the business rule | pass | |
+| 3 | No query or command built from user text | pass | |
+| 4 | No secret in code, committed config or logs | pass | |
+| 5 | No personal data in logs, errors or fixtures | pass | |
+| 6 | Errors without internal detail | pass | |
+| 7 | Least-privilege tokens and permissions | n/a | The task adds no token or permission |
+| 8 | New dependency justified and audited | n/a | No new dependency |
+| 9 | No dangerous command in hooks, scripts or workflows | pass | |
+| 10 | Outside content treated as data | pass | |
+"""
+
+APPROVED = f"""# Review of T-001-1
+
+Reviewers: trama-agent:architecture-reviewer, trama-agent:security-reviewer
 
 | Level | File | Line | Finding | Action |
 | --- | --- | --- | --- | --- |
 | SUGGESTION | app/views/card.py | 7 | Constrain title in schema | Add max_length |
 
+{SECURITY}
 VERDICT: approved for PR
 """
 
@@ -199,3 +218,127 @@ def test_rn706_empty_diff_says_to_commit(tmp_path: Path) -> None:
     (root / "app" / "draft.py").write_text("x = 1\n")
     with pytest.raises(ReviewInputError, match="Commit the changes"):
         git_diff(root, "t-001-1-feature")
+
+
+# --- RN-606/RN-607: the security review is a required layer ----------------
+
+
+def _row(item: int, result: str, note: str = "") -> str:
+    return f"| {item} | Item {item} | {result} | {note} |"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (
+            APPROVED.replace(", trama-agent:security-reviewer", ""),
+            "security-reviewer",
+        ),
+        (
+            APPROVED.replace(
+                "Reviewers: trama-agent:architecture-reviewer, "
+                "trama-agent:security-reviewer\n",
+                "",
+            ),
+            "Reviewers",
+        ),
+        (APPROVED.replace(SECURITY, ""), "security section"),
+        (
+            APPROVED.replace("| 10 | Outside content treated as data | pass | |\n", ""),
+            "10",
+        ),
+        (
+            APPROVED.replace(
+                "| 10 | Outside content treated as data | pass | |",
+                "| 10 | Outside content treated as data | pass | |\n"
+                "| 10 | Outside content treated as data | pass | |",
+            ),
+            "more than once",
+        ),
+        (
+            APPROVED.replace(
+                "| n/a | The task adds no token or permission |", "| n/a | |"
+            ),
+            "reason",
+        ),
+        (
+            APPROVED.replace(
+                "| 3 | No query or command built from user text | pass |",
+                "| 3 | No query or command built from user text | fail |",
+            ),
+            "item 3",
+        ),
+        (
+            APPROVED.replace(
+                "| 3 | No query or command built from user text | pass |",
+                "| 3 | No query or command built from user text | fix |",
+            ),
+            "item 8",
+        ),
+        (
+            APPROVED.replace(
+                "| 6 | Errors without internal detail | pass |",
+                "| 6 | Errors without internal detail | looks fine |",
+            ),
+            "item 6",
+        ),
+    ],
+    ids=[
+        "security-reviewer-not-listed",
+        "no-reviewers-line",
+        "no-security-section",
+        "item-missing",
+        "item-repeated",
+        "not-applicable-without-reason",
+        "failed-item",
+        "fix-outside-item-8",
+        "unknown-result",
+    ],
+)
+def test_rn606_review_check_requires_security_layer(
+    tmp_path: Path, text: str, reason: str
+) -> None:
+    _report(tmp_path, text)
+    result = _check(tmp_path)
+    assert result.exit_code == 1, result.output
+    assert reason in result.output
+
+
+def test_rn607_item_8_low_vulnerability_is_fix_and_passes(tmp_path: Path) -> None:
+    text = APPROVED.replace(
+        "| 8 | New dependency justified and audited | n/a | No new dependency |",
+        "| 8 | New dependency justified and audited | fix | One medium CVE, FIX row |",
+    )
+    _report(tmp_path, text)
+    result = _check(tmp_path)
+    assert result.exit_code == 0, result.output
+
+
+def test_rn606_security_section_in_portuguese(tmp_path: Path) -> None:
+    rows = "\n".join(
+        _row(i, "não se aplica", "fora do escopo") if i == 7 else _row(i, "ok")
+        for i in range(1, 11)
+    )
+    text = (
+        "# Revisão de T-001-1\n\n"
+        "Revisores: trama-agent:architecture-reviewer, trama-agent:security-reviewer\n\n"
+        "## Segurança\n\n"
+        "| # | Item | Resultado | Nota |\n| --- | --- | --- | --- |\n"
+        f"{rows}\n\n"
+        "VERDICT: approved for PR\n"
+    )
+    _report(tmp_path, text)
+    result = _check(tmp_path)
+    assert result.exit_code == 0, result.output
+
+
+def test_rn606_security_rows_outside_the_section_do_not_count(tmp_path: Path) -> None:
+    moved = (
+        APPROVED.replace(SECURITY, "")
+        + "\n"
+        + SECURITY.replace("## Security", "## Notes")
+    )
+    _report(tmp_path, moved)
+    result = _check(tmp_path)
+    assert result.exit_code == 1
+    assert "security section" in result.output

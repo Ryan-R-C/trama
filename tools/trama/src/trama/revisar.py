@@ -8,7 +8,8 @@ Judging the code is the job of the `trama-agent:architecture-reviewer` and
   closed when the branch is not the task's or the diff is empty (RN-706);
 - `review_verdict` reads the consolidated report and says whether it
   allows publishing: only an explicit approval with no open blocking
-  finding does (RN-606).
+  finding, signed by the security reviewer and with a result for each
+  item of the security checklist, does (RN-606, RN-607).
 """
 
 from __future__ import annotations
@@ -149,4 +150,108 @@ def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
         # Any column: a level written in another column still blocks.
         if any(cell in BLOCKING_LEVELS for cell in cells):
             return False, f"Open blocking finding: {line.strip()}"
+    ok, reason = security_layer(text)
+    if not ok:
+        return False, f"{path}: {reason}"
     return True, "approved for PR"
+
+
+# --- RN-606/RN-607: the security review is a required layer -----------------
+
+SECURITY_REVIEWER = "security-reviewer"
+SECURITY_ITEMS = range(1, 11)  # RN-607 lists ten items.
+
+_REVIEWERS = re.compile(
+    r"^\s*(?:Reviewers|Revisores)\s*:\s*(.*?)\s*$", re.IGNORECASE | re.MULTILINE
+)
+_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+_SECURITY_TITLE = re.compile(r"^(security|segurança|seguranca)\b", re.IGNORECASE)
+
+# The report is written in the scaffold's DOCS_LANGUAGE (RN-105), so the
+# results accept the English and the Portuguese words.
+_PASS = {"pass", "ok", "passa", "passou"}
+_FAIL = {"fail", "falha", "falhou"}
+_NOT_APPLICABLE = {"n/a", "na", "not applicable", "não se aplica", "nao se aplica"}
+_FIX = {"fix"}
+
+
+def _security_section(text: str) -> list[str] | None:
+    """Lines under the security heading, up to the next heading of its level."""
+    lines = text.splitlines()
+    for start, line in enumerate(lines):
+        heading = _HEADING.match(line)
+        if not heading or not _SECURITY_TITLE.match(heading.group(2)):
+            continue
+        level = len(heading.group(1))
+        section: list[str] = []
+        for following in lines[start + 1 :]:
+            nxt = _HEADING.match(following)
+            if nxt and len(nxt.group(1)) <= level:
+                break
+            section.append(following)
+        return section
+    return None
+
+
+def security_layer(text: str) -> tuple[bool, str]:
+    """Whether the report proves the security review ran (RN-606, RN-607).
+
+    The report must list the security reviewer on its `Reviewers:` line and
+    have a security section with a table `| # | Item | Result | Note |` that
+    gives one result for each of the ten RN-607 items. A failed item blocks;
+    `n/a` needs a reason; `fix` is only for item 8, a low or medium
+    vulnerability in a dependency. Fails closed on anything else.
+    """
+    reviewers = _REVIEWERS.findall(text)
+    if not reviewers:
+        return False, "the report has no 'Reviewers:' line (RN-606)"
+    if not any(SECURITY_REVIEWER in line for line in reviewers):
+        return False, (
+            f"the 'Reviewers:' line does not list trama-agent:{SECURITY_REVIEWER}; "
+            "the security review is required (RN-606)"
+        )
+    section = _security_section(text)
+    if section is None:
+        return False, "the report has no security section (RN-606)"
+    seen: set[int] = set()
+    for line in section:
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not cells or not cells[0].isdigit():
+            continue
+        item = int(cells[0])
+        if item not in SECURITY_ITEMS:
+            return False, f"the security section has an item {item}; RN-607 has 1 to 10"
+        if item in seen:
+            return False, f"the security section lists item {item} more than once"
+        seen.add(item)
+        result = cells[2].strip("*").strip().lower() if len(cells) > 2 else ""
+        note = " ".join(cells[3:]).strip()
+        if result in _PASS:
+            continue
+        if result in _FAIL:
+            return False, f"security item {item} failed; a failed item is a BLOCKER"
+        if result in _NOT_APPLICABLE:
+            if not note:
+                return False, (
+                    f"security item {item} is marked not applicable without a reason"
+                )
+            continue
+        if result in _FIX:
+            if item != 8:
+                return False, (
+                    f"security item {item} is FIX, but only item 8 (a low or "
+                    "medium vulnerability) can be FIX; a failed item is a BLOCKER"
+                )
+            continue
+        return False, (
+            f"security item {item} has result '{cells[2] if len(cells) > 2 else ''}'; "
+            "use pass, fail, n/a (with a reason) or fix (item 8 only)"
+        )
+    missing = [str(i) for i in SECURITY_ITEMS if i not in seen]
+    if missing:
+        return False, (
+            f"the security section is missing item(s) {', '.join(missing)} of RN-607"
+        )
+    return True, "security review recorded"
