@@ -16,7 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `trama implement status` always printed `pending`: it never read the board, and its `--project-root` option was unused. It now takes each task's status from the column of its card in `<project-root>/.trama/board.json`, like `trama task list`, and still prints `pending` for a task without a card or a project without a board.
 - `docs/commands.md` lists `trama task`, `implement`, `review run/show` and `agent` as available on `main`; the table of commands landing with open PRs #7 to #13, all closed by now, is replaced by a pointer to the open pull requests.
+- `trama approvals status` gave the wrong reason for an invalid approval ("changed after approval" when the document was missing, "hash mismatch" when it had changed) and crashed with a traceback when the latest approval named no document; it now says "is missing", "changed after approval" or "names no document". The status tests check that the line starts with `valid —` or `invalid —`, since "invalid" contains "valid".
 ### Changed
 
 - The test suite no longer uses click's deprecated `CliRunner.isolated_filesystem` (removed in Click 9); the two CLI approval tests use pytest's `tmp_path` with `monkeypatch.chdir` instead. A new `_trama_dev/tests/conftest.py` turns any click `DeprecationWarning` into a test failure, so deprecated click APIs cannot return unnoticed.
@@ -29,17 +31,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `tools/trama/src/trama/cli.py.bak`, a stale copy of the CLI committed by mistake; `.gitignore` now ignores `*.bak` and `*.orig`.
 - `trama implement task`, which wrote placeholder files with `pass` bodies; the keyword matcher that graded every diff in `trama review run`; and the briefing parser that invented the rule "The application must work correctly" when the briefing had none.
 
 ### Fixed
 
+- `trama board move` refused Review → In Progress, the one move back that the transition table allows (spec section 2.3, RN-603) when a review has a `BLOCKER` finding or the pull request gets a change request; it now allows that move and still refuses every other move back. Moving a card out of Done now says that Done is the last column instead of "missing transition not allowed; move to '-' first". `_trama_dev/tests/test_board_cli.py` covers `board init`, `add`, `show` and `move` from the command line.
 - `trama init` no longer writes a fastapi-mvc app skeleton into the scaffold (RN-103, RN-904).
 - RN-509: agents started by `trama agent spawn`, `multi` and `worktree` now really run with `TRAMA_AGENT=1` (the variable was set but never passed to Hermes), and never receive an approval skill, whatever its spelling (`trama-aprovar`, `trama_aprovar`, `approve`, `trama-agent:approve`, or inside a comma-separated list), refused when any segment of the name (split on `-`, `:`, `/` and `.`) starts with `aprov` or `approv`, so variants such as `trama-approver` or `trama.approve` are refused too, and only `trama-aprovisionar`, a known other name, reaches the agent; `trama agent skills` no longer offers it. `trama approve` and `record_approval()` refuse when `TRAMA_AGENT` is set to anything but empty, `0`, `false`, `no` or `off`. Skills other than `trama-aprovar` no longer pre-allow `uv run trama *`, which included `trama approve`. This is a layer that an ordinary agent respects, not a guarantee: an agent controls its own environment and can still unset the variable or write an approval file by hand. The guarantee comes from RN-507 (approval recorded by a GitHub event), which is still pending.
 - RN-706: `trama review run` reads the diff from the app's own git in `app/` (RN-102) instead of the scaffold, which ignores that folder and always gave an empty diff and an "approved" verdict. An empty or unreadable diff, or a branch of another task, now fails without writing a report. Uncommitted changes are not reviewed, and the error says to commit them on the task branch.
+- `trama validate` printed "An unexpected error occurred … argument after ** must be a mapping, not list" for a JSON list or a frontmatter list, and a JSON parse error for a Markdown file without frontmatter; it now says the document must hold a mapping, that the Markdown file has no YAML frontmatter, or that the file is not valid JSON, and still exits 1.
 - `trama task show`, `task list` and `implement status` read the Markdown plan that `trama plan` writes (`docs/plans/NNN-slug.md`, YAML frontmatter), and still read JSON; before, they only parsed JSON and crashed on every plan the tool itself produces. An invalid plan now exits 1 with a message instead of a traceback.
 - The skills call `uv run --project tools/trama trama …` instead of `uv run trama …`, which fails at the scaffold root because the only `pyproject.toml` is in `tools/trama/`.
 - The CI runs `make check` instead of repeating its commands, and gitleaks there scans the whole history instead of the last commit; it runs on every pull request, whatever its base, so stacked PRs are checked too; `make check` no longer regenerates the schemas, so stale ones fail the check (T-05).
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.
+- `docs/commands.md` matches the CLI: `trama validate` and `trama approve` take a file, approvals are written to `.trama/approvals/<type>-<doc>-<date>.json` (not `spec.json`), and `trama verify-approvals` checks the hash and that no bot committed the approval (not "the requester").
 
 ### Added
 

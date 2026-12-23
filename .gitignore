@@ -20,3 +20,7 @@ secrets/
 
 # Trama runtime scratch
 .trama/tmp/
+
+# Editor and manual backups never enter git
+*.bak
+*.orig
