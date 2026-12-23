@@ -9,8 +9,8 @@ def test_agent_skills() -> None:
     runner = CliRunner()
     result = runner.invoke(agent_cmd, ["skills"])
     assert result.exit_code == 0
-    assert "trama-plano" in result.output
-    assert "trama-arquitetura" in result.output
+    assert "trama-agent:plan" in result.output
+    assert "trama-agent:architecture" in result.output
 
 
 def test_agent_spawn_help() -> None:

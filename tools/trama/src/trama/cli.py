@@ -362,8 +362,8 @@ def init_cmd(briefing, dest):
     1. Copy the briefing, unchanged, to docs/spec/00-briefing.md
     2. Create the Kanban board
 
-    The spec comes from the trama-entrevista and trama-regras skills, and
-    the plan from trama-plano; nothing here invents objectives or rules.
+    The spec comes from the trama-agent:interview and trama-agent:rules skills, and
+    the plan from trama-agent:plan; nothing here invents objectives or rules.
     """
     from trama.init_project import init_project
 
@@ -373,7 +373,9 @@ def init_cmd(briefing, dest):
     click.echo(f"   board: {result.board_path}")
     click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
-    click.echo("  /trama-entrevista, then /trama-regras and /trama-plano")
+    click.echo(
+        "  /trama-agent:interview, then /trama-agent:rules and /trama-agent:plan"
+    )
 
 
 # Keep alias for compatibility
@@ -471,7 +473,7 @@ def task_list(plan_path, board_path):
 def implement_cmd():
     """Implementation status of the plan's tasks (T-22).
 
-    The code itself is written by the trama-implementar skill, tests first.
+    The code itself is written by the trama-agent:implement skill, tests first.
     """
 
 
@@ -564,7 +566,7 @@ def review_show(task_id, root):
 
     if not report_path.exists():
         click.echo(f"❌ No review found for {task_id}", err=True)
-        click.echo(f"   Run the trama-revisar skill for {task_id}", err=True)
+        click.echo(f"   Run the trama-agent:review skill for {task_id}", err=True)
         sys.exit(1)
 
     content = report_path.read_text(encoding="utf-8")
@@ -629,7 +631,7 @@ def agent_cmd():
     "--skill",
     "skill_name",
     default="",
-    help="Trama skill to load (trama-entrevista, trama-plano, etc.)",
+    help="Trama skill to load (trama-agent:interview, trama-agent:plan, etc.)",
 )
 @click.option(
     "--profile",
@@ -837,21 +839,21 @@ def agent_worktree(prompt, repo_path, branch, skill_name):
 def agent_skills():
     """List available Trama skills for agents."""
     skills = [
-        ("trama-entrevista", "Interview/requirements gathering (T-06)"),
-        ("trama-regras", "Business rules extraction (RN-503)"),
-        ("trama-arquitetura", "FastAPI-MVC architecture generation (T-20)"),
-        ("trama-plano", "Task plan creation from spec (T-11)"),
-        ("trama-quadro", "Kanban board management (T-13)"),
-        ("trama-revisar", "Code review with security checklist (T-23)"),
-        ("trama-implementar", "Implement one task, tests first (T-22)"),
-        ("trama-agente", "Agent orchestration & workflow"),
+        ("trama-agent:interview", "Interview/requirements gathering (T-06)"),
+        ("trama-agent:rules", "Business rules extraction (RN-503)"),
+        ("trama-agent:architecture", "FastAPI-MVC architecture generation (T-20)"),
+        ("trama-agent:plan", "Task plan creation from spec (T-11)"),
+        ("trama-agent:board", "Kanban board management (T-13)"),
+        ("trama-agent:review", "Code review with security checklist (T-23)"),
+        ("trama-agent:implement", "Implement one task, tests first (T-22)"),
+        ("trama-agent:agent", "Agent orchestration & workflow"),
     ]
 
     click.echo("Available Trama skills for agents:")
     for skill, desc in skills:
         click.echo(f"  {skill:<25} {desc}")
     click.echo(
-        '\nUsage: trama agent spawn --skill trama-plano "Create a plan from spec"'
+        '\nUsage: trama agent spawn --skill trama-agent:plan "Create a plan from spec"'
     )
 
 

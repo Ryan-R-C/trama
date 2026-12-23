@@ -1,4 +1,4 @@
-# Review checklist (trama-revisar)
+# Review checklist (trama-agent:review)
 
 Each item that fails is a `BLOCKER` finding unless marked otherwise.
 
