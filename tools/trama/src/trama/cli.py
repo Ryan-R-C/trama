@@ -441,21 +441,30 @@ def implement_cmd():
     type=click.Path(exists=True),
     help="Path to plan file",
 )
-@click.option("--project-root", "root", default=".", type=click.Path())
+@click.option(
+    "--project-root",
+    "root",
+    default=".",
+    type=click.Path(),
+    help="Scaffold root; the status comes from its .trama/board.json",
+)
 def implement_status(plan_path, root):
-    """Show implementation status of all tasks in a plan."""
+    """Show implementation status of all tasks in a plan.
+
+    Each task's status is its column on the board; a task without a card,
+    or a project without a board, is pending.
+    """
     from trama.implementar import show_task_status
 
     plan = _load_plan(plan_path)
+    board_file = Path(root) / ".trama" / "board.json"
 
     click.echo(f"Implementation status for plan: {plan.title}")
     click.echo("=" * 50)
 
     for task in plan.tasks:
         result = show_task_status(
-            task.id,
-            plan,
-            None,  # Board not needed for file status
+            task.id, plan, board_file if board_file.exists() else None
         )
         status = result.get("status", "unknown")
         files = result.get("files", [])
