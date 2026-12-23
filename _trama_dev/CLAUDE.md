@@ -45,9 +45,9 @@ Dependencies point inward and import-linter checks it in CI.
 | Contracts | `tools/trama/src/trama/contracts/` | standard library, pydantic | `Approval`, `Board`, `Card`, `Plan`, `Task`, `Config` models; JSON Schema export; enums exactly as in the spec |
 | Core | `tools/trama/src/trama/core/` | contracts | hashing (RN-203), approvals (RN-504, 505, 507), board transitions (RN-603), plans (RN-401 to 408), scope (RN-702, 708), adoption (RN-801 to 810), sync (RN-901 to 903), update (RN-905) |
 | CLI | `tools/trama/src/trama/cli/` | core, contracts | Typer commands; parsing, printing and exit codes only |
-| Hooks | `.trama/hooks/` | standard library only | `guard_scope`, `guard_secrets`, `format`, `check_on_stop`; read JSON files, never the package |
-| Skills | `.agents/skills/` | — | Markdown, English; call the CLI as `uv run --project tools/trama trama …` |
-| Subagents | `.claude/agents/` | — | `explorer`, `planner`, `implementer`, `architecture-reviewer`, `security-reviewer` |
+| Hooks | `hooks/` (plugin, RN-909) | standard library only | `guard_scope`, `guard_secrets`, `format`, `check_on_stop`; read JSON files, never the package |
+| Skills | `skills/` (plugin, RN-901) | — | Markdown, English; call the CLI as `uv run --project tools/trama trama …` |
+| Subagents | `agents/` (plugin, RN-909) | — | `explorer`, `planner`, `implementer`, `architecture-reviewer`, `security-reviewer` |
 | Runner (phase 3) | `_trama_dev/runner/` | its own package | FastAPI service and Agent SDK worker |
 
 The hooks repeat two small pieces of core logic (hash normalization and scope matching) so they can stay dependency-free. **Parity tests** run the hook and the core function on the same fixtures and must agree.

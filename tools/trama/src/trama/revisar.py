@@ -1,7 +1,7 @@
 """T-23: the deterministic half of `trama-revisar`.
 
-Judging the code is the job of the `trama-revisor-arquitetura` and
-`trama-revisor-seguranca` subagents, driven by the `trama-revisar` skill
+Judging the code is the job of the `trama-agent:architecture-reviewer` and
+`trama-agent:security-reviewer` subagents, driven by the `trama-agent:review` skill
 (RN-606). The CLI only does what must not depend on a model:
 
 - `task_diff` hands the reviewers the diff of the task's branch, and fails

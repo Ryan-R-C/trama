@@ -1,16 +1,15 @@
 ---
-name: trama-revisor-arquitetura
+name: architecture-reviewer
 description: Confere o diff contra MVC, plano e ADRs; devolve achados com arquivo e linha. Nao conserta, so aponta. Use ao final de uma implementacao, antes do PR.
 tools: Read, Grep, Glob, Bash
 model: opus
-permission_mode: plan
 disallowedTools: Edit, Write
 ---
 
-# Subagente: Revisor de Arquitetura (trama-revisor-arquitetura)
+# Subagente: Revisor de Arquitetura (trama-agent:architecture-reviewer)
 
 ## Quando delegar
-- Apos a implementacao de uma tarefa (`trama-implementador` terminou)
+- Apos a implementacao de uma tarefa (`trama-agent:implementer` terminou)
 - Antes de abrir o PR (portao 3)
 - Quando precisar validar se o codigo segue a arquitetura decidida
 
@@ -43,7 +42,6 @@ Relatorio em `docs/reviews/<ID>-arquitetura.md` com tres niveis:
 - Devolve achados com **arquivo:linha** para cada item
 - NUNCA edita codigo (`disallowedTools: Edit, Write`)
 - Modelo: Opus (melhor raciocinio para revisao)
-- `permission_mode`: plan (so leitura e analise)
 
 ## Exemplo de saida
 ```markdown
@@ -64,7 +62,7 @@ Relatorio em `docs/reviews/<ID>-arquitetura.md` com tres niveis:
 
 ## Exemplo de prompt para delegacao
 ```
-Use o subagente trama-revisor-arquitetura para revisar a branch atual.
+Use o subagente trama-agent:architecture-reviewer para revisar a branch atual.
 Plano: docs/plans/003-limite-coluna.md
 Tarefa: T-003-2
 Diff: git diff main...HEAD

@@ -52,13 +52,15 @@ trama agent skills|spawn|multi|worktree|wait  # Manage Hermes agents (#7, #12)
 
 ```
 Trama/
-├── .agents/skills/              # Skills (one folder per skill)
-├── .claude/                     # Claude settings and agent configs
+├── .claude-plugin/              # Claude Code plugin and marketplace manifests
+├── skills/                      # Skills of the plugin (one folder per skill)
+├── agents/                      # Subagents of the plugin
+├── hooks/                       # Hooks of the plugin: session start and the guards
+├── .claude/                     # Claude settings: permissions and sandbox
 ├── .trama/                      # Trama runtime data
 │   ├── config.toml             # Project settings
 │   ├── approvals/              # Recorded approvals
-│   ├── board.json              # Kanban board state
-│   └── hooks/                  # Guard scripts
+│   └── board.json              # Kanban board state
 ├── tools/trama/                # The trama CLI (Python, uv)
 ├── docs/
 │   ├── spec/                   # Briefing, goals, rules
@@ -92,6 +94,8 @@ The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skil
 For now the skills run the CLI as `uv run trama …`, so they work only in the Trama repository or a scaffold made from it, where `tools/trama/` exists. In another repository those commands fail until the installable CLI lands (T-49).
 
 You don't have to call them by hand. At the root of a Trama project, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In a subfolder such as `app/` the hook asks you to open the session at the project root, in the Trama repository itself it points to `_trama_dev/CLAUDE.md`, and anywhere else it adds one short line. The hook runs with `python3`, then `python`, then `py -3`, for Git Bash on Windows (not yet tested on a Windows machine).
+
+The plugin also brings the guards around tool calls (scope, secrets, formatter and the end-of-turn check, `hooks/hooks.json`) and the subagents `trama-agent:explorer`, `planner`, `implementer`, `architecture-reviewer` and `security-reviewer` (`agents/`). A scaffold's `.claude/settings.json` keeps only permissions and the sandbox, so no guard runs twice. The guards act only inside a Trama project, the session folder or its nearest parent with `.trama/`, and do nothing in other repositories.
 
 Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `marketplace.json` and `tools/trama/pyproject.toml`): Claude Code only updates an installed plugin when the version changes. Repositories that use Trama pin the plugin to a release tag, starting with `trama-agent-v0.1.0`, so a change on `main` reaches them only when they move to a new tag.
 

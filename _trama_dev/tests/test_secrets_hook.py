@@ -9,6 +9,7 @@ gitleaks blocks commits; extra patterns in ``.trama/segredos.txt``;
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,9 +17,14 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOK = ROOT / ".trama" / "hooks" / "secrets_guard.py"
-SETTINGS = ROOT / ".claude" / "settings.json"
+HOOK = ROOT / "hooks" / "secrets_guard.py"
+HOOKS_JSON = ROOT / "hooks" / "hooks.json"
 TEMPLATES_DIR = ROOT / "templates"
+
+
+def _hook_env() -> dict[str, str]:
+    """The hook finds the project from the payload, not from this session."""
+    return {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
 
 
 def _run_hook(
@@ -30,12 +36,13 @@ def _run_hook(
         capture_output=True,
         text=True,
         cwd=str(cwd or ROOT),
+        env=_hook_env(),
         timeout=30,
         check=False,
     )
 
 
-def _read_payload(file_path: str, cwd: str = "/project") -> dict:
+def _read_payload(file_path: str, cwd: str = str(ROOT)) -> dict:
     return {
         "tool_name": "Read",
         "tool_input": {"file_path": file_path},
@@ -44,7 +51,7 @@ def _read_payload(file_path: str, cwd: str = "/project") -> dict:
     }
 
 
-def _bash_payload(command: str, cwd: str = "/project") -> dict:
+def _bash_payload(command: str, cwd: str = str(ROOT)) -> dict:
     return {
         "tool_name": "Bash",
         "tool_input": {"command": command},
@@ -84,7 +91,7 @@ def test_hook_blocks_approvals_write_and_bash_approve() -> None:
             "tool_input": {
                 "file_path": "/project/.trama/approvals/plan-001-2026-01-01.json"
             },
-            "cwd": "/project",
+            "cwd": str(ROOT),
             "session_id": "test",
         }
     )
@@ -130,11 +137,10 @@ def test_precommit_template_exists_and_calls_gitleaks() -> None:
     assert "gitleaks" in dumped
 
 
-def test_settings_registers_secrets_hook() -> None:
-    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-    hooks = settings.get("hooks", {})
-    pre = hooks.get("PreToolUse", [])
-    assert pre, "settings has no PreToolUse"
+def test_plugin_registers_secrets_hook() -> None:
+    plugin_hooks = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]
+    pre = plugin_hooks.get("PreToolUse", [])
+    assert pre, "hooks.json has no PreToolUse"
     entries = [entry for entry in pre if "secrets_guard.py" in json.dumps(entry)]
     assert entries, "secrets_guard.py not registered in hooks"
     matchers = " ".join(entry.get("matcher", "") for entry in entries)

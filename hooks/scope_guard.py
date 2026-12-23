@@ -22,12 +22,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
+try:
+    from _project import project_root, real_path
+except Exception as exc:  # nosec BLE001  # cannot decide, blocks (RN-706)
+    print(f"❌ Scope guard: cannot load its helper ({exc}); blocking.", file=sys.stderr)
+    sys.exit(2)
+
 # Patterns that always pass (config, docs of the flow).
 ALWAYS_ALLOWED_PATTERNS = [
     r"\.claude/.*",
     r"\.trama/approvals/.*",
     r"\.trama/board\.json",
-    r"\.trama/hooks/.*",
     r"docs/spec/.*",
     r"docs/plans/.*",
     r"docs/adr/.*",
@@ -133,7 +138,6 @@ def main() -> None:
 
     tool_name = input_data.get("tool_name", "")
     tool_input = input_data.get("tool_input", {}) or {}
-    cwd = input_data.get("cwd", os.getcwd())
 
     if tool_name not in ("Edit", "Write"):
         sys.exit(0)
@@ -141,8 +145,14 @@ def main() -> None:
     if not file_path:
         sys.exit(0)
 
+    root = project_root(input_data, file_path)
+    if root is None:
+        sys.exit(0)  # not a Trama project: the plugin stays out of the way
+    cwd = str(root)
+
+    # Symlinks and ".." resolved, so "docs/spec/../../app/x.py" is app/x.py.
     try:
-        rel = str(Path(file_path).relative_to(Path(cwd)))
+        rel = str(real_path(file_path).relative_to(root))
     except ValueError:
         sys.exit(0)
     rel = rel.replace("\\", "/")
@@ -193,4 +203,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # nosec BLE001  # cannot decide, blocks (RN-706)
+        print(f"❌ Scope guard: unexpected error ({exc}); blocking for security.", file=sys.stderr)
+        sys.exit(2)
