@@ -185,8 +185,25 @@ def record_approval(
     )
     path = approval_path(root, type, document, approval.at)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(approval.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    return path
+    return _write_new_file(path, approval.model_dump_json(indent=2) + "\n")
+
+
+def _write_new_file(path: Path, text: str) -> Path:
+    """Write ``text`` to ``path`` or, if it exists, to ``<stem>-2``, ``-3``...
+
+    RN-504: an approval is always a new file and never overwrites an old one.
+    Exclusive creation keeps two approvals at the same moment apart too.
+    """
+    candidate = path
+    n = 1
+    while True:
+        try:
+            with candidate.open("x", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+            return candidate
+        except FileExistsError:
+            n += 1
+            candidate = path.with_name(f"{path.stem}-{n}{path.suffix}")
 
 
 def _is_bot_author(name: str, email: str) -> bool:
