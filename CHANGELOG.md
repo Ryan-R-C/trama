@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `trama init` copies the briefing unchanged to `docs/spec/00-briefing.md` and no longer derives objectives, rules or a plan from it; those come from `trama-agent:interview`, `trama-agent:rules` and `trama-agent:plan`.
 - The security review is now a required layer of the code review (RN-606, RN-607): the security reviewer must run from the plugin, the review report must list it and carry a security section, and `trama review check` must refuse a report without them. The security checklist grows from six to ten items, adding personal data, least-privilege tokens and permissions, dependency audits, dangerous commands in hooks and workflows, and prompt injection from content read from outside. Roadmap task T-53 implements it, right after T-48.
 - Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
+- The roadmap's T-12 follows RN-503: its sample approval skill, which ran the approval by context injection, gives way to a note pointing to `skills/approve/SKILL.md`, and the other mentions of `/trama-aprovar` say that the human approves in their own terminal.
 
 ### Removed
 

@@ -40,7 +40,7 @@ No fim, rode `make check` e mostre a saída.
 - [ ] SKILL.md, script ou README da pasta atualizado.
 - [ ] PR com objetivo, como testar e riscos.
 
-**Quando a Trama passa a construir a si mesma:** até a T-13 você planeja com o modo de planejamento do próprio Claude Code. A partir da T-14, cada tarefa passa por `/trama-plano` e `/trama-aprovar` dentro do repositório da Trama, e o hook de escopo fica ligado. Os atritos que aparecerem viram tarefas no quadro; é o teste mais honesto do produto.
+**Quando a Trama passa a construir a si mesma:** até a T-13 você planeja com o modo de planejamento do próprio Claude Code. A partir da T-14, cada tarefa passa por `/trama-plano` e pela aprovação que você digita no seu terminal (RN-503) dentro do repositório da Trama, e o hook de escopo fica ligado. Os atritos que aparecerem viram tarefas no quadro; é o teste mais honesto do produto.
 
 ## Fase 0 · Fundação (semana 1)
 
@@ -223,7 +223,7 @@ A fase 1a entrega a metade "pensar" do fluxo: entrevista, regras, arquitetura, p
 | T-09 | Skill trama-regras | `skills/trama-regras/SKILL.md` | Toda RN tem regra, exemplo e teste esperado; o validador confere |
 | T-10 | Skill trama-arquitetura | `skills/trama-arquitetura/SKILL.md` | Uma ADR por decisão; preset escolhido registrado na spec |
 | T-11 | Skill trama-plano e `trama plan new` | `skills/trama-plano/`, `src/trama/plans.py` | Plano válido; cada tarefa em uma camada e com até 5 arquivos; um cartão por tarefa no quadro |
-| T-12 | Skill trama-aprovar, `trama approve` e `trama verify-approvals` | `skills/trama-aprovar/`, `src/trama/approvals.py` | Editar o documento invalida a aprovação; `verify-approvals` falha em aprovação criada por commit de bot |
+| T-12 | Skill trama-aprovar, `trama approve` e `trama verify-approvals` | `skills/trama-aprovar/`, `src/trama/approvals.py` | Editar o documento invalida a aprovação; `verify-approvals` falha em aprovação criada por commit de bot; a skill mostra o comando de terminal e não aprova (RN-503) |
 | T-13 | Skill trama-quadro e `trama board` | `skills/trama-quadro/`, `src/trama/board.py` | Transição fora da tabela é recusada com a exigência que falta |
 
 **Como escrever cada SKILL.md**
@@ -268,28 +268,12 @@ Estado atual da spec:
 6. Ordene por prioridade e dependência: objetivos de prioridade alta primeiro; dentro deles, models antes de services e services antes de controllers. Se algo marcado como alta parecer secundário, diga por quê em uma linha e pergunte antes de seguir.
 7. Liste riscos e o que fica para depois.
 8. Rode `uv run trama validate` no plano e corrija até passar.
-9. Termine com um resumo de 5 linhas e peça: "Revise o plano e aprove com /trama-aprovar plano <caminho>".
+9. Termine com um resumo de 5 linhas e peça: "Revise o plano e aprove no seu terminal" (o comando exato está em `skills/approve/SKILL.md`, RN-503).
 ```
 
-**trama-aprovar (T-12), arquivo completo**
+**trama-aprovar (T-12)**
 
-```markdown
----
-name: trama-aprovar
-description: Registra a aprovação humana de uma spec, de um plano ou de um PR.
-disable-model-invocation: true
-argument-hint: "[spec|plano|pr] [caminho]"
-allowed-tools: Bash(uv run trama approve *)
----
-
-Resultado do registro:
-
-!`uv run trama approve $ARGUMENTS`
-
-Mostre o resultado acima em uma frase. Se houver erro, diga o que falta e não tente aprovar de outro jeito.
-```
-
-Dois detalhes fazem a aprovação ficar nas suas mãos. Com `disable-model-invocation: true`, só você dispara a skill digitando o comando. E a sintaxe `!` roda o `trama approve` quando a skill é carregada, antes de o modelo ver qualquer coisa, então não é o modelo quem grava o arquivo. O `trama approve` pega o nome do aprovador do `git config`. Se o sandbox ou uma regra bloquear o comando, rode `uv run trama approve plano <caminho>` no seu próprio terminal; o resultado é o mesmo.
+Mudado em 19/12/2026 (RN-503): a skill não roda mais a aprovação. O `.claude/settings.json` do template nega o comando à sessão (RN-509), então a skill mostra o estado do portão e o comando exato para você rodar no seu próprio terminal; só você grava a aprovação. O arquivo atual está em `skills/approve/SKILL.md`, e o comando pega o nome do aprovador do `git config`.
 
 **trama-quadro (T-13):** injeta `uv run trama board show` com `!` e só move cartões pelo CLI, que aplica a tabela de transições.
 
@@ -312,7 +296,7 @@ Os hooks transformam as regras do fluxo em bloqueios reais: o agente simplesment
 
 1. Lê `tool_input.file_path`. Caminhos fora de `app/` (o repositório do app) passam direto.
 2. Descobre a tarefa pela branch atual do repositório em app/ (`t-003-2-coluna-cheia` vira `T-003-2`). Sem tarefa na branch, bloqueia: "Crie a branch da tarefa antes de editar código".
-3. Procura a aprovação mais recente do plano e recalcula o hash do arquivo. Sem aprovação ou com hash diferente, bloqueia e manda pedir `/trama-aprovar`.
+3. Procura a aprovação mais recente do plano e recalcula o hash do arquivo. Sem aprovação ou com hash diferente, bloqueia e manda aprovar o plano no terminal (RN-503).
 4. Libera se o caminho casa com um glob do escopo da tarefa; senão bloqueia listando os arquivos permitidos e sugerindo atualizar o plano.
 
 **guarda\_segredos.py (PreToolUse, Read|Edit|Write|Bash)**
