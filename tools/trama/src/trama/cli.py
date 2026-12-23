@@ -540,7 +540,11 @@ def review_diff_cmd(task_id, root):
 @click.argument("task_id")
 @click.option("--root", "root", default=".", type=click.Path(), help="Scaffold root")
 def review_check(task_id, root):
-    """Exit 0 only if docs/reviews/<ID>.md approves the task with no open block."""
+    """Exit 0 only if docs/reviews/<ID>.md approves the task with no open block.
+
+    The report must also list the security reviewer and give a result for
+    each of the ten security checklist items (RN-606, RN-607).
+    """
     from trama.revisar import review_verdict
 
     ok, reason = review_verdict(task_id, Path(root))
