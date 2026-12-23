@@ -69,7 +69,7 @@ def test_init_cli_points_to_the_interview(tmp_path):
         main, ["init", "--briefing", str(briefing), "--dest", str(tmp_path / "out")]
     )
     assert result.exit_code == 0, result.output
-    assert "/trama-entrevista" in result.output
+    assert "/trama-agent:interview" in result.output
 
 
 def _written_files(root):
