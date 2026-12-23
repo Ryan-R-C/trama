@@ -4,6 +4,8 @@
   <img src="docs/assets/logo.png" alt="TRAMA logo - black and white geometric mask design with TRAMA text" width="300" height="auto">
 </div>
 
+![Trama cover: the TRAMA mask logo beside a terminal session that creates a project, adds cards to the board, moves a card to Spec and checks the spec approvals](docs/assets/cover.png)
+
 ---
 
 Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
