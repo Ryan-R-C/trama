@@ -14,7 +14,7 @@ import json
 import os
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from trama.contracts.approval import Approval, TaskScope
 
@@ -95,6 +95,24 @@ def compute_document_hash(doc_path: Path) -> str:
     raw = raw.replace("\r\n", "\n").replace("\r", "\n")
     normalized = "\n".join(line.rstrip() for line in raw.splitlines())
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def document_inside_root(root: Path, document: str) -> Path | None:
+    """Path of ``document`` under ``root``, or None when it points outside.
+
+    An approval names a repository-relative document. An absolute path (POSIX
+    or Windows, with or without a drive) or one that climbs out of ``root``
+    is refused, so a check never hashes a file elsewhere on the machine
+    (RN-706).
+    """
+    if PurePosixPath(document).is_absolute() or PureWindowsPath(document).anchor:
+        return None
+    candidate = (root / document).resolve()
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError:
+        return None
+    return candidate
 
 
 def _slug_doc(document: str) -> str:
@@ -275,7 +293,13 @@ def verify_approvals(root: Path) -> list[str]:
         except (OSError, ValueError) as e:
             problems.append(f"{file.name}: invalid file ({e})")
             continue
-        doc_path = root / approval.document
+        inside = document_inside_root(root, approval.document)
+        if inside is None:
+            problems.append(
+                f"{file.name}: document is outside the repository: {approval.document}"
+            )
+            continue
+        doc_path = inside
         if not doc_path.exists():
             problems.append(f"{file.name}: missing document: {approval.document}")
             continue
