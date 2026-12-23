@@ -11,10 +11,10 @@ Current spec status:
 
 1. If the status above is not "valid", stop and say which document needs approval.
 2. Read docs/spec/, docs/adr/ and the AGENTS.md. Use the explorer subagent to map the existing code.
-3. Create the file with `uv run --project tools/trama trama plan new "$ARGUMENTS"` and fill it in from the template.
+3. Create the file with `uv run --project tools/trama trama plan new --spec <spec file> --title "$ARGUMENTS"` (the spec file is JSON) and fill it in from the template.
 4. Break it into tasks that fit in one session: one layer per task (model, repository, service, controller, view), up to 5 files, tests included.
 5. Each task cites the RNs it implements and names the test for each RN.
 6. Order by priority and dependency: high-priority objectives first; within them, models before services and services before controllers. If something marked high looks secondary, say why in one line and ask before continuing.
 7. List risks and what is left for later.
-8. Run `uv run --project tools/trama trama validate` on the plan and fix until it passes.
+8. Run `uv run --project tools/trama trama validate plan <path>` on the plan and fix until it passes.
 9. End with a 5-line summary and ask: "Review the plan and approve it in your own terminal with `uv run --project tools/trama trama approve plan <path>`".
