@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md`.
+Atualizado em 23/12/2026, a partir da `main` em `9e9f868` (merge do PR 51) e de uma revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md`.
 
 ## Como ler
 
@@ -11,8 +11,9 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 
 ## Estado da `main`
 
-- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências.
-- **A `main` recusa merge com CI vermelho desde 18/12.** O ruleset "Proteger branch principal" exige PR e o check `check` do workflow `Trama · Check`.
+- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências. Em `9e9f868`, o workflow `Trama · Check` passou.
+- **A `main` recusa merge com CI vermelho desde 18/12.** O ruleset "Proteger branch principal" exige PR e o check `check` do workflow `Trama · Check`. O PR 31 faz esse check rodar `make check`.
+- **Nenhuma tag de release existe ainda** (`gh api repos/Ryan-R-C/trama/tags` vazio em 23/12).
 
 ## Fase 0 · Fundação
 
@@ -26,14 +27,19 @@ Atualizado em 18/12/2026, a partir da `main` em `8699ab0` e de uma revisão cont
 
 ## Fase 1 · Núcleo (T-06 a T-19)
 
-Código existe para contratos, templates, skills, `plan`, `approve`, `board` e os quatro hooks (PRs 4 e 5). Divergências da especificação encontradas na revisão:
+Código existe para contratos, templates, skills, `plan`, `approve`, `board` e os quatro hooks (PRs 4 e 5). Divergências da especificação encontradas na revisão de 18/12 e o que aconteceu com cada uma:
 
-- **Contrato `Approval` (seção 4 da spec):** o código usa `type`, `at`, `origin`, valores em minúsculas (`plan`, `local`) e não tem `event_id`; a spec define `kind`, `approved_at`, `source`, `SPEC | PLAN | PR`, `LOCAL | GITHUB_LABEL | RUNNER` e `event_id`. O código ainda tem o campo `task` para aprovar só uma tarefa, o que a RN-506 proíbe.
-- **Skills chamam o CLI de um jeito que não funciona:** `uv run trama …` na raiz falha (`Failed to spawn: trama`), porque o pacote está em `tools/trama/`. Isso inclui `trama-aprovar`, então o portão de aprovação pela skill não funciona. O PR 13, que corrigia isso, foi fechado sem merge.
-- **Lugar e nomes das skills e subagentes:** resolvido. As skills estão em `skills/` (T-46, PR 29) e os subagentes e os guardas vêm do plugin, em `agents/` e `hooks/` (T-48), com os nomes finais em inglês.
-- **`trama init` gera código de app:** escreve um esqueleto fastapi-mvc e cria um plano sem aprovação `SPEC`. Contraria a RN-103, a RN-904 ("NÃO DEVE gerar código de app") e a RN-401.
-- **Aprovação de teste dentro do template:** `.trama/approvals/plan-doc-2026-12-15.json` aponta para uma pasta temporária do pytest no Windows. O template deve ter `.trama/approvals/` vazio (RN-904). Pela RN-509 um agente não pode apagá-lo: a remoção tem de ser sua.
-- **Outros:** CLI em Click, não em Typer (Stack do `_trama_dev/CLAUDE.md`); `cli.py.bak` e `SKILL.md.bak` versionados; `.trama/segredos.txt` em vez de `.trama/secrets.txt` (RN-703); camada `core` ausente (módulos soltos em `trama/`); o PR 4 reformatou um bloco de exemplo dentro do `roadmap.md`.
+- **Contrato `Approval` (seção 4 da spec): aberto.** O código usa `type`, `at`, `origin`, valores em minúsculas (`plan`, `local`) e não tem `event_id`; a spec define `kind`, `approved_at`, `source`, `SPEC | PLAN | PR`, `LOCAL | GITHUB_LABEL | RUNNER` e `event_id`. O campo `task` continua em `tools/trama/src/trama/contracts/approval.py` para aprovar só uma tarefa, o que a RN-506 proíbe.
+- **Skills chamam o CLI de um jeito que não funciona: resolvido (PR 25).** As skills usam `uv run --project tools/trama trama …`. O PR 13, que tentava isso, foi fechado sem merge. O portão de aprovação deixou de ser uma skill: o humano digita o comando no próprio terminal (PR 33; RN-503, RN-509).
+- **Lugar e nomes das skills e subagentes: resolvido.** As skills estão em `skills/` (T-46, PR 29) e os subagentes e os guardas vêm do plugin, em `agents/` e `hooks/` (T-48, PR 35), com os nomes finais em inglês.
+- **`trama init` gera código de app: resolvido (PR 32).** Não escreve mais esqueleto fastapi-mvc nem plano sem aprovação (RN-103, RN-904, RN-401).
+- **Aprovação de teste dentro do template: aberto.** `.trama/approvals/plan-doc-2026-12-15.json` continua versionado e aponta para uma pasta temporária do pytest no Windows. O template deve ter `.trama/approvals/` vazio (RN-904). Pela RN-509 um agente não pode apagá-lo: a remoção tem de ser sua.
+- **Outros:**
+  - CLI em Click, não em Typer: **aberto**. O código usa `click` (`tools/trama/pyproject.toml`); o Stack do `_trama_dev/CLAUDE.md` diz Typer.
+  - `cli.py.bak` e `SKILL.md.bak` versionados: **resolvido (PR 39)**. Nenhum arquivo `.bak` ou `.orig` está versionado.
+  - `.trama/segredos.txt` em vez de `.trama/secrets.txt` (RN-703): **parcial**. `hooks/secrets_guard.py` lê `.trama/secrets.txt`, mas o template ainda versiona `.trama/segredos.txt`, que nenhum código lê, e o docstring de `_trama_dev/tests/test_secrets_hook.py` ainda cita `segredos.txt`.
+  - Camada `core` ausente (módulos soltos em `trama/`): **aberto**. Não há pasta `core/` em `tools/trama/src/trama/`.
+  - O PR 4 reformatou um bloco de exemplo dentro do `roadmap.md`: histórico, sem correção planejada.
 
 ## Fase 2 em diante
 
@@ -48,24 +54,77 @@ Nenhuma tarefa do roadmap a partir da T-20 foi feita como descrita. Os PRs com e
 | 15        | T-29: mapa de comandos e skill `trama-orquestrador` | T-29 é pastas por ferramenta e `trama sync`                                                                |
 | 16        | T-30: README                                        | T-30 é a skill `trama-adotar` e `trama adotar`                                                             |
 
-O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na especificação. O PR 15 foi mesclado na branch do PR 14 depois de ela já ter entrado na `main`.
+O comando `trama agent` (Hermes) e o `trama project` (chats) não existem na especificação. O `trama project` saiu do código no PR 23 (19/12), por decisão do dono. O PR 15 foi mesclado na branch do PR 14 depois de ela já ter entrado na `main`.
+
+## Fase · Plugin (T-46 a T-53)
+
+Decisão de 18/12: Trama vira um plugin do Claude Code com uma skill de entrada (`using-trama`) que roteia cada pedido para a skill da etapa. O plano está em `_trama_dev/docs/plano-plugin.md`.
+
+| Tarefa                                    | Estado       | Observação                                                                                                                 |
+| ----------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| T-46 Esqueleto do plugin                  | Feito        | PR 29: `.claude-plugin/`, dez skills em `skills/` com nomes em inglês                                                       |
+| T-47 Skill de entrada e início de sessão  | Feito        | PR 30 (empilhado no PR 29): `using-trama` e `hooks/session-start`                                                           |
+| T-48 Hooks e subagentes no plugin         | Feito        | PR 35: guardas em `hooks/`, subagentes em `agents/`                                                                         |
+| T-49 CLI instalável                       | Não iniciada | Em planejamento. Exige `trama --version`, conferência de versão no `hooks/session-start` e `uv tool install`                |
+| T-50 Instalação de time                   | Não iniciada |                                                                                                                            |
+| T-51 Testes de roteamento                 | Não iniciada | Precisa de `claude -p` para rodar os prompts de `_trama_dev/evals/roteamento/`                                              |
+| T-52 Piloto e versão                      | Não iniciada | Precisa da tag de release e de dois devs usando o plugin por uma semana                                                     |
+| T-53 Camada de segurança na revisão       | Feito        | PR 51: revisor de segurança obrigatório; `trama review check` recusa relatório sem ele                                      |
+
+Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGELOG planeja `trama-agent-v0.1.0` para o plugin, e o roadmap da T-52 diz `v0.2.0`.
+
+## Outros PRs de 19/12 a 23/12
+
+- **PR 23 (19/12):** remove o grupo de comandos `trama project`, por decisão do dono (CHANGELOG, Removed).
+- **PR 33 (19/12):** o humano aprova no próprio terminal (RN-503, RN-509).
+- **PR 34 (docs):** a revisão de segurança entra na especificação como camada obrigatória (RN-606, RN-607).
+- **PR 36:** `trama approvals status` diz o motivo real de uma aprovação inválida.
+- **PR 37:** `trama implement status` lê a coluna da tarefa no quadro.
+- **PR 38:** `trama board move` permite a única volta, Revisão para Em andamento.
+- **PR 39:** remove o `cli.py.bak` versionado e ignora arquivos de backup.
+- **PR 40 (docs):** o mapa de comandos passa a bater com o CLI.
+- **PR 41:** `trama validate` diz o problema quando o documento não é um mapeamento.
+- **PR 42:** o quadro é lido como UTF-8 em qualquer plataforma.
+- **PR 43:** `trama approve` nunca sobrescreve uma aprovação anterior (RN-504).
+- **PR 44:** spec ou quadro inválidos fazem o CLI falhar com erro claro, sem traceback (RN-706).
+- **PR 45:** a aprovação válida mais recente é escolhida pelo instante, não pelo texto (RN-505).
+- **PR 46:** os testes deixam de usar `isolated_filesystem`, e um `DeprecationWarning` do click falha o teste.
+- **PR 47:** `trama approve` recusa um documento fora do repositório (RN-504, RN-706).
+- **PR 48:** o CLI lê o `[params]` de `.trama/config.toml` (spec, seção 13; RN-402).
+- **PR 49 (docs):** a capa entra no README.
+- **PR 50 (docs):** a T-12 do roadmap segue a RN-503.
+- **PR 51 (23/12):** T-53, revisão de segurança como camada obrigatória.
 
 ## Pendências e decisões abertas
 
-1. **Escolher o rumo das divergências da fase 1:** alinhar o código à especificação, ou mudar a especificação primeiro (regra 10 do `_trama_dev/CLAUDE.md`).
-2. **Apagar a aprovação de teste** em `.trama/approvals/` (só um humano pode fazer, RN-509).
-3. **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual.
-4. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
-5. **Teste manual da T-03**, numa máquina local.
-6. **RN-509 depende da RN-507.** `TRAMA_AGENT` é uma camada que um agente comum respeita: um agente pode apagar a variável ou escrever um JSON de aprovação à mão, e `verify-approvals` só confere hash e autor bot. A garantia vem da RN-507 (`event_id` e workflow de rótulo), que não existe ainda. O hook `secrets_guard` também não bloqueia escrita em `.trama/approvals/` pelo Bash (RN-703).
-7. **Empilhamento do #26:** ele depende do #22; depois do merge do #22, a base muda para a `main`.
+1. **Aprovação de teste** `.trama/approvals/plan-doc-2026-12-15.json`: só o dono apaga (RN-509). Ver Próximos passos.
+2. **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual.
+3. **RN-904, o que o scaffold guarda:** `README.md`, `CHANGELOG.md` e `Makefile` ficam na raiz, que todo scaffold copia; a RN-904 não diz o que o `trama-init` faz com eles.
+4. **Teste manual da T-03**, numa máquina local.
+5. **RN-509 depende da RN-507.** `TRAMA_AGENT` é uma camada que um agente comum respeita: um agente pode apagar a variável ou escrever um JSON de aprovação à mão, e `verify-approvals` só confere hash e autor bot. A garantia vem da RN-507 (`event_id` e workflow de rótulo), que não existe ainda. O hook `secrets_guard` também não bloqueia escrita em `.trama/approvals/` pelo Bash (RN-703).
 
 Decididas pelo dono em 18/12:
 
 - **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
-- **`trama project` sai do código.**
-- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar.
-- **Exceção aceita:** o #30 (T-47) fica empilhado no #29 (T-46), porque depende dele.
+- **`trama project` sai do código.** Feito no PR 23.
+- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele.
+
+## Próximos passos
+
+Decisões do dono:
+
+1. Mesclar o PR 52 (nomes das skills pelo nome do plugin nas dicas do CLI). Está aberto e não mesclado.
+2. Criar a primeira tag de release. O nome é decisão do dono (ver a seção do plugin).
+3. Apagar a aprovação de teste em `.trama/approvals/` (só um humano pode, RN-509).
+4. Responder a Q 9.5, stack do piloto de produto novo (proposta: Python com FastAPI e PostgreSQL). Bloqueia a T-27.
+5. Decidir as divergências de código e especificação: contrato `Approval` (alinhar o código ou mudar a spec antes, regra 10 do `_trama_dev/CLAUDE.md`) e Click ou Typer.
+
+Autônomos, sem o dono:
+
+1. T-49: CLI instalável.
+2. Teste de ponta a ponta do fluxo: PR 53, aberto. As asserções marcadas `FINDING` registram onde o CLI ainda diverge da especificação (spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro).
+3. Teste que confere se os comandos `trama` citados nas skills existem: branch `test/skill-commands-exist`, que também corrige as citações erradas em `plan`, `rules` e `orchestrate`.
+4. Depois, as tarefas T-24, T-25 e T-27 do roadmap.
 
 ## Requisitos da máquina local
 
