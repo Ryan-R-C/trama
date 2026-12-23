@@ -132,7 +132,10 @@ def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
     path = report_path(task_id, root)
     if not path.exists():
         return False, f"No review report at {path}"
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False, f"{path} is not valid UTF-8"
     verdicts = _VERDICT.findall(text)
     if not verdicts:
         return False, f"{path} has no 'VERDICT:' line"
@@ -161,13 +164,18 @@ def review_verdict(task_id: str, root: Path = Path(".")) -> tuple[bool, str]:
 SECURITY_REVIEWER = "trama-agent:security-reviewer"
 SECURITY_ITEMS = range(1, 11)  # RN-607 lists ten items.
 
-_FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_INDENTED_ROW = re.compile(r"^(?: {4,}|\t)\s*\|")
+_TABLE_ROW = re.compile(r"^ {0,3}\|")
+# A numbered row anywhere: with or without the leading pipe, in a quote.
+_NUMBERED_ROW = re.compile(
+    r"^[ \t]*(?:>[ \t]*)*\|?[ \t]*\*{0,2}[0-9]{1,2}\.?\*{0,2}[ \t]*\|"
+)
 _REVIEWERS = re.compile(r"^\s*(?:Reviewers|Revisores)\s*:\s*(.*?)\s*$", re.IGNORECASE)
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _SECURITY_TITLE = re.compile(r"^(security|segurança|seguranca)\b", re.IGNORECASE)
 _ITEM = re.compile(r"\*{0,2}([0-9]{1,2})\.?\*{0,2}")
-_SEPARATOR = re.compile(r"^:?-{3,}:?$")
-_EDGES = re.compile(r"^[^\w/]+|[^\w/]+$")
+_SEPARATOR = re.compile(r"^:?-+:?$")
 
 # The report is written in the scaffold's DOCS_LANGUAGE (RN-105), so the
 # results accept the English and the Portuguese words.
@@ -183,25 +191,43 @@ _NOT_APPLICABLE = {
     "nao aplicavel",
 }
 _FIX = {"fix"}
-_RESULT_HEADERS = {"result", "resultado"}
-_NOTE_HEADERS = {"note", "nota", "reason", "motivo"}
+_COLUMNS = {
+    "#": "#",
+    "item": "item",
+    "result": "result",
+    "resultado": "result",
+    "note": "note",
+    "nota": "note",
+    "reason": "note",
+    "motivo": "note",
+}
 
 
-def _unfenced(text: str) -> list[tuple[int, str]]:
-    """Lines outside code fences, so an example in a fence never counts."""
+def _unfenced(text: str) -> tuple[list[tuple[int, str]], str]:
+    """Lines outside code fences, so an example in a fence never counts.
+
+    Follows CommonMark: a fence closes only with the same character, at
+    least as long, and no info string; a backtick fence's info string has
+    no backtick. An unclosed fence would hide the rest of the report, so it
+    is an error.
+    """
     lines: list[tuple[int, str]] = []
     fence: str | None = None
     for number, line in enumerate(text.splitlines()):
-        opener = _FENCE.match(line)
-        if opener:
-            if fence is None:
-                fence = opener.group(1)
-            elif opener.group(1) == fence:
+        if fence is not None:
+            if re.fullmatch(
+                rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}\s*", line
+            ):
                 fence = None
             continue
-        if fence is None:
-            lines.append((number, line))
-    return lines
+        opener = _FENCE_OPEN.match(line)
+        if opener and not (opener.group(1)[0] == "`" and "`" in opener.group(2)):
+            fence = opener.group(1)
+            continue
+        lines.append((number, line))
+    if fence is not None:
+        return lines, "the report has a code fence that is never closed"
+    return lines, ""
 
 
 def _cells(line: str) -> list[str]:
@@ -209,8 +235,10 @@ def _cells(line: str) -> list[str]:
 
 
 def _word(cell: str) -> str:
-    """A cell as a bare word: no markup, emoji or punctuation at the ends."""
-    return _EDGES.sub("", cell.replace("`", "").strip().strip("_*")).lower()
+    """A cell as a bare word: no emphasis, code marks, final dot or check mark."""
+    word = re.sub(r"[`*_]", "", cell).strip()
+    word = re.sub(r"\s*(?:✅|✔️|✔)$", "", word).rstrip(".").strip()
+    return word.lower()
 
 
 def _tables(lines: list[tuple[int, str]]) -> list[list[tuple[int, str]]]:
@@ -218,7 +246,7 @@ def _tables(lines: list[tuple[int, str]]) -> list[list[tuple[int, str]]]:
     current: list[tuple[int, str]] = []
     previous = -2
     for number, line in lines:
-        if line.lstrip().startswith("|"):
+        if _TABLE_ROW.match(line):
             if current and number != previous + 1:
                 tables.append(current)
                 current = []
@@ -272,7 +300,14 @@ def security_layer(text: str) -> tuple[bool, str]:
     only for item 8, a low or medium vulnerability, and needs a note. Code
     fences are ignored. Fails closed on anything else.
     """
-    lines = _unfenced(text)
+    lines, reason = _unfenced(text)
+    if reason:
+        return False, reason
+    for _, line in lines:
+        if "<!--" in line or "<table" in line.lower():
+            return False, "the report has HTML comments or tables; use plain markdown"
+        if _INDENTED_ROW.match(line):
+            return False, f"a table row is indented as code: {line.strip()}"
     ok, reason = _reviewers_ok(lines)
     if not ok:
         return False, reason
@@ -284,44 +319,46 @@ def security_layer(text: str) -> tuple[bool, str]:
     ]
     security_tables = []
     for table in _tables(lines):
-        header = [_word(c) for c in _cells(table[0][1])]
-        if "#" in [c.replace("`", "").strip() for c in _cells(table[0][1])] and (
-            _RESULT_HEADERS & set(header)
-        ):
-            security_tables.append(table)
-        else:
-            for _, row in table:
-                first = _cells(row)[0] if _cells(row) else ""
-                if _ITEM.fullmatch(first):
-                    return False, (
-                        f"a numbered row sits outside the security table: {row.strip()}"
-                    )
+        names = [re.sub(r"[`*_]", "", c).strip().lower() for c in _cells(table[0][1])]
+        if "#" in names:
+            security_tables.append((table, names))
     if not security_tables:
         return False, "the report has no security section (RN-606)"
     if len(security_tables) > 1:
         return False, "the report has more than one security table; keep exactly one"
-    table = security_tables[0]
+    table, names = security_tables[0]
+    roles = [_COLUMNS.get(name) for name in names]
+    if sorted(r or "" for r in roles) != ["#", "item", "note", "result"]:
+        return False, (
+            "the security table needs exactly the columns # | Item | Result | Note "
+            f"(or Resultado | Nota); found {' | '.join(names)}"
+        )
+    table_lines = {number for number, _ in table}
+    for number, line in lines:
+        if number not in table_lines and _NUMBERED_ROW.match(line):
+            return (
+                False,
+                f"a numbered row sits outside the security table: {line.strip()}",
+            )
     if not _under_security_heading(headings, table[0][0]):
         return False, (
             "the security table is not under a security heading "
             "('## Security' or '## Segurança') (RN-606)"
         )
 
-    raw_header = [c.replace("`", "").strip() for c in _cells(table[0][1])]
-    header = [_word(c) for c in raw_header]
-    item_col = raw_header.index("#")
-    result_col = next(i for i, c in enumerate(header) if c in _RESULT_HEADERS)
-    note_cols = [i for i, c in enumerate(header) if c in _NOTE_HEADERS]
+    item_col = roles.index("#")
+    result_col = roles.index("result")
+    note_cols = [roles.index("note")]
 
     seen: set[int] = set()
     for _, row in table[1:]:
         cells = _cells(row)
         if all(_SEPARATOR.match(c.replace(" ", "")) for c in cells if c):
             continue
-        if len(cells) != len(raw_header):
+        if len(cells) != len(names):
             return False, (
                 f"security row has {len(cells)} cells, the header has "
-                f"{len(raw_header)}: {row.strip()}"
+                f"{len(names)}: {row.strip()}"
             )
         match = _ITEM.fullmatch(cells[item_col])
         if not match:

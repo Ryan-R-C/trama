@@ -512,3 +512,97 @@ def test_rn606_security_layer_accepts_plausible_wording(
     _report(tmp_path, APPROVED.replace(old, new))
     result = _check(tmp_path)
     assert result.exit_code == 0, result.output
+
+
+ROW_3 = "| 3 | No query or command built from user text | pass | |"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (APPROVED.replace(ROW_3, ROW_3 + "\n3 | No query | fail | SQL"), "outside"),
+        (
+            APPROVED.replace("VERDICT:", "> | 3 | No query | fail | SQL |\n\nVERDICT:"),
+            "outside",
+        ),
+        (APPROVED.replace("VERDICT:", "<!-- hidden -->\n\nVERDICT:"), "HTML"),
+        (
+            APPROVED.replace(
+                "VERDICT:", "<table><tr><td>3</td></tr></table>\n\nVERDICT:"
+            ),
+            "HTML",
+        ),
+        (
+            APPROVED.replace(
+                SECURITY,
+                "## Security\n\n"
+                + "\n".join("    " + line for line in SECURITY.splitlines()[2:])
+                + "\n",
+            ),
+            "indented as code",
+        ),
+        (
+            APPROVED.replace("VERDICT:", f"{FENCE}\nnever closed\n\nVERDICT:"),
+            "never closed",
+        ),
+        (
+            # Inside a four-backtick fence, a three-backtick line does not close it.
+            APPROVED.replace(
+                SECURITY, f"## Security\n\n````md\n{FENCE}\n{SECURITY}````\n"
+            ),
+            "no security section",
+        ),
+        (
+            # A fence line with an info string does not close a fence.
+            APPROVED.replace(
+                SECURITY,
+                f"## Security\n\n{FENCE}text\nx\n{FENCE}text\n{SECURITY}{FENCE}\n",
+            ),
+            "no security section",
+        ),
+        (
+            APPROVED.replace(
+                "| # | Item | Result | Note |", "| # | Item | Result | Result | Note |"
+            ),
+            "exactly the columns",
+        ),
+        (
+            APPROVED.replace(
+                "| # | Item | Result | Note |", "| # | Item | Result | Status |"
+            ),
+            "exactly the columns",
+        ),
+        (APPROVED.replace(ROW_3, ROW_3.replace("| pass |", "| ❌ pass |")), "item 3"),
+    ],
+    ids=[
+        "row-without-leading-pipe",
+        "row-in-blockquote",
+        "html-comment",
+        "html-table",
+        "table-indented-as-code",
+        "unclosed-fence",
+        "longer-fence-not-closed-by-shorter",
+        "fence-with-info-does-not-close",
+        "duplicate-result-column",
+        "unknown-column",
+        "cross-mark-before-pass",
+    ],
+)
+def test_rn606_security_layer_reads_markdown_as_rendered(
+    tmp_path: Path, text: str, reason: str
+) -> None:
+    _report(tmp_path, text)
+    result = _check(tmp_path)
+    assert result.exit_code == 1, result.output
+    assert reason in result.output
+    assert "Traceback" not in result.output
+
+
+def test_rn706_review_check_refuses_report_that_is_not_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "docs" / "reviews" / "T-001-1.md"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\xff\xfe VERDICT: approved for PR")
+    result = _check(tmp_path)
+    assert result.exit_code == 1
+    assert "UTF-8" in result.output
+    assert "Traceback" not in result.output
