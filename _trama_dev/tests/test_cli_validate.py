@@ -27,24 +27,24 @@ def test_validate_invalid_plan(tmp_path):
     assert result.exit_code == 1
 
 
-def test_approve_output(tmp_path):
+def test_approve_output(tmp_path, monkeypatch):
     runner = CliRunner()
-    with runner.isolated_filesystem(temp_dir=str(tmp_path)):
-        doc_path = tmp_path / "doc.md"
-        doc_path.write_text("content")
+    monkeypatch.chdir(tmp_path)
+    doc_path = tmp_path / "doc.md"
+    doc_path.write_text("content")
 
-        result = runner.invoke(
-            main,
-            [
-                "approve",
-                "plan",
-                str(doc_path),
-                "--by",
-                "Dev <dev@email.com>",
-            ],
-        )
-        assert result.exit_code == 0
-        assert "approval recorded" in result.output
+    result = runner.invoke(
+        main,
+        [
+            "approve",
+            "plan",
+            str(doc_path),
+            "--by",
+            "Dev <dev@email.com>",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "approval recorded" in result.output
 
 
 def test_verify_approvals_none(tmp_path):
