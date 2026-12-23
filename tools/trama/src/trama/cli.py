@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import click
 import yaml
@@ -33,22 +34,33 @@ def main():
 def validate(doc_type, file_path):
     """Validate a Spec, Approval, Board or Plan document."""
     path = Path(file_path)
+
+    def fail(reason: str) -> NoReturn:
+        click.echo(f"❌ {file_path} invalid {doc_type}: {reason}", err=True)
+        sys.exit(1)
+
     try:
         text = path.read_text(encoding="utf-8")
         if path.suffix in [".yaml", ".yml"]:
             data = yaml.safe_load(text)
         elif text.lstrip().startswith("---"):
             # Plan in Markdown: contract lives in YAML frontmatter (T-06).
-            fm = text.split("---", 2)[1]
+            fm = text.lstrip().split("---", 2)[1]
             data = yaml.safe_load(fm)
+        elif path.suffix == ".md":
+            fail("no YAML frontmatter (the file must start with '---')")
         else:
-            data = json.loads(text)
+            try:
+                data = json.loads(text)
+            except ValueError as e:
+                fail(f"not valid JSON ({e})")
 
+        if not isinstance(data, dict):
+            fail(f"the document must hold a mapping, got {type(data).__name__}")
         CONTRACTS[doc_type](**data)
         click.echo(f"✅ {file_path} is valid {doc_type}.")
     except ValidationError as e:
-        click.echo(f"❌ {file_path} invalid {doc_type}: {e}", err=True)
-        sys.exit(1)
+        fail(str(e))
     except Exception as e:  # noqa: BLE001
         click.echo(
             f"❌ An unexpected error occurred while validating {file_path}: {e}",
@@ -147,19 +159,19 @@ def approvals_status(type, root_path):
         return
     candidates.sort(key=lambda item: item[0], reverse=True)
     _at, data = candidates[0]
-    doc_path = root / (data.get("document") or data.get("documento", ""))
-    if doc_path.exists() and compute_document_hash(doc_path) == (data.get("sha256")):
-        click.echo(
-            f"valid — {data.get('document', data.get('documento', ''))} "
-            f"approved by {data.get('approved_by', data.get('aprovado_por', ''))}"
-        )
+    document = data.get("document") or data.get("documento") or ""
+    if not document:
+        # RN-706: fail closed instead of hashing the repository root.
+        click.echo("invalid — the latest approval names no document")
+        return
+    doc_path = root / document
+    if not doc_path.is_file():
+        click.echo(f"invalid — {document} is missing")
+    elif compute_document_hash(doc_path) != data.get("sha256"):
+        click.echo(f"invalid — {document} changed after approval")
     else:
-        change_msg = (
-            "changed after approval" if not doc_path.exists() else "hash mismatch"
-        )
-        click.echo(
-            f"invalid — {data.get('document', data.get('documento', ''))} {change_msg}"
-        )
+        approver = data.get("approved_by") or data.get("aprovado_por") or ""
+        click.echo(f"valid — {document} approved by {approver}")
 
 
 @main.command("approve")
@@ -448,21 +460,30 @@ def implement_cmd():
     type=click.Path(exists=True),
     help="Path to plan file",
 )
-@click.option("--project-root", "root", default=".", type=click.Path())
+@click.option(
+    "--project-root",
+    "root",
+    default=".",
+    type=click.Path(),
+    help="Scaffold root; the status comes from its .trama/board.json",
+)
 def implement_status(plan_path, root):
-    """Show implementation status of all tasks in a plan."""
+    """Show implementation status of all tasks in a plan.
+
+    Each task's status is its column on the board; a task without a card,
+    or a project without a board, is pending.
+    """
     from trama.implementar import show_task_status
 
     plan = _load_plan(plan_path)
+    board_file = Path(root) / ".trama" / "board.json"
 
     click.echo(f"Implementation status for plan: {plan.title}")
     click.echo("=" * 50)
 
     for task in plan.tasks:
         result = show_task_status(
-            task.id,
-            plan,
-            None,  # Board not needed for file status
+            task.id, plan, board_file if board_file.exists() else None
         )
         status = result.get("status", "unknown")
         files = result.get("files", [])
