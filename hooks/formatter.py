@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _project import project_root, real_path
+
 
 def run_command(cmd: list, cwd: str, file_path: str) -> tuple[int, str, str]:
     """Executa comando e retorna (exit_code, stdout, stderr)."""
@@ -87,7 +89,6 @@ def main():
 
     tool_name = input_data.get("tool_name", "")
     tool_input = input_data.get("tool_input", {})
-    cwd = input_data.get("cwd", os.getcwd())
 
     # So processar Edit e Write
     if tool_name not in ("Edit", "Write"):
@@ -97,9 +98,14 @@ def main():
     if not file_path:
         sys.exit(0)
 
+    root = project_root(input_data, file_path)
+    if root is None:
+        sys.exit(0)  # not a Trama project: the plugin stays out of the way
+    cwd = str(root)
+
     # Converter para caminho relativo
     try:
-        file_path = str(Path(file_path).relative_to(Path(cwd)))
+        file_path = str(real_path(file_path).relative_to(root))
     except ValueError:
         sys.exit(0)
 

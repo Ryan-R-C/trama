@@ -8,14 +8,14 @@ allowed-tools: Read, Write, Glob, Grep, Task, Bash(uv run trama review *), Bash(
 !`uv run --project tools/trama trama task show $0 --plan $1`
 
 1. **Get the diff.** Run `uv run --project tools/trama trama review diff $0`. If it exits with an error (wrong branch, empty diff, no base), stop and say so: nothing is approved without a diff to read (RN-706).
-2. **Review in parallel (RN-606).** Delegate at the same time to the `trama-revisor-arquitetura` and `trama-revisor-seguranca` subagents. Give each the diff, the task above, the rules it cites from `docs/spec/02-rules.md` and this skill's [checklist.md](checklist.md). Each one only points out findings with file and line; neither edits code.
+2. **Review in parallel (RN-606).** Delegate at the same time to the `trama-agent:architecture-reviewer` and `trama-agent:security-reviewer` subagents. Give each the diff, the task above, the rules it cites from `docs/spec/02-rules.md` and this skill's [checklist.md](checklist.md). Each one only points out findings with file and line; neither edits code.
 3. **Consolidate** both results into `docs/reviews/$0.md`, in the docs language, in this shape:
 
    ```markdown
    # Review of T-003-2
 
    Branch: t-003-2-reject-card-over-limit
-   Reviewers: trama-revisor-arquitetura, trama-revisor-seguranca
+   Reviewers: trama-agent:architecture-reviewer, trama-agent:security-reviewer
 
    | Level | File | Line | Finding | Action |
    | --- | --- | --- | --- | --- |

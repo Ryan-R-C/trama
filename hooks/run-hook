@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs one of Trama's Python hooks with the first interpreter that works:
+# python3, then python, then py -3 (RN-911, plan section 3.6). Git Bash on
+# Windows often has no python3, or only the Microsoft Store alias, which
+# exists but fails, so each interpreter is tried, and must be Python 3.10 or
+# newer, before it runs the hook. The hook's own exit code is kept: 2 blocks
+# the tool call.
+#
+# Usage: run-hook <script.py> [exit code when no Python works, default 2]
+script="$(dirname "$0")/$1"
+missing_code="${2:-2}"
+for py in python3 python "py -3"; do
+  if $py -c "import sys; sys.exit(sys.version_info < (3, 10))" </dev/null >/dev/null 2>&1; then
+    exec $py "$script"
+  fi
+done
+
+# No usable Python. Outside a Trama project the guards never act, so let the
+# call through there; inside one, fail closed (RN-706).
+dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+while :; do
+  if [ -d "$dir/.trama" ]; then
+    echo "Trama: no working Python 3.10+ (python3, python or py -3) to run $1." >&2
+    exit "$missing_code"
+  fi
+  parent="$(dirname "$dir")"
+  [ "$parent" = "$dir" ] && break
+  dir="$parent"
+done
+exit 0

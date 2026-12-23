@@ -1,12 +1,11 @@
 ---
-name: trama-explorador
+name: explorer
 description: Mapeia o codigo e devolve arquivos e padroes encontrados. Use quando precisar entender a estrutura de um projeto antes de planejar ou implementar.
 tools: Read, Grep, Glob
 model: haiku
-permission_mode: plan
 ---
 
-# Subagente: Explorador (trama-explorador)
+# Subagente: Explorador (trama-agent:explorer)
 
 ## Quando delegar
 - No inicio de uma tarefa, para mapear o codigo existente
@@ -36,7 +35,7 @@ Devolve um resumo estruturado com:
 
 ## Exemplo de prompt para delegacao
 ```
-Use o subagente trama-explorador para mapear a estrutura do projeto.
+Use o subagente trama-agent:explorer para mapear a estrutura do projeto.
 Procure por:
 1. Organizacao de camadas (models, repositories, services, controllers, views)
 2. Padroes de teste (nomenclatura, localizacao)
