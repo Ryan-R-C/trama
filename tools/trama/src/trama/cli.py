@@ -189,6 +189,7 @@ def approve_cmd(type, document, approved_by, origin, notes):
     from trama.approvals import (
         _git_config_approver,
         agent_marker_set,
+        document_inside_root,
         record_approval,
     )
 
@@ -202,9 +203,16 @@ def approve_cmd(type, document, approved_by, origin, notes):
     doc_path = Path(document).resolve()
     root = Path.cwd()
     try:
-        rel = doc_path.relative_to(root).as_posix()
+        rel = doc_path.relative_to(root.resolve()).as_posix()
     except ValueError:
-        rel = doc_path.as_posix()
+        rel = ""
+    if not rel or document_inside_root(root, rel) is None:
+        click.echo(
+            f"❌ {document} is outside the repository: run trama approve from "
+            "the repository root on a document inside it",
+            err=True,
+        )
+        sys.exit(1)
     approved_by = approved_by or _git_config_approver(root)
     if not approved_by:
         click.echo(
