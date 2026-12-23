@@ -2,7 +2,7 @@
 
 Each item that fails is a `BLOCKER` finding unless marked otherwise.
 
-## Architecture (trama-revisor-arquitetura)
+## Architecture (trama-agent:architecture-reviewer)
 
 - The diff only touches the files listed in the task (RN-604).
 - Each file stays in its layer: models without business rules, repositories only query, services hold the rules without web framework or SQL, controllers validate input and call services, views are input and output schemas.
@@ -11,7 +11,7 @@ Each item that fails is a `BLOCKER` finding unless marked otherwise.
 - No placeholder bodies (`pass`, `TODO`, `NotImplementedError`) in delivered code.
 - Decisions recorded in the ADRs are respected; a deviation needs a new ADR (`FIX`).
 
-## Security (trama-revisor-seguranca, RN-607)
+## Security (trama-agent:security-reviewer, RN-607)
 
 - Input validated at the edge, in the view schemas; no raw body trusted.
 - Authorization checked in the service, where the rule lives, not only in the controller.

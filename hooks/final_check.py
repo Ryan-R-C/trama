@@ -15,19 +15,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _project import project_root
 
-def get_tentativas_file(session_id: str) -> Path:
+
+def get_tentativas_file(session_id: str, cwd: str) -> Path:
     """Retorna o caminho do arquivo de contagem de tentativas."""
-    tmp_dir = Path(os.getcwd()) / ".trama" / "tmp"
+    tmp_dir = Path(cwd) / ".trama" / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     # Sanitizar session_id para nome de arquivo seguro
     safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)
     return tmp_dir / f"checar_fim_{safe_id}.txt"
 
 
-def read_tentativas(session_id: str) -> int:
+def read_tentativas(session_id: str, cwd: str) -> int:
     """Le o numero de tentativas falhas consecutivas."""
-    file = get_tentativas_file(session_id)
+    file = get_tentativas_file(session_id, cwd)
     if not file.exists():
         return 0
     try:
@@ -36,9 +38,9 @@ def read_tentativas(session_id: str) -> int:
         return 0
 
 
-def write_tentativas(session_id: str, count: int) -> None:
+def write_tentativas(session_id: str, count: int, cwd: str) -> None:
     """Escreve o numero de tentativas."""
-    file = get_tentativas_file(session_id)
+    file = get_tentativas_file(session_id, cwd)
     file.write_text(str(count))
 
 
@@ -88,7 +90,10 @@ def main():
         sys.exit(0)
 
     session_id = input_data.get("session_id", "")
-    cwd = input_data.get("cwd", os.getcwd())
+    root = project_root(input_data)
+    if root is None:
+        sys.exit(0)  # not a Trama project: the plugin stays out of the way
+    cwd = str(root)
 
     if not session_id:
         sys.exit(0)
@@ -96,7 +101,7 @@ def main():
     # 1. Se nada mudou desde o ultimo commit, sair com 0
     if not has_changes(cwd):
         # Resetar contador de tentativas
-        write_tentativas(session_id, 0)
+        write_tentativas(session_id, 0, cwd)
         sys.exit(0)
 
     # 2. Rodar make check
@@ -104,12 +109,12 @@ def main():
 
     if exit_code == 0:
         # Verde - resetar contador e sair
-        write_tentativas(session_id, 0)
+        write_tentativas(session_id, 0, cwd)
         sys.exit(0)
 
     # 3. Vermelho - incrementar contador
-    tentativas = read_tentativas(session_id) + 1
-    write_tentativas(session_id, tentativas)
+    tentativas = read_tentativas(session_id, cwd) + 1
+    write_tentativas(session_id, tentativas, cwd)
 
     # Mostrar ultimas 40 linhas de falha
     lines = output.strip().split("\n")
@@ -126,7 +131,7 @@ def main():
         # 4a falha - permitir sair mas avisar
         print("⚠️  Checks ainda falhando depois de 3 tentativas; preciso de voce.", file=sys.stderr)
         # Resetar para nao acumular
-        write_tentativas(session_id, 0)
+        write_tentativas(session_id, 0, cwd)
         sys.exit(0)
 
     # Bloquear fim do turno

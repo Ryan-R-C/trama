@@ -20,6 +20,12 @@ import re
 import sys
 from pathlib import Path
 
+try:
+    from _project import project_root
+except Exception as exc:  # nosec BLE001  # cannot decide, blocks (RN-706)
+    print(f"❌ Secrets Guard: cannot load its helper ({exc}); blocking.", file=sys.stderr)
+    sys.exit(2)
+
 # Blocked path patterns (regex, case-insensitive).
 BLOCKED_PATH_PATTERNS = [
     r"\.env(\..*)?$",  # .env, .env.local, .env.production, ...
@@ -128,7 +134,11 @@ def main() -> None:
 
     tool_name = input_data.get("tool_name", "")
     tool_input = input_data.get("tool_input", {}) or {}
-    cwd = input_data.get("cwd", os.getcwd())
+    target = tool_input.get("file_path", "") if tool_name in ("Read", "Edit", "Write") else ""
+    root = project_root(input_data, target or None)
+    if root is None:
+        sys.exit(0)  # not a Trama project: the plugin stays out of the way
+    cwd = str(root)
     extra_patterns = load_extra_patterns(cwd)
 
     if tool_name in ("Read", "Edit", "Write"):
@@ -142,7 +152,7 @@ def main() -> None:
                         f"   Matching pattern: {reason}",
                         ("   Files .env, keys, secrets and approvals cannot be "
                         "read or written directly."),
-                        "   Use .env.example for examples and /trama-approve for approvals.",
+                        "   Use .env.example for examples; approvals are typed by the human in their own terminal.",
                     ]
                 )
     elif tool_name == "Bash":
@@ -154,7 +164,7 @@ def main() -> None:
                     [
                         f"❌ Secrets Guard: blocked command (pattern: {reason}): {command}",
                         "   Commands accessing secrets or direct approval are not allowed.",
-                        "   Approval is only via skill /trama-approve or your terminal.",
+                        "   Approval is typed by the human in their own terminal (RN-503).",
                     ]
                 )
 

@@ -1,5 +1,5 @@
 {
-  "description": "trama-agent: puts the using-trama entry skill in context at session start (RN-911).",
+  "description": "trama-agent: entry skill at session start (RN-911) and the guards around tool calls (RN-701 to RN-706).",
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +9,51 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start\" 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start\" 2>/dev/null || py -3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook\" scope_guard.py",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook\" secrets_guard.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook\" formatter.py 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook\" final_check.py 0",
+            "timeout": 600
           }
         ]
       }

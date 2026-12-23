@@ -17,7 +17,7 @@ import yaml
 from trama.approvals import record_approval
 from trama.cli_helpers import load_plan_document
 
-HOOK = Path(__file__).resolve().parents[2] / ".trama" / "hooks" / "scope_guard.py"
+HOOK = Path(__file__).resolve().parents[2] / "hooks" / "scope_guard.py"
 PLAN_REL = "docs/plans/003-limitar-cartoes-por-coluna.md"
 APPROVED_AT = "2026-12-14T16:40:00-03:00"
 
@@ -65,6 +65,7 @@ def _record_plan_approval(root: Path) -> Path:
 
 def _run_hook(payload: dict, cwd: Path) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "TRAMA_TEST_BRANCH": "t-003-1-limitar-coluna"}
+    env.pop("CLAUDE_PROJECT_DIR", None)
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload),
