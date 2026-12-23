@@ -108,7 +108,14 @@ def plan_new(spec_path, title, plans_dir):
         click.echo(f"❌ Invalid spec {spec_path}: {exc}", err=True)
         sys.exit(1)
     plans = Path(plans_dir)
-    plan = create_plan(spec, plans_dir=plans, title=title)
+    from trama.params import ParamsError, load_params
+
+    try:
+        max_files = load_params(Path.cwd())["MAX_FILES_PER_TASK"]
+    except ParamsError as error:
+        click.echo(f"❌ {error}", err=True)
+        sys.exit(1)
+    plan = create_plan(spec, plans_dir=plans, title=title, max_files_per_task=max_files)
     path = write_plan_file(plan, plans_dir=plans)
     click.echo(f"✅ plan created: {path}")
     click.echo(f"   {len(plan.tasks)} tasks, RN: {', '.join(plan.rn)}")
