@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The skills call `uv run --project tools/trama trama …` instead of `uv run trama …`, which fails at the scaffold root because the only `pyproject.toml` is in `tools/trama/`.
 - The CI runs `make check` instead of repeating its commands, and gitleaks there scans the whole history instead of the last commit; it runs on every pull request, whatever its base, so stacked PRs are checked too; `make check` no longer regenerates the schemas, so stale ones fail the check (T-05).
 - `make check` green again on `main`: unused imports and variable, missing type annotations and formatting in `projects.py` and `cli.py`; `psutil`, used by `trama agent wait`, is now a declared dependency (it crashed on a clean install), with `types-psutil` for mypy.
+- `docs/commands.md` matches the CLI: `trama validate` and `trama approve` take a file, approvals are written to `.trama/approvals/<type>-<doc>-<date>.json` (not `spec.json`), and `trama verify-approvals` checks the hash and that no bot committed the approval (not "the requester").
 
 ### Added
 
