@@ -7,6 +7,9 @@ the session context. In a subfolder, in the Trama base repository (which has
 _trama_dev/) and outside any Trama project it adds one line instead, so the
 plugin costs almost nothing where the skill doesn't apply.
 
+At a project root it also checks that the installed `trama` CLI has the plugin's
+version and, if not, adds the command that fixes it (RN-912).
+
 Standard library only (RN-701). It never blocks a session: if anything goes
 wrong it says so in one line and still exits 0.
 """
@@ -15,6 +18,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,6 +29,12 @@ SKILLS_DIR = PLUGIN_ROOT / "skills"
 ENTRY_SKILL = SKILLS_DIR / "using-trama" / "SKILL.md"
 # Skills that start a Trama project, named in the short line once they exist.
 START_SKILLS = (("init", "a new product"), ("adopt", "an existing repository"))
+# Where the CLI is installed from (RN-912). The owner adds `@<tag>` right before
+# `#subdirectory` once the release tag exists.
+CLI_SOURCE = "git+https://github.com/Ryan-R-C/trama#subdirectory=tools/trama"
+CLI_INSTALL = f'uv tool install --force "{CLI_SOURCE}"'
+# Seconds; below the hook's own timeout in hooks.json.
+CLI_TIMEOUT = 5
 
 
 def read_payload() -> dict:
@@ -112,6 +124,67 @@ def entry_context() -> str:
     )
 
 
+def plugin_version() -> str:
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT") or PLUGIN_ROOT
+    manifest = Path(root) / ".claude-plugin" / "plugin.json"
+    return str(json.loads(manifest.read_text(encoding="utf-8"))["version"])
+
+
+def find_cli(project: Path) -> str | None:
+    """`trama` from an absolute PATH entry, never a file of the project."""
+
+    def outside(path: str) -> bool:
+        return not Path(path).resolve().is_relative_to(project)
+
+    entries = [
+        entry
+        for entry in os.environ.get("PATH", "").split(os.pathsep)
+        if os.path.isabs(entry) and outside(entry)
+    ]
+    exe = shutil.which("trama", path=os.pathsep.join(entries))
+    return exe if exe and outside(exe) else None
+
+
+def cli_note(project: Path) -> str:
+    """What to add to the context about the CLI; empty when its version is right."""
+    expected = plugin_version()
+    exe = find_cli(project)
+    if exe is None:
+        problem = "The trama CLI is not on PATH"
+    else:
+        result = subprocess.run(
+            [exe, "--version"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=CLI_TIMEOUT,
+            check=False,
+        )
+        found = re.fullmatch(r"trama (\S+)", result.stdout.strip())
+        if result.returncode == 0 and found:
+            if found.group(1) == expected:
+                return ""
+            problem = f"The installed trama CLI is version {found.group(1)}"
+        else:
+            problem = "The installed trama CLI does not report its version"
+    note = (
+        f"{problem}, but this plugin needs version {expected}, so the skills' "
+        "`trama` commands may fail. Tell the human to run this in their own "
+        f"terminal:\n\n{CLI_INSTALL}"
+    )
+    if exe is None:
+        note += (
+            "\n\nIf `trama` is still not found after that, run "
+            "`uv tool update-shell` and open a new terminal."
+        )
+    return note
+
+
+def cli_check_failed_line() -> str:
+    return "The version of the trama CLI could not be checked."
+
+
 def context_for(start: Path) -> str:
     root = find_project_root(start)
     if root is None:
@@ -121,9 +194,14 @@ def context_for(start: Path) -> str:
     if root != start:
         return subfolder_line(root)
     try:
-        return entry_context()
+        context = entry_context()
     except Exception:  # noqa: BLE001 - a session start must never fail
         return load_failed_line()
+    try:
+        note = cli_note(root)
+    except Exception:  # noqa: BLE001 - the check must not lose the entry skill
+        note = cli_check_failed_line()
+    return f"{context}\n\n{note}" if note else context
 
 
 def main() -> int:
