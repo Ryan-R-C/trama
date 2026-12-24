@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +164,10 @@ def test_rn909_declaration_keeps_an_existing_ref_or_disabled_plugin(
         '{"extraKnownMarketplaces": {"trama": {"source": "github"}}}',
         '{"enabledPlugins": ["trama-agent@trama"]}',
         '{"enabledPlugins": {"trama-agent@trama": "yes"}}',
+        # Valid JSON that cannot be written back as UTF-8 (a lone surrogate).
+        '{"permissions": {"deny": ["Bash(rm *)"]}, "k": "\\ud800"}',
+        '{"n": ' + "1" * 5000 + "}",
+        "[" * 100_000 + "]" * 100_000,
     ],
 )
 def test_rn706_init_refuses_unreadable_settings_and_writes_nothing(
@@ -189,3 +194,90 @@ def test_rn706_init_refuses_a_claude_path_that_is_a_file(tmp_path: Path) -> None
 
     assert result.exit_code == 1, result.output
     assert [p.name for p in dest.iterdir()] == [".claude"]
+
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="needs symlinks")
+
+
+@posix_only
+def test_rn706_init_refuses_a_symlinked_settings_file(tmp_path: Path) -> None:
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text('{"permissions": {}}', encoding="utf-8")
+    link = tmp_path / "out" / ".claude" / "settings.json"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(outside)
+
+    result = _init(tmp_path)
+
+    assert result.exit_code == 1, result.output
+    assert "symbolic link" in result.output
+    assert outside.read_text(encoding="utf-8") == '{"permissions": {}}'
+    assert not (tmp_path / "out" / ".trama").exists()
+
+
+@posix_only
+def test_rn706_init_refuses_a_symlinked_claude_folder(tmp_path: Path) -> None:
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    dest = tmp_path / "out"
+    dest.mkdir()
+    (dest / ".claude").symlink_to(outside, target_is_directory=True)
+
+    result = _init(tmp_path)
+
+    assert result.exit_code == 1, result.output
+    assert "symbolic link" in result.output
+    assert list(outside.iterdir()) == []
+
+
+def test_rn706_init_refuses_read_only_settings_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings_file(tmp_path, '{"permissions": {}}')
+    monkeypatch.setattr(plugin_declaration.os, "access", lambda *_a, **_k: False)
+
+    result = _init(tmp_path)
+
+    assert result.exit_code == 1, result.output
+    assert "not writable" in result.output
+    written = [p for p in (tmp_path / "out").rglob("*") if p.is_file()]
+    assert written == [settings]
+
+
+def test_rn706_a_failed_write_keeps_the_old_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = '{"permissions": {"deny": ["Bash(rm *)"]}}'
+    settings = _settings_file(tmp_path, content)
+
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(plugin_declaration.os, "replace", fail)
+    with pytest.raises(OSError, match="disk full"):
+        declare_plugin(settings)
+
+    assert settings.read_text(encoding="utf-8") == content
+    assert [p.name for p in settings.parent.iterdir()] == ["settings.json"]
+
+
+def test_rn909_declaration_keeps_a_hand_written_marketplace_entry(
+    tmp_path: Path,
+) -> None:
+    settings = _settings_file(tmp_path, '{"extraKnownMarketplaces": {"trama": {}}}')
+
+    warnings = declare_plugin(settings)
+
+    assert _read(settings)["extraKnownMarketplaces"] == {"trama": {}}
+    assert _read(settings)["enabledPlugins"] == {PLUGIN_ID: True}
+    assert any(MARKETPLACE_NAME in w for w in warnings)
+
+
+def test_rn909_declaration_reads_settings_with_a_utf8_bom(tmp_path: Path) -> None:
+    settings = _settings_file(tmp_path, "")
+    settings.write_bytes(b"\xef\xbb\xbf" + b'{"permissions": {"allow": ["Read"]}}')
+
+    assert declare_plugin(settings) == []
+
+    assert _read(settings)["permissions"] == {"allow": ["Read"]}
+    assert _read(settings)["enabledPlugins"] == {PLUGIN_ID: True}

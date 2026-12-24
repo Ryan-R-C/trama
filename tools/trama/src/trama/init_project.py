@@ -7,7 +7,7 @@ plugin in ``.claude/settings.json`` (RN-909). It writes no application code
 (RN-103, RN-904).
 
 It does not derive objectives, rules or a plan from the briefing: those
-come from the ``trama-entrevista``, ``trama-regras`` and ``trama-plano``
+come from the plugin's ``interview``, ``rules`` and ``plan``
 skills, which ask the human what the briefing leaves open.
 """
 
