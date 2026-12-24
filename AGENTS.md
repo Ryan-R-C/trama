@@ -62,6 +62,7 @@ Run every command from the root of this scaffold.
 
 ```bash
 uv sync --project tools/trama    # install the trama package and its tools
+uv tool install --force --editable tools/trama    # once per machine: the skills call `trama …`
 ```
 
 More commands are added here as they become available.

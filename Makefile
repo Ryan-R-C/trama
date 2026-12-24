@@ -1,8 +1,12 @@
-.PHONY: gen-schemas check
+.PHONY: gen-schemas check install-cli
 
 # Regenera os JSON Schemas dos contratos em src/trama/schemas/ (T-06).
 gen-schemas:
 	uv run --project tools/trama trama gen-schemas
+
+# Puts this checkout's `trama` on PATH, which the skills call (T-49, RN-912).
+install-cli:
+	uv tool install --force --editable tools/trama
 
 # Never rewrites files: stale schemas fail test_schemas.py instead of being regenerated.
 check:
