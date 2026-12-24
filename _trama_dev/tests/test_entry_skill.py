@@ -163,7 +163,16 @@ def test_rn911_hooks_json_points_only_to_files_that_exist() -> None:
 def test_rn701_session_start_uses_only_the_standard_library() -> None:
     source = SESSION_START.read_text(encoding="utf-8")
     imported = set(re.findall(r"^(?:import|from) (\w+)", source, re.MULTILINE))
-    assert imported <= {"__future__", "json", "os", "sys", "pathlib"}
+    assert imported <= {
+        "__future__",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "shutil",
+        "subprocess",
+        "sys",
+    }
     assert "trama" not in imported
 
 

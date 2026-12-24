@@ -46,7 +46,7 @@ Dependencies point inward and import-linter checks it in CI.
 | Core | `tools/trama/src/trama/core/` | contracts | hashing (RN-203), approvals (RN-504, 505, 507), board transitions (RN-603), plans (RN-401 to 408), scope (RN-702, 708), adoption (RN-801 to 810), sync (RN-901 to 903), update (RN-905) |
 | CLI | `tools/trama/src/trama/cli/` | core, contracts | Typer commands; parsing, printing and exit codes only |
 | Hooks | `hooks/` (plugin, RN-909) | standard library only | `guard_scope`, `guard_secrets`, `format`, `check_on_stop`; read JSON files, never the package |
-| Skills | `skills/` (plugin, RN-901) | — | Markdown, English; call the CLI as `uv run --project tools/trama trama …` |
+| Skills | `skills/` (plugin, RN-901) | — | Markdown, English; call the installed CLI as `trama …` (RN-912); only the approval command also shows the `uv run --project tools/trama` form |
 | Subagents | `agents/` (plugin, RN-909) | — | `explorer`, `planner`, `implementer`, `architecture-reviewer`, `security-reviewer` |
 | Runner (phase 3) | `_trama_dev/runner/` | its own package | FastAPI service and Agent SDK worker |
 
@@ -102,6 +102,7 @@ These commands exist today (checked on 18/12/2026). Add a command here only afte
 
 ```bash
 uv sync --project tools/trama
+make install-cli                             # puts this checkout's `trama` on PATH (editable), which the skills call
 make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks (never rewrites files; run make gen-schemas after a contract change)
 uv run --project tools/trama pytest _trama_dev/tests -q
 python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only

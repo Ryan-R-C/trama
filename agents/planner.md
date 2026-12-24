@@ -33,8 +33,8 @@ Cria/atualiza `docs/plans/NNN-slug.md` com:
 6. Cada tarefa cita as RN que implementa e nomeia o teste de cada RN
 7. Ordena por prioridade e dependencia: objetivos alta prioridade primeiro; models antes de services antes de controllers
 8. Lista riscos e o que fica para depois
-9. Roda `trama validate` no plano e corrige ate passar
-10. Devolve resumo de 5 linhas e pede: "Revise o plano e aprove no seu terminal com uv run --project tools/trama trama approve plan <caminho>"
+9. Roda `trama validate plan <caminho>` no plano e corrige ate passar
+10. Devolve resumo de 5 linhas e pede: "Revise o plano e aprove no seu terminal com `trama approve plan <caminho>` (CLI instalado) ou `uv run --project tools/trama trama approve plan <caminho>` (scaffold com `tools/trama/`)"
 
 ## Restricoes
 - Nao edita codigo de aplicacao (so o arquivo de plano)

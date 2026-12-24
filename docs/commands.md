@@ -2,6 +2,8 @@
 
 How every command and skill relates, in delivery order. The skills come from the Claude Code plugin `trama-agent` and show up as `/trama-agent:<skill>`. Nothing becomes code before the three human gates.
 
+The skills call the installed CLI, `trama …`. Install it once per machine with `uv tool install --force "git+https://github.com/Ryan-R-C/trama#subdirectory=tools/trama"` (in the Trama repository, `make install-cli`).
+
 ## The delivery pipeline
 
 | Step | Skill (agent runs it) | CLI command (this repo) | Artifacts produced | Stops at |
@@ -64,4 +66,4 @@ Available on `main` today:
 | `trama implement status` | Status of every task in a plan |
 | `trama agent skills/spawn/multi/worktree/wait` | Spawn and manage Hermes agents |
 
-Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `uv run --project tools/trama trama --help` lists what exists on your branch.
+Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `trama --help` lists what exists in the installed version.
