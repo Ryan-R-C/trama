@@ -1,8 +1,8 @@
 """T-48: the guards and the subagents come from the plugin (RN-909, RN-911).
 
 The plugin registers the guards in ``hooks/hooks.json`` and the scaffold's
-``.claude/settings.json`` keeps only permissions and the sandbox, so no guard
-runs twice. Each guard finds the project folder like the session-start hook
+``.claude/settings.json`` registers no hooks (only permissions, the sandbox and
+the plugin declaration), so no guard runs twice. Each guard finds the project folder like the session-start hook
 (the session folder or its nearest ancestor with ``.trama/``) and does nothing
 outside a Trama project. Subagents live in ``agents/`` with the final English
 names, so Claude Code loads them as ``trama-agent:<name>``.
@@ -108,10 +108,17 @@ def test_t48_registered_guard_files_exist(script: str) -> None:
     assert (HOOKS / script).is_file()
 
 
-def test_t48_scaffold_settings_keep_only_permissions_and_sandbox() -> None:
+def test_t48_scaffold_settings_register_no_hooks() -> None:
     settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
     assert "hooks" not in settings, "a guard in settings.json would run twice"
-    assert set(settings) <= {"$schema", "permissions", "sandbox"}
+    # Beyond permissions and the sandbox, only the plugin declaration (RN-909).
+    assert set(settings) <= {
+        "$schema",
+        "permissions",
+        "sandbox",
+        "extraKnownMarketplaces",
+        "enabledPlugins",
+    }
     assert "Bash(*trama approve*)" in settings["permissions"]["deny"]
 
 

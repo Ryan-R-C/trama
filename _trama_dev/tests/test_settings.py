@@ -1,8 +1,11 @@
-"""Checks on the Claude Code permissions, sandbox and .gitignore of the template (T-03)."""
+"""Checks on the Claude Code settings and .gitignore of the template (T-03, T-50)."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
+
+from trama.plugin_declaration import MARKETPLACE_REPO, declaration
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = ROOT / ".claude" / "settings.json"
@@ -23,6 +26,40 @@ def test_rn509_settings_deny_approval_edits_and_trama_approve() -> None:
     deny = _rules("deny")
     assert "Edit(/.trama/approvals/**)" in deny
     assert "Bash(*trama approve*)" in deny
+
+
+def test_rn509_settings_deny_list_is_exact() -> None:
+    """Any change to what is denied has to show up here."""
+    assert _rules("deny") == [
+        "Read(.env)",
+        "Read(.env.*)",
+        "Read(!.env.example)",
+        "Read(secrets/**)",
+        "Read(**/*.pem)",
+        "Read(**/*.key)",
+        "Read(**/id_rsa*)",
+        "Read(**/id_ecdsa*)",
+        "Read(**/id_ed25519*)",
+        "Edit(/.trama/approvals/**)",
+        "Bash(*trama approve*)",
+        "Bash(curl *)",
+        "Bash(wget *)",
+    ]
+
+
+def test_rn909_template_declares_the_marketplace_and_enables_the_plugin() -> None:
+    settings = _settings()
+    wanted = declaration()
+    assert {key: settings.get(key) for key in wanted} == wanted
+
+
+def test_rn912_cli_install_source_matches_the_marketplace_repo() -> None:
+    hook = (ROOT / "hooks" / "session-start").read_text(encoding="utf-8")
+    found = re.search(
+        r'^CLI_SOURCE = "git\+https://github\.com/([^#@"]+)', hook, re.MULTILINE
+    )
+    assert found, "CLI_SOURCE not found in hooks/session-start"
+    assert found.group(1) == MARKETPLACE_REPO
 
 
 def test_rn703_settings_deny_secret_reads() -> None:

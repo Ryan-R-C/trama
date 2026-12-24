@@ -23,7 +23,7 @@ Claude Code runs every shell command in its sandbox and refuses to start where t
 | Skills | They come from the Claude Code plugin `trama-agent` (`/plugin install trama-agent@trama`) and show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/` in the Trama base repository. |
 | `.agents/skills/` | Copies for Codex and Copilot, generated from the plugin's skills by `trama sync`. Do not edit. |
 | Subagents | They come from the plugin too, as `trama-agent:explorer`, `planner`, `implementer`, `architecture-reviewer` and `security-reviewer`. Their source is `agents/` in the Trama base repository. |
-| `.claude/settings.json` | Permissions and sandbox for Claude Code. |
+| `.claude/settings.json` | Permissions, sandbox and the plugin declaration for Claude Code. |
 | Hooks | The guards around tool calls come from the plugin (`hooks/hooks.json` in the Trama base repository). They act only inside a Trama project: the session folder or its nearest parent with `.trama/`. |
 | `.trama/templates/` | Text templates for spec, rules, plan, ADR, PR and layer contracts. |
 | `.trama/config.toml` | Project settings and parameters. |
