@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 23/12/2026, a partir da `main` em `9e9f868` (merge do PR 51) e de uma revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md`.
+Atualizado em 24/12/2026, a partir da `main` em `81c8cdb` (merge do PR 52) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
 
 ## Como ler
 
@@ -11,9 +11,9 @@ Atualizado em 23/12/2026, a partir da `main` em `9e9f868` (merge do PR 51) e de 
 
 ## Estado da `main`
 
-- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências. Em `9e9f868`, o workflow `Trama · Check` passou.
+- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências. Em `81c8cdb`, o workflow `Trama · Check` passou. Nenhum PR aberto em 24/12.
 - **A `main` recusa merge com CI vermelho desde 18/12.** O ruleset "Proteger branch principal" exige PR e o check `check` do workflow `Trama · Check`. O PR 31 faz esse check rodar `make check`.
-- **Nenhuma tag de release existe ainda** (`gh api repos/Ryan-R-C/trama/tags` vazio em 23/12).
+- **Nenhuma tag de release existe ainda** (`gh api repos/Ryan-R-C/trama/tags` vazio em 24/12).
 
 ## Fase 0 · Fundação
 
@@ -94,6 +94,10 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 49 (docs):** a capa entra no README.
 - **PR 50 (docs):** a T-12 do roadmap segue a RN-503.
 - **PR 51 (23/12):** T-53, revisão de segurança como camada obrigatória.
+- **PR 52 (23/12):** `trama agent` e as dicas do CLI usam os nomes das skills no plugin.
+- **PR 53 (23/12):** teste de ponta a ponta do fluxo principal, da spec ao `trama review check`; as asserções `FINDING` marcam onde o CLI diverge da spec.
+- **PR 54 (docs, 23/12):** este arquivo atualizado até 23/12.
+- **PR 55 (23/12):** teste que confere se os comandos `trama` citados nas skills, no README e em `docs/commands.md` existem no CLI.
 
 ## Pendências e decisões abertas
 
@@ -113,18 +117,16 @@ Decididas pelo dono em 18/12:
 
 Decisões do dono:
 
-1. Mesclar o PR 52 (nomes das skills pelo nome do plugin nas dicas do CLI). Está aberto e não mesclado.
-2. Criar a primeira tag de release. O nome é decisão do dono (ver a seção do plugin).
-3. Apagar a aprovação de teste em `.trama/approvals/` (só um humano pode, RN-509).
-4. Responder a Q 9.5, stack do piloto de produto novo (proposta: Python com FastAPI e PostgreSQL). Bloqueia a T-27.
-5. Decidir as divergências de código e especificação: contrato `Approval` (alinhar o código ou mudar a spec antes, regra 10 do `_trama_dev/CLAUDE.md`) e Click ou Typer.
+1. Criar a primeira tag de release. O nome é decisão do dono (ver a seção do plugin). Os projetos que adotaram a Trama esperam essa tag para aprovar a spec.
+2. Apagar a aprovação de teste em `.trama/approvals/` (só um humano pode, RN-509).
+3. Responder a Q 9.5, stack do piloto de produto novo (proposta: Python com FastAPI e PostgreSQL). Bloqueia a T-27.
+4. Decidir as divergências de código e especificação: contrato `Approval` (alinhar o código ou mudar a spec antes, regra 10 do `_trama_dev/CLAUDE.md`) e Click ou Typer.
 
 Autônomos, sem o dono:
 
 1. T-49: CLI instalável.
-2. Teste de ponta a ponta do fluxo: PR 53, aberto. As asserções marcadas `FINDING` registram onde o CLI ainda diverge da especificação (spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro).
-3. Teste que confere se os comandos `trama` citados nas skills existem: branch `test/skill-commands-exist`, que também corrige as citações erradas em `plan`, `rules` e `orchestrate`.
-4. Depois, as tarefas T-24, T-25 e T-27 do roadmap.
+2. Resolver as divergências que as asserções `FINDING` do teste de ponta a ponta (PR 53) registram: spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro.
+3. Depois, as tarefas T-24, T-25 e T-27 do roadmap.
 
 ## Requisitos da máquina local
 
