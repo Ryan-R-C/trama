@@ -93,7 +93,13 @@ Trama ships its skills as the Claude Code plugin `trama-agent`. Install it once 
 
 The skills then show up as `/trama-agent:<skill>`. Their source is `skills/<skill>/SKILL.md`.
 
-For now the skills run the CLI as `uv run trama …`, so they work only in the Trama repository or a scaffold made from it, where `tools/trama/` exists. In another repository those commands fail until the installable CLI lands (T-49).
+The skills run the CLI as `trama …`, so it has to be on your `PATH`, in a scaffold too. Install it once per machine (it needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv tool install --force "git+https://github.com/Ryan-R-C/trama#subdirectory=tools/trama"
+```
+
+If `trama` is not found afterwards, run `uv tool update-shell` and open a new terminal. In the Trama repository itself, run `make install-cli` instead, which installs the CLI from your checkout in editable mode. At the root of a Trama project, the start-of-session hook checks that `trama --version` matches the plugin's version and gives the install command when it does not.
 
 You don't have to call them by hand. At the root of a Trama project, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In a subfolder such as `app/` the hook asks you to open the session at the project root, in the Trama repository itself it points to `_trama_dev/CLAUDE.md`, and anywhere else it adds one short line. The hook runs with `python3`, then `python`, then `py -3`, for Git Bash on Windows (not yet tested on a Windows machine).
 

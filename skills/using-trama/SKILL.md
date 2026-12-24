@@ -14,7 +14,7 @@ Before you answer a product request (an idea, a feature, a bug, a change, a revi
 - `docs/spec/` (briefing, goals, rules) and `docs/adr/`;
 - `docs/plans/`;
 - `.trama/board.json`;
-- `trama approvals status spec`, `... plan` and `... pr` (inside a scaffold, `uv run --project tools/trama trama approvals status <gate>`).
+- `trama approvals status spec`, `... plan` and `... pr`.
 
 A question that changes no file needs no skill: just answer it.
 
@@ -25,9 +25,9 @@ A question that changes no file needs no skill: just answer it.
 | An idea or a new task, and no `docs/spec/00-briefing.md` | invoke `trama-agent:interview` |
 | A briefing without `docs/spec/02-rules.md`, or a new rule asked for | invoke `trama-agent:rules` |
 | Rules ready and no ADR in `docs/adr/` for the stack | invoke `trama-agent:architecture` |
-| The spec has no valid approval | stop; tell the human to run `uv run --project tools/trama trama approve spec <path>` in their terminal |
+| The spec has no valid approval | stop; tell the human to run in their terminal `trama approve spec <path>` (with `tools/trama/`: `uv run --project tools/trama trama approve spec <path>`) |
 | The spec is approved and has no plan, or the scope changed | invoke `trama-agent:plan` |
-| The plan has no valid approval | stop; tell the human to run `uv run --project tools/trama trama approve plan <path>` in their terminal |
+| The plan has no valid approval | stop; tell the human to run in their terminal `trama approve plan <path>` (with `tools/trama/`: `uv run --project tools/trama trama approve plan <path>`) |
 | A card in Approved or In Progress | invoke `trama-agent:implement <task ID>` |
 | A task branch with commits and no `docs/reviews/<ID>.md` | invoke `trama-agent:review <task ID>` |
 | `docs/reviews/<ID>.md` ends with `VERDICT: blocked — fix before publishing` | invoke `trama-agent:implement <task ID>` to fix the `BLOCKER` rows, then `trama-agent:review <task ID>` again |

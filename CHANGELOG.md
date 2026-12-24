@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Specification and roadmap now plan Trama as a Claude Code plugin with an entry skill, `using-trama`, that routes each request to the right skill (owner's decision of 18/12/2026): RN-107, RN-901 and RN-905 amended, RN-909 to RN-912 added, tasks T-46 to T-52 added, and `_trama_dev/CLAUDE.md` tells new sessions to continue that way. The plan is in `_trama_dev/docs/plano-plugin.md`.
 - The roadmap's T-12 follows RN-503: its sample approval skill, which ran the approval by context injection, gives way to a note pointing to `skills/approve/SKILL.md`, and the other mentions of `/trama-aprovar` say that the human approves in their own terminal.
 - `trama agent skills`, the `--skill` help, the `trama init` and `trama review check` hints, the `agent` skill and the review checklist name the skills by their plugin names (`trama-agent:interview`, `trama-agent:plan`...) instead of the old Portuguese ones (`trama-entrevista`, `trama-plano`...).
+- The skills call the installed CLI, `trama …`, instead of `uv run --project tools/trama trama …`, so they work in a project without `tools/trama/` (T-49, RN-912); the skills that show the approval command give both forms. **Existing scaffolds now need the CLI installed once per machine** (`uv tool install`, see the README; `make install-cli` in the base repository). Plugin and package version 0.1.5.
 
 ### Removed
 
