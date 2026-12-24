@@ -363,16 +363,25 @@ def init_cmd(briefing, dest):
     Flow:
     1. Copy the briefing, unchanged, to docs/spec/00-briefing.md
     2. Create the Kanban board
+    3. Declare the Trama plugin in .claude/settings.json
 
     The spec comes from the trama-agent:interview and trama-agent:rules skills, and
     the plan from trama-agent:plan; nothing here invents objectives or rules.
     """
     from trama.init_project import init_project
+    from trama.plugin_declaration import SettingsError
 
-    result = init_project(Path(dest), Path(briefing).resolve())
+    try:
+        result = init_project(Path(dest), Path(briefing).resolve())
+    except SettingsError as exc:
+        click.echo(f"❌ {exc}", err=True)
+        sys.exit(1)
     click.echo(f"✅ project created in: {dest}")
     click.echo(f"   briefing: {result.briefing_path}")
     click.echo(f"   board: {result.board_path}")
+    click.echo(f"   settings: {result.settings_path}")
+    for warning in result.warnings:
+        click.echo(f"⚠️  {warning}")
     click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
     click.echo(
