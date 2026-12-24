@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 24/12/2026, a partir da `main` em `81c8cdb` (merge do PR 52) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
+Atualizado em 24/12/2026, a partir da `main` em `09e56ce` (merge do PR 57) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
 
 ## Como ler
 
@@ -11,7 +11,7 @@ Atualizado em 24/12/2026, a partir da `main` em `81c8cdb` (merge do PR 52) e do 
 
 ## Estado da `main`
 
-- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências. Em `81c8cdb`, o workflow `Trama · Check` passou. Nenhum PR aberto em 24/12.
+- **CI verde desde o PR 19.** A partir do PR 18, sete merges seguidos deixaram a `main` vermelha (ruff, formato e mypy); o PR 19 corrigiu e declarou o `psutil`, que o `trama agent wait` usava sem estar nas dependências. Em `09e56ce`, o workflow `Trama · Check` passou. Aberto em 24/12: o PR 59 (T-49), que leva também a mudança do PR 58.
 - **A `main` recusa merge com CI vermelho desde 18/12.** O ruleset "Proteger branch principal" exige PR e o check `check` do workflow `Trama · Check`. O PR 31 faz esse check rodar `make check`.
 - **Nenhuma tag de release existe ainda** (`gh api repos/Ryan-R-C/trama/tags` vazio em 24/12).
 
@@ -65,7 +65,7 @@ Decisão de 18/12: Trama vira um plugin do Claude Code com uma skill de entrada 
 | T-46 Esqueleto do plugin                  | Feito        | PR 29: `.claude-plugin/`, dez skills em `skills/` com nomes em inglês                                                       |
 | T-47 Skill de entrada e início de sessão  | Feito        | PR 30 (empilhado no PR 29): `using-trama` e `hooks/session-start`                                                           |
 | T-48 Hooks e subagentes no plugin         | Feito        | PR 35: guardas em `hooks/`, subagentes em `agents/`                                                                         |
-| T-49 CLI instalável                       | Não iniciada | Em planejamento. Exige `trama --version`, conferência de versão no `hooks/session-start` e `uv tool install`                |
+| T-49 CLI instalável                       | Parcial      | PR 57: `trama --version`. PRs 58 e 59 (abertos juntos no 59): skills chamam o CLI instalado e o `hooks/session-start` confere a versão |
 | T-50 Instalação de time                   | Não iniciada |                                                                                                                            |
 | T-51 Testes de roteamento                 | Não iniciada | Precisa de `claude -p` para rodar os prompts de `_trama_dev/evals/roteamento/`                                              |
 | T-52 Piloto e versão                      | Não iniciada | Precisa da tag de release e de dois devs usando o plugin por uma semana                                                     |
@@ -98,6 +98,8 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 53 (23/12):** teste de ponta a ponta do fluxo principal, da spec ao `trama review check`; as asserções `FINDING` marcam onde o CLI diverge da spec.
 - **PR 54 (docs, 23/12):** este arquivo atualizado até 23/12.
 - **PR 55 (23/12):** teste que confere se os comandos `trama` citados nas skills, no README e em `docs/commands.md` existem no CLI.
+- **PR 57 (24/12):** `trama --version` (T-49, RN-912).
+- **PR 58 (24/12):** as skills chamam o CLI instalado. Foi mesclado na branch do PR 57 depois que ela já tinha entrado na `main`, então a mudança chega à `main` pelo PR 59.
 
 ## Pendências e decisões abertas
 
@@ -124,7 +126,7 @@ Decisões do dono:
 
 Autônomos, sem o dono:
 
-1. T-49: CLI instalável.
+1. T-49: terminar depois do PR 59 (`uv tool install` e o resto do critério da tarefa).
 2. Resolver as divergências que as asserções `FINDING` do teste de ponta a ponta (PR 53) registram: spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro.
 3. Depois, as tarefas T-24, T-25 e T-27 do roadmap.
 
