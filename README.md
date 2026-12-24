@@ -79,12 +79,23 @@ Trama/
 ## Two Ways to Start
 
 - **New product:** create a repository from this template, then run `trama init --briefing <file>`
+- **Joining a team:** clone the product's scaffold, see [Skills](#skills)
 
 ---
 
 ## Skills
 
-Trama ships its skills as the Claude Code plugin `trama-agent`. Install it once per machine:
+Trama ships its skills as the Claude Code plugin `trama-agent`.
+
+**In a team, from a scaffold.** A scaffold's `.claude/settings.json` declares the plugin (`extraKnownMarketplaces` and `enabledPlugins`), so there is no plugin command to type:
+
+1. Clone the scaffold and open Claude Code at its root.
+2. Trust the folder.
+3. Accept the offer to install the plugin.
+
+Then install the CLI, once per machine (below).
+
+**Per machine, in any repository.** To have the plugin without a scaffold that declares it, install it yourself once:
 
 ```text
 /plugin marketplace add Ryan-R-C/trama
@@ -103,9 +114,9 @@ If `trama` is not found afterwards, run `uv tool update-shell` and open a new te
 
 You don't have to call them by hand. At the root of a Trama project, the plugin's start-of-session hook loads the entry skill `using-trama`, which reads the project files (spec, plan, approvals, board) and invokes the skill for the current stage. At the three human gates it stops and tells you the exact command to type. In a subfolder such as `app/` the hook asks you to open the session at the project root, in the Trama repository itself it points to `_trama_dev/CLAUDE.md`, and anywhere else it adds one short line. The hook runs with `python3`, then `python`, then `py -3`, for Git Bash on Windows (not yet tested on a Windows machine).
 
-The plugin also brings the guards around tool calls (scope, secrets, formatter and the end-of-turn check, `hooks/hooks.json`) and the subagents `trama-agent:explorer`, `planner`, `implementer`, `architecture-reviewer` and `security-reviewer` (`agents/`). A scaffold's `.claude/settings.json` keeps only permissions and the sandbox, so no guard runs twice. The guards act only inside a Trama project, the session folder or its nearest parent with `.trama/`, and do nothing in other repositories.
+The plugin also brings the guards around tool calls (scope, secrets, formatter and the end-of-turn check, `hooks/hooks.json`) and the subagents `trama-agent:explorer`, `planner`, `implementer`, `architecture-reviewer` and `security-reviewer` (`agents/`). A scaffold's `.claude/settings.json` registers no hooks, only permissions, the sandbox and the plugin declaration, so no guard runs twice. The guards act only inside a Trama project, the session folder or its nearest parent with `.trama/`, and do nothing in other repositories.
 
-Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `marketplace.json` and `tools/trama/pyproject.toml`): Claude Code only updates an installed plugin when the version changes. Repositories that use Trama pin the plugin to a release tag, starting with `trama-agent-v0.1.0`, so a change on `main` reaches them only when they move to a new tag.
+Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `marketplace.json` and `tools/trama/pyproject.toml`): Claude Code only updates an installed plugin when the version changes. No release tag exists yet, so the plugin declared by a scaffold follows the repository's default branch; once the owner creates a tag, the declaration can pin it.
 
 | Skill | Purpose |
 |-------|---------|
