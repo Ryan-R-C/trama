@@ -10,6 +10,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from . import __version__
 from .contracts.approval import Approval
 from .contracts.board import Board
 from .contracts.plan import Plan
@@ -24,6 +25,7 @@ CONTRACTS = {
 
 
 @click.group()
+@click.version_option(__version__, prog_name="trama", message="%(prog)s %(version)s")
 def main():
     """Trama CLI tools."""
 
