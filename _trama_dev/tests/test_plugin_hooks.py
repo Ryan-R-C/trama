@@ -2,7 +2,7 @@
 
 The plugin registers the guards in ``hooks/hooks.json`` and the scaffold's
 ``.claude/settings.json`` registers no hooks (only permissions, the sandbox and
-the plugin declaration), so no guard runs twice.Each guard finds the project folder like the session-start hook
+the plugin declaration), so no guard runs twice. Each guard finds the project folder like the session-start hook
 (the session folder or its nearest ancestor with ``.trama/``) and does nothing
 outside a Trama project. Subagents live in ``agents/`` with the final English
 names, so Claude Code loads them as ``trama-agent:<name>``.
