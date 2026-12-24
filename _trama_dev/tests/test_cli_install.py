@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -152,3 +153,16 @@ def test_rn912_session_start_base_repo_has_no_cli_check(tmp_path: Path) -> None:
     assert "_trama_dev/CLAUDE.md" in context
     assert "uv tool" not in context
     assert "\n" not in context
+
+
+def test_rn701_session_start_cli_check_fits_its_hook_timeout() -> None:
+    # RN-701 exempts session-start from HOOK_TIMEOUT_MS (owner decision of
+    # 24/12/2026), but it must still end within the timeout it is registered
+    # with in hooks/hooks.json, so the CLI check gives up well before that.
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    (entry,) = hooks["hooks"]["SessionStart"]
+    (hook,) = entry["hooks"]
+    source = SESSION_START.read_text(encoding="utf-8")
+    found = re.search(r"^CLI_TIMEOUT = (\d+)$", source, re.MULTILINE)
+    assert found, "session-start has no CLI_TIMEOUT"
+    assert int(found.group(1)) * 2 <= hook["timeout"]

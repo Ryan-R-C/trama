@@ -266,7 +266,7 @@ Cada item que falha é `BLOCKER`, salvo o 8 quando a vulnerabilidade é baixa ou
 
 ## 9. Hooks e segurança
 
-**RN-701 — Forma dos hooks.** [Q 5.1, 5.4] Hooks DEVEM ser scripts Python só com a biblioteca padrão e DEVEM terminar em até `HOOK_TIMEOUT_MS`, exceto `check_on_stop`.
+**RN-701 — Forma dos hooks.** [Q 5.1, 5.4] Hooks DEVEM ser scripts Python só com a biblioteca padrão e DEVEM terminar em até `HOOK_TIMEOUT_MS`, exceto `check_on_stop` e o `session-start` do plugin. O `session-start` roda `trama --version` para conferir a versão do CLI (RN-912) e DEVE terminar dentro do timeout do seu registro em `hooks/hooks.json`, sem bloquear a sessão. (Mudado em 24/12/2026, a pedido do dono: rodar `trama --version` leva de 200 a 500 ms, acima de `HOOK_TIMEOUT_MS`.)
 
 **RN-702 — guard_scope.** Antes de `Edit` ou `Write` num caminho de `app/`, o hook DEVE: descobrir a tarefa pela branch atual do app; achar a aprovação `PLAN` válida que contém a tarefa; e liberar só caminhos que casem com o escopo dela. Sem tarefa na branch, sem aprovação válida ou fora do escopo, DEVE bloquear (saída 2) dizendo o que falta e quais caminhos são permitidos. Caminhos fora de `app/` passam por este hook.
 
