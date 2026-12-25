@@ -73,7 +73,7 @@ Available on `main` today:
 
 ### `trama scope check --staged [--project <scaffold>]`
 
-The portable form of the scope guard: it works with any tool, as a pre-commit of the app. It reads the app's index (from the scaffold's root, `app/`), takes the task from the app's branch (`t-NNN-k-<slug>`) and allows only the task's `files` in its latest plan approval whose plan is unchanged. Deletions and both sides of a rename count. Paths in the plan may be relative to `app/` or start with `app/`. `--project` defaults to the nearest folder above the current one with `.trama/`.
+The portable form of the scope guard: it works with any tool, as a pre-commit of the app. It reads the app's index (from the scaffold's root, `app/`), takes the task from the app's branch (`t-NNN-k-<slug>`) and allows only the task's `files` in its latest plan approval whose plan is unchanged. Deletions and both sides of a rename count. During a merge of `main` into a task branch, the check rejects the files `main` brings in (it fails closed). Run it in the app, a linked worktree of it or the scaffold; any other repository is refused. Paths in the plan may be relative to `app/` or start with `app/`. `--project` defaults to the nearest folder above the current one with `.trama/`.
 
 It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` it exits 2. It is not wired into a pre-commit or CI yet: to use it, call it from the app's `.git/hooks/pre-commit`.
 

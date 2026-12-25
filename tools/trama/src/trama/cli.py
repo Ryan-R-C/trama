@@ -486,8 +486,8 @@ def scope_cmd():
 
 
 def _printable(text: str) -> str:
-    """File names that are not UTF-8 are printed escaped."""
-    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+    """Escape newlines, control characters and bytes that are not UTF-8."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
 
 
 @scope_cmd.command("check")

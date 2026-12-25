@@ -83,23 +83,47 @@ def _toplevel(folder: Path, env: Mapping[str, str]) -> Path:
     return Path(os.fsdecode(out.rstrip(b"\r\n"))).resolve()
 
 
-def app_repository(project: Path, cwd: Path) -> tuple[Path, dict[str, str]]:
-    """The app repository and the environment to read it with.
+def _git_dir(folder: Path, env: Mapping[str, str], which: str) -> Path:
+    """``--git-common-dir`` or ``--absolute-git-dir`` of ``folder``, resolved."""
+    out = _git(folder, env, "rev-parse", which)
+    return (folder / os.fsdecode(out.rstrip(b"\r\n"))).resolve()
 
-    It is the repository of the current folder, keeping what git gave the hook
-    (a partial commit uses its own index). From the scaffold's own repository
-    it is ``<project>/app``, without the scaffold's git variables (RN-102).
+
+def _is_scaffold_index(project: Path, repo: Path, env: Mapping[str, str]) -> bool:
+    """True if ``GIT_INDEX_FILE`` is one of the scaffold's own index files."""
+    index = os.environ.get("GIT_INDEX_FILE")
+    if not index or not (project / ".git").exists():
+        return False
+    scaffold = _git_dir(project, env, "--git-common-dir")
+    return (repo / index).resolve().is_relative_to(scaffold)
+
+
+def app_repository(project: Path, cwd: Path) -> tuple[Path, dict[str, str]]:
+    """The app worktree to read and the environment to read it with (RN-102).
+
+    The app is always ``<project>/app``. The current folder may be in the
+    scaffold, which reads ``<project>/app``, or in a worktree of the app,
+    linked ones included, which reads that worktree. Any other repository is
+    refused. What git gave the hook (a commit may use its own index) is kept
+    only when it belongs to the worktree read.
     """
-    env = dict(os.environ)
-    top = _toplevel(cwd, env)
-    if top != project:
-        return top, env
-    for name in _GIT_REPO_VARIABLES:
-        env.pop(name, None)
+    clean = {k: v for k, v in os.environ.items() if k not in _GIT_REPO_VARIABLES}
     app = project / "app"
-    if not app.is_dir() or _toplevel(app, env) != app.resolve():
+    if not app.is_dir() or _toplevel(app, clean) != app.resolve():
         raise ScopeError(f"no app repository at {app}")
-    return app, env
+    here = _toplevel(cwd, clean)
+    if here == project:
+        return app, clean
+    common = "--git-common-dir"
+    if _git_dir(here, clean, common) != _git_dir(app, clean, common):
+        raise ScopeError(f"the repository at {here} is not the app at {app}")
+    hook = dict(os.environ)
+    own = "--absolute-git-dir"
+    if _git_dir(here, hook, own) != _git_dir(here, clean, own):
+        return here, clean
+    if _is_scaffold_index(project, here, clean):
+        return here, clean
+    return here, hook
 
 
 def staged_paths(repo: Path, env: Mapping[str, str]) -> list[str]:
@@ -119,15 +143,15 @@ def staged_paths(repo: Path, env: Mapping[str, str]) -> list[str]:
 
 
 def task_from_branch(branch: str) -> str:
-    """Task of a ``t-NNN-k-<slug>`` branch (RN-601), as the scope hook reads it."""
+    """Task of a ``t-NNN-k-<slug>`` branch; no other name counts (RN-601)."""
     if not branch:
         raise ScopeError("the app is on a detached HEAD, not on a task branch")
-    match = re.search(r"[tT]-(\d{1,3}-\d+)", branch)
+    match = re.fullmatch(r"t-([0-9]{3}-[0-9]+)-.+", branch)
     if not match:
         raise ScopeError(
             f"branch '{branch}' names no task; work on a t-NNN-k-<slug> branch"
         )
-    return f"T-{match.group(1).upper()}"
+    return f"T-{match.group(1)}"
 
 
 def _task_files(approval: Path, data: object, task: str) -> list[str] | None:
@@ -194,12 +218,14 @@ def scope_for_task(project: Path, task: str) -> list[str]:
 def in_scope(path: str, globs: list[str]) -> bool:
     """True if the app path is one the task lists (RN-406).
 
-    DEFAULT (to review): RN-406 makes ``files`` relative to ``app/``, but plans
-    also write them as ``app/...``, so both forms are accepted. An exact name
-    counts even when it holds glob characters, such as ``[id].tsx``.
+    ``[`` is literal, so ``[id].tsx`` names that file only. Case counts.
+
+    DEFAULT (to review): ``*`` crosses ``/``. RN-406 makes ``files`` relative
+    to ``app/``, but plans also write them as ``app/...``, so both forms are
+    accepted.
     """
     return any(
-        name == glob or fnmatch.fnmatch(name, glob)
+        fnmatch.fnmatchcase(name, glob.replace("[", "[[]"))
         for name in (path, f"app/{path}")
         for glob in globs
     )

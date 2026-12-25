@@ -141,7 +141,7 @@ def test_rn708_scope_check_reads_the_index_git_gives_the_hook(
     # A partial commit (`git commit -- path`) hands the hook another index.
     app = _scaffold(tmp_path)
     _stage(app, "api/columns.py")
-    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "other-index"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(app / ".git" / "next-index.lock"))
     _git(app, "read-tree", "HEAD")
 
     assert _check(monkeypatch, app).exit_code == 0
@@ -182,6 +182,35 @@ def test_rn406_scope_check_accepts_a_listed_path_with_brackets(
     _stage(app, "pages/[id].tsx")
 
     assert _check(monkeypatch, app).exit_code == 0
+    for lookalike in ["pages/i.tsx", "pages/d.tsx"]:
+        _stage(app, lookalike)
+        result = _check(monkeypatch, app)
+        assert result.exit_code == 1
+        assert lookalike in result.stderr
+        _git(app, "reset", "-q")
+
+
+def test_rn406_scope_check_does_not_fold_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _stage(app, "services/Column_service.py")
+    # As on a platform that folds case, where fnmatch.fnmatch would accept it.
+    monkeypatch.setattr(os.path, "normcase", str.lower)
+
+    assert _check(monkeypatch, app).exit_code == 1
+
+
+def test_rn706_scope_check_escapes_control_characters_in_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _stage(app, "api/a\nAllowed: é.py")
+
+    result = _check(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert "  - api/a\\nAllowed: é.py\n" in result.stderr
 
 
 @pytest.mark.parametrize("change", ["delete", "rename-from", "rename-to"])
@@ -206,6 +235,23 @@ def test_rn406_scope_check_rejects_deletion_and_rename_out_of_scope(
 
     assert result.exit_code == 1
     assert rejected in result.stderr
+
+
+@pytest.mark.parametrize(
+    "branch",
+    ["support-003-1-x", "x/t-003-1-x", "t-003-1", "t-3-1-x", "T-003-1-x"],
+)
+def test_rn601_scope_check_accepts_only_the_task_branch_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, branch: str
+) -> None:
+    app = _scaffold(tmp_path)
+    _git(app, "checkout", "-qb", branch)
+    _stage(app, IN_SCOPE)
+
+    result = _check(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert branch in result.stderr
 
 
 @pytest.mark.parametrize("state", ["main", "detached", "no-task"])
@@ -282,7 +328,7 @@ def test_rn505_scope_check_uses_latest_instant(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Two current approvals in two plans. The older one's `at` sorts later as
-    # text (18:00Z), the newer one is 19:40Z and must decide.
+    # text (18:00Z), the newer one is 19:41Z and must decide.
     app = _scaffold(tmp_path)
     _write_plan(tmp_path, {"T-003-1": ["app/services/limits.py"]}, "docs/plans/004.md")
     _approve(tmp_path, at="2026-12-14T23:00:00+05:00")
@@ -391,6 +437,80 @@ def test_rn102_scope_check_from_scaffold_root_reads_app_index(
 
     assert result.exit_code == 1
     assert "api/columns.py" in result.stderr
+
+
+def test_rn102_scope_check_in_app_ignores_the_scaffold_git_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A hook of a linked-worktree scaffold that does `cd app && trama ...`.
+    app = _scaffold(tmp_path)
+    _stage(app, "api/x.py")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / ".git"))
+
+    result = _check(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert "api/x.py" in result.stderr
+
+
+def test_rn102_scope_check_in_app_ignores_the_scaffold_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A scaffold hook gets only GIT_INDEX_FILE from git.
+    app = _scaffold(tmp_path)
+    _stage(app, IN_SCOPE)
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / ".git" / "index"))
+
+    result = _check(monkeypatch, app)
+
+    assert result.exit_code == 0, result.output
+    assert "1 staged" in result.stdout
+
+
+@pytest.mark.parametrize("where", ["nested", "unrelated"])
+def test_rn102_scope_check_refuses_a_repository_that_is_not_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    root = tmp_path / "scaffold"
+    app = _scaffold(root)
+    _stage(app, "api/x.py")
+    other = app / "vendor/dep" if where == "nested" else tmp_path / "unrelated"
+    _init_repo(other)
+
+    result = _check(monkeypatch, other, "--project", str(root))
+
+    assert result.exit_code == 1
+    assert "not the app" in result.stderr
+
+
+def test_rn601_scope_check_reads_a_linked_worktree_of_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "scaffold"
+    app = _scaffold(root)
+    _git(app, "checkout", "-q", "main")
+    tree = tmp_path / "worktree"
+    _git(app, "worktree", "add", "-q", str(tree), BRANCH)
+    project = ["--project", str(root)]
+    _stage(tree, IN_SCOPE)
+    accepted = _check(monkeypatch, tree, *project)
+    assert accepted.exit_code == 0, accepted.output
+    assert "1 staged" in accepted.stdout
+
+    # What git gives the hook of `git commit -a` there: its git dir and an
+    # index of its own, which alone holds the out-of-scope file.
+    git_dir = Path(_git(tree, "rev-parse", "--absolute-git-dir").strip())
+    index = git_dir / "index.lock"
+    index.write_bytes((git_dir / "index").read_bytes())
+    monkeypatch.setenv("GIT_DIR", str(git_dir))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(index))
+    _stage(tree, "api/x.py")
+    assert b"api/x.py" not in (git_dir / "index").read_bytes()
+
+    result = _check(monkeypatch, tree, *project)
+
+    assert result.exit_code == 1
+    assert "api/x.py" in result.stderr
 
 
 def test_rn702_scope_check_matches_hook_verdict(
