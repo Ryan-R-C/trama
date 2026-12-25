@@ -131,11 +131,13 @@ Decisões do dono:
 5. Conferir a T-50 à mão: clonar um scaffold, abrir o `claude` na raiz, confiar na pasta e ver a oferta do plugin.
 6. T-24 (`guided-test`): a RN-608 pede o cartão `GUIDED_TEST_FAILURE`, mas o quadro não tem tipo de cartão (`Card.kind`, seção 4 da spec) e o `trama board add` não aceita `--kind`. Acrescentar o campo é divergência de código e spec.
 7. T-25 (`publish`): dizer quem faz commit e push dos arquivos do scaffold antes do PR no app (sem isso os links do PR podem não abrir) e como o link do PR chega ao cartão.
+8. RN-703 cobre só `Read`, `Edit`, `Write` e `Bash`, e o `matcher` do guarda de segredos em `hooks/hooks.json` segue a regra. `Grep` e `Glob` também leem arquivos: estender o guarda a eles muda a RN-703. Até lá, a proteção nessas ferramentas são as regras `deny` do `.claude/settings.json`.
+9. Nome do arquivo de objetivos: a RN-205 diz `docs/spec/01-goals.md`, mas as skills `interview`, `rules` e `orchestrate` e o `docs/commands.md` usam `01-objectives.md`.
 
 Autônomos, sem o dono:
 
 1. T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
-2. Itens pequenos sem decisão: `_trama_dev/CLAUDE.md` ainda descreve o `.claude/settings.json` como "permissões, sandbox e hooks"; o hook do guarda de segredos não roda para as ferramentas `Grep` e `Glob` (o `matcher` em `hooks/hooks.json` é `Read|Edit|Write|Bash`); conferir se as regras `deny` de leitura do `.claude/settings.json` cobrem essas ferramentas ou se o `matcher` deve incluí-las (RN-703).
+2. Itens pequenos sem decisão: `_trama_dev/CLAUDE.md` ainda descreve o `.claude/settings.json` como "permissões, sandbox e hooks".
 
 ## Requisitos da máquina local
 
