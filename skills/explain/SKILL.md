@@ -5,6 +5,7 @@ argument-hint: "[question]"
 context: fork
 agent: Explore
 allowed-tools: Read, Glob, Grep
+disallowed-tools: Bash, Edit, Write, NotebookEdit, Skill, Agent
 ---
 
 Question: $ARGUMENTS

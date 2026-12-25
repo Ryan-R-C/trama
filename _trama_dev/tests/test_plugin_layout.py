@@ -48,6 +48,7 @@ OLD_NAMES = (
     "agente",
     "publicar",
     "teste-guiado",
+    "explicar",
 )
 
 

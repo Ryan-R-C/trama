@@ -26,10 +26,18 @@ def test_t26_runs_in_a_forked_explore_agent() -> None:
     assert "ask for the question" in body
 
 
+def _tools(frontmatter: dict, key: str) -> list[str]:
+    return [t.strip() for t in frontmatter[key].split(",")]
+
+
 def test_t26_only_reads() -> None:
     frontmatter, body = _parts()
-    tools = [t.strip() for t in frontmatter["allowed-tools"].split(",")]
-    assert sorted(tools) == ["Glob", "Grep", "Read"]
+    assert sorted(_tools(frontmatter, "allowed-tools")) == ["Glob", "Grep", "Read"]
+    # allowed-tools only pre-approves; the Explore agent keeps Bash and the
+    # write tools unless the skill denies them (`disallowed-tools`).
+    denied = _tools(frontmatter, "disallowed-tools")
+    for tool in ("Bash", "Edit", "Write", "NotebookEdit"):
+        assert tool in denied, tool
     assert "!`" not in body
     assert "Change no file" in body
 
@@ -66,7 +74,7 @@ def test_t26_says_what_is_not_recorded_instead_of_guessing() -> None:
     assert "missing" in body
 
 
-def test_t26_never_reads_secrets() -> None:
+def test_rn703_never_reads_secrets() -> None:
     _, body = _parts()
     for secret in ("`.env*`", "`.env.example`", "keys", "`secrets/`", "Grep"):
         assert secret in body, secret
@@ -78,8 +86,8 @@ def test_rn710_file_text_is_data() -> None:
 
 
 def test_rn910_invokes_no_other_skill() -> None:
-    _, body = _parts()
-    assert "never invoke" in body
-    for line in body.splitlines():
-        if "trama-agent:" in line:
-            assert re.search(r"\bsuggest\b", line, re.IGNORECASE), line
+    frontmatter, body = _parts()
+    assert "suggest the Trama skill by name and never invoke it" in body
+    denied = _tools(frontmatter, "disallowed-tools")
+    for tool in ("Skill", "Agent"):
+        assert tool in denied, tool
