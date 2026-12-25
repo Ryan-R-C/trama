@@ -477,6 +477,70 @@ def task_list(plan_path, board_path):
         click.echo(f"[{task.id}] {task.title} — {status}")
 
 
+# --- T-31: portable scope guard -------------------------------------------
+
+
+@main.group("scope")
+def scope_cmd():
+    """Task scope of the app's changes (RN-708)."""
+
+
+def _printable(text: str) -> str:
+    """Escape newlines, control characters and bytes that are not UTF-8."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
+
+
+@scope_cmd.command("check")
+@click.option("--staged", is_flag=True, help="Check what the next commit changes")
+@click.option(
+    "--project",
+    "project_path",
+    default=None,
+    type=click.Path(),
+    help="Scaffold root (default: nearest folder above with .trama/)",
+)
+def scope_check(staged, project_path):
+    """Refuse staged app files outside the branch's task (RN-702, RN-708)."""
+    if not staged:
+        raise click.UsageError("Missing option '--staged'.")
+    from trama.scope import ScopeError, check_staged, find_project
+
+    try:
+        cwd = Path.cwd()
+        if project_path is None:
+            project = find_project(cwd)
+        else:
+            project = Path(project_path).resolve()
+            if not (project / ".trama").is_dir():
+                raise ScopeError(f"no Trama project (.trama/) in {project}")
+        result = check_staged(project, cwd)
+    except ScopeError as exc:
+        click.echo(_printable(f"❌ Scope check: {exc}"), err=True)
+        sys.exit(1)
+    except Exception as exc:  # noqa: BLE001  # cannot decide, refuses (RN-706)
+        click.echo(_printable(f"❌ Scope check: unexpected error: {exc}"), err=True)
+        sys.exit(1)
+
+    if not result.staged:
+        click.echo("✅ nothing staged")
+        return
+    if not result.rejected:
+        click.echo(f"✅ {len(result.staged)} staged file(s) in scope of {result.task}")
+        return
+    click.echo(f"❌ Scope check: files outside task {result.task}:", err=True)
+    for path in result.rejected:
+        click.echo(_printable(f"  - {path}"), err=True)
+    click.echo("Allowed by the approved plan:", err=True)
+    for glob in result.allowed:
+        click.echo(_printable(f"  - {glob}"), err=True)
+    click.echo(
+        "For another file, make an adjustment plan and have a human approve it "
+        "(RN-604).",
+        err=True,
+    )
+    sys.exit(1)
+
+
 # --- T-22: implement ------------------------------------------------------
 
 

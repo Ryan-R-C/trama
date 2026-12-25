@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 24/12/2026, a partir da `main` em `09e56ce` (merge do PR 57) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
+Atualizado em 25/12/2026, a partir da `main` em `29494b6` (merge do PR 62) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
 
 ## Como ler
 
@@ -43,13 +43,14 @@ Código existe para contratos, templates, skills, `plan`, `approve`, `board` e o
 
 ## Fase 2 em diante
 
-Nenhuma tarefa do roadmap a partir da T-20 foi feita como descrita. Os PRs com esses números entregaram outra coisa:
+Até 24/12, nenhuma tarefa do roadmap a partir da T-20 tinha sido feita como descrita: os PRs com esses números entregaram outra coisa. A T-26 (PR 63) é a primeira feita como o roadmap descreve.
 
 | PR        | Rotulado como                                       | No roadmap essa tarefa é                                                                                   |
 | --------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 8, 11     | T-21, T-22, T-23: `task`, `implement`, `review`     | T-22 e T-23 se aproximam (skills `trama-implementar` e `trama-revisar`); não verificadas contra o critério |
 | 7, 12, 18 | T-24: comando `trama agent` para agentes Hermes     | T-24 é a skill `trama-teste-guiado`                                                                        |
 | 9         | T-25: projetos para agrupar chats                   | T-25 é a skill `trama-publicar`                                                                            |
+| 63    | T-26: skill `explain`                               | É a T-26 do roadmap (skill `trama-explicar`, no plugin `explain`), feita como descrita; não testada com modelo |
 | 14        | T-28: tirar referências ao Bootstrap                | T-28 é o repositório base como template                                                                    |
 | 15        | T-29: mapa de comandos e skill `trama-orquestrador` | T-29 é pastas por ferramenta e `trama sync`                                                                |
 | 16        | T-30: README                                        | T-30 é a skill `trama-adotar` e `trama adotar`                                                             |
@@ -65,15 +66,15 @@ Decisão de 18/12: Trama vira um plugin do Claude Code com uma skill de entrada 
 | T-46 Esqueleto do plugin                  | Feito        | PR 29: `.claude-plugin/`, dez skills em `skills/` com nomes em inglês                                                       |
 | T-47 Skill de entrada e início de sessão  | Feito        | PR 30 (empilhado no PR 29): `using-trama` e `hooks/session-start`                                                           |
 | T-48 Hooks e subagentes no plugin         | Feito        | PR 35: guardas em `hooks/`, subagentes em `agents/`                                                                         |
-| T-49 CLI instalável                       | Parcial      | PR 57: `trama --version`. PRs 58 e 59 (abertos juntos no 59): skills chamam o CLI instalado e o `hooks/session-start` confere a versão |
-| T-50 Instalação de time                   | Não iniciada |                                                                                                                            |
+| T-49 CLI instalável                       | Feito        | PRs 57, 58 e 59. Conferido com `uv tool install` num projeto sem `tools/trama/`; a etapa que exige spec aprovada não rodou. A RN-701 isenta o `session-start` do limite de tempo (decisão do dono, 24/12) |
+| T-50 Instalação de time                   | Feito        | PRs 60, 61 e 62. `trama init` e o template declaram o plugin. Falta o teste à mão: clonar, confiar na pasta e ver a oferta do plugin |
 | T-51 Testes de roteamento                 | Não iniciada | Precisa de `claude -p` para rodar os prompts de `_trama_dev/evals/roteamento/`                                              |
 | T-52 Piloto e versão                      | Não iniciada | Precisa da tag de release e de dois devs usando o plugin por uma semana                                                     |
 | T-53 Camada de segurança na revisão       | Feito        | PR 51: revisor de segurança obrigatório; `trama review check` recusa relatório sem ele                                      |
 
 Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGELOG planeja `trama-agent-v0.1.0` para o plugin, e o roadmap da T-52 diz `v0.2.0`.
 
-## Outros PRs de 19/12 a 23/12
+## Outros PRs de 19/12 a 25/12
 
 - **PR 23 (19/12):** remove o grupo de comandos `trama project`, por decisão do dono (CHANGELOG, Removed).
 - **PR 33 (19/12):** o humano aprova no próprio terminal (RN-503, RN-509).
@@ -100,6 +101,10 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 55 (23/12):** teste que confere se os comandos `trama` citados nas skills, no README e em `docs/commands.md` existem no CLI.
 - **PR 57 (24/12):** `trama --version` (T-49, RN-912).
 - **PR 58 (24/12):** as skills chamam o CLI instalado. Foi mesclado na branch do PR 57 depois que ela já tinha entrado na `main`, então a mudança chega à `main` pelo PR 59.
+- **PR 59 (24/12):** o `hooks/session-start` confere a versão do CLI instalado (T-49, RN-912) e a RN-701 ganha a exceção do `session-start`. Trouxe para a `main` a mudança do PR 58.
+- **PRs 60 e 61 (24/12):** `trama init` e o template declaram o plugin (T-50, RN-909). Foram mesclados nas branches de base antigas; o PR 62, aberto pelo dono, levou os dois para a `main`.
+- **PR 63 (25/12):** skill `explain`, que responde citando RN, ADR e `arquivo:linha`, só com ferramentas de leitura (T-26). Plugin 0.1.7.
+- **PR 64 (docs, 25/12):** este arquivo atualizado até 25/12.
 
 ## Pendências e decisões abertas
 
@@ -113,7 +118,7 @@ Decididas pelo dono em 18/12:
 
 - **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
 - **`trama project` sai do código.** Feito no PR 23.
-- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele.
+- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele. Trocada em 24/12: os PRs das rotinas agora são empilhados, e cada um diz a ordem de merge. Ao mesclar uma pilha, mescle um PR por vez e espere a base do seguinte virar a `main`; os PRs 58, 60 e 61 caíram em branches antigas por isso.
 
 ## Próximos passos
 
@@ -122,13 +127,17 @@ Decisões do dono:
 1. Criar a primeira tag de release. O nome é decisão do dono (ver a seção do plugin). Os projetos que adotaram a Trama esperam essa tag para aprovar a spec.
 2. Apagar a aprovação de teste em `.trama/approvals/` (só um humano pode, RN-509).
 3. Responder a Q 9.5, stack do piloto de produto novo (proposta: Python com FastAPI e PostgreSQL). Bloqueia a T-27.
-4. Decidir as divergências de código e especificação: contrato `Approval` (alinhar o código ou mudar a spec antes, regra 10 do `_trama_dev/CLAUDE.md`) e Click ou Typer.
+4. Decidir as divergências de código e especificação: contrato `Approval` (alinhar o código ou mudar a spec antes, regra 10 do `_trama_dev/CLAUDE.md`), Click ou Typer, e as que as asserções `FINDING` do teste de ponta a ponta (PR 53) registram: spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro.
+5. Conferir a T-50 à mão: clonar um scaffold, abrir o `claude` na raiz, confiar na pasta e ver a oferta do plugin.
+6. T-24 (`guided-test`): a RN-608 pede o cartão `GUIDED_TEST_FAILURE`, mas o quadro não tem tipo de cartão (`Card.kind`, seção 4 da spec) e o `trama board add` não aceita `--kind`. Acrescentar o campo é divergência de código e spec.
+7. T-25 (`publish`): dizer quem faz commit e push dos arquivos do scaffold antes do PR no app (sem isso os links do PR podem não abrir) e como o link do PR chega ao cartão.
+8. RN-703 cobre só `Read`, `Edit`, `Write` e `Bash`, e o `matcher` do guarda de segredos em `hooks/hooks.json` segue a regra. `Grep` e `Glob` também leem arquivos: estender o guarda a eles muda a RN-703. Até lá, a proteção nessas ferramentas são as regras `deny` do `.claude/settings.json`.
+9. Nome do arquivo de objetivos: a RN-205 diz `docs/spec/01-goals.md`, mas as skills `interview`, `rules` e `orchestrate` e o `docs/commands.md` usam `01-objectives.md`.
 
 Autônomos, sem o dono:
 
-1. T-49: terminar depois do PR 59 (`uv tool install` e o resto do critério da tarefa).
-2. Resolver as divergências que as asserções `FINDING` do teste de ponta a ponta (PR 53) registram: spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas do quadro.
-3. Depois, as tarefas T-24, T-25 e T-27 do roadmap.
+1. T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
+2. Itens pequenos sem decisão: `_trama_dev/CLAUDE.md` ainda descreve o `.claude/settings.json` como "permissões, sandbox e hooks".
 
 ## Requisitos da máquina local
 
