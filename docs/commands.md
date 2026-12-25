@@ -62,6 +62,7 @@ Available on `main` today:
 | `trama review diff/check/show <task-id>` | Diff for the reviewers, publish gate, report |
 | `trama approve spec\|plan\|pr <doc>` | Record a human approval (RN-503), typed by the human in their own terminal |
 | `trama approvals status spec\|plan\|pr` | Show approval state (source for skills) |
+| `trama scope check --staged` | Refuse staged app files outside the branch's task (RN-708) |
 | `trama verify-approvals` | Check that each approval still matches its document's hash and was not committed by a bot |
 | `trama board init/add/show/move` | Kanban board — only moves through here |
 | `trama validate spec\|approval\|board\|plan <file>` | Validate a spec, approval, board or plan document |
@@ -69,5 +70,11 @@ Available on `main` today:
 | `trama task show/list` | Inspect tasks and their status |
 | `trama implement status` | Status of every task in a plan |
 | `trama agent skills/spawn/multi/worktree/wait` | Spawn and manage Hermes agents |
+
+### `trama scope check --staged [--project <scaffold>]`
+
+The portable form of the scope guard: it works with any tool, as a pre-commit of the app. It reads the app's index (from the scaffold's root, `app/`), takes the task from the app's branch (`t-NNN-k-<slug>`) and allows only the task's `files` in its latest plan approval whose plan is unchanged. Deletions and both sides of a rename count. Paths in the plan may be relative to `app/` or start with `app/`. `--project` defaults to the nearest folder above the current one with `.trama/`.
+
+It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` it exits 2. It is not wired into a pre-commit or CI yet: to use it, call it from the app's `.git/hooks/pre-commit`.
 
 Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `trama --help` lists what exists in the installed version.
