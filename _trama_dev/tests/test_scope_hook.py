@@ -151,3 +151,51 @@ def test_hook_blocks_when_plan_changed_after_approval(tmp_path: Path) -> None:
     )
     assert result.returncode == 2
     assert "modified" in result.stderr.lower() or "hash" in result.stderr.lower()
+
+
+def _edit(root: Path, rel: str) -> subprocess.CompletedProcess[str]:
+    payload = {
+        "tool_name": "Edit",
+        "tool_input": {"file_path": str(root / rel)},
+        "cwd": str(root),
+    }
+    return _run_hook(payload, cwd=root)
+
+
+def test_rn505_hook_uses_the_latest_approval_whose_plan_hash_matches(
+    tmp_path: Path,
+) -> None:
+    # The first approval's `at` sorts later as text, but is the older instant
+    # (18:00Z against 19:40Z). The plan then gains a file and is approved
+    # again: the newer approval, the one whose hash matches, must decide.
+    plan_path = _write_plan(tmp_path)
+    record_approval(
+        root=tmp_path,
+        type="plan",
+        document=PLAN_REL,
+        approved_by="Ryan <r@exemplo.com>",
+        origin="local",
+        at="2026-12-14T23:00:00+05:00",
+    )
+    doc = yaml.safe_load(plan_path.read_text(encoding="utf-8").split("---\n")[1])
+    doc["tasks"][0]["files"].append("app/services/limits.py")
+    plan_path.write_text(
+        "---\n" + yaml.safe_dump(doc, sort_keys=False) + "---\n\n# Plan\n",
+        encoding="utf-8",
+    )
+    _record_plan_approval(tmp_path)  # 2026-12-14T16:40:00-03:00, i.e. 19:40Z
+
+    result = _edit(tmp_path, "app/services/limits.py")
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_rn505_hook_blocks_when_the_approved_plan_is_missing(tmp_path: Path) -> None:
+    plan_path = _write_plan(tmp_path)
+    _record_plan_approval(tmp_path)
+    plan_path.unlink()
+
+    result = _edit(tmp_path, "app/services/column_service.py")
+
+    assert result.returncode == 2
+    assert PLAN_REL in result.stderr
