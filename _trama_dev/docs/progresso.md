@@ -2,7 +2,7 @@
 
 Estado do plano de execução (`_trama_dev/docs/roadmap.md`) por fase. Este arquivo é a memória entre sessões e máquinas (RN-201): leia-o antes de começar uma tarefa e atualize-o no fim de cada uma.
 
-Atualizado em 25/12/2026, a partir da `main` em `29494b6` (merge do PR 62) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
+Atualizado em 25/12/2026, a partir da `main` em `bd98a0c` (merge do PR 63) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
 
 ## Como ler
 
@@ -51,6 +51,7 @@ Até 24/12, nenhuma tarefa do roadmap a partir da T-20 tinha sido feita como des
 | 7, 12, 18 | T-24: comando `trama agent` para agentes Hermes     | T-24 é a skill `trama-teste-guiado`                                                                        |
 | 9         | T-25: projetos para agrupar chats                   | T-25 é a skill `trama-publicar`                                                                            |
 | 63    | T-26: skill `explain`                               | É a T-26 do roadmap (skill `trama-explicar`, no plugin `explain`), feita como descrita; não testada com modelo |
+| 66        | T-31: `trama scope check --staged`                  | É parte da T-31 (guardas portáteis, RN-708). Faltam o `trama doctor` (nenhuma RN diz o que ele confere) e a ligação com o pre-commit do app e o CI |
 | 14        | T-28: tirar referências ao Bootstrap                | T-28 é o repositório base como template                                                                    |
 | 15        | T-29: mapa de comandos e skill `trama-orquestrador` | T-29 é pastas por ferramenta e `trama sync`                                                                |
 | 16        | T-30: README                                        | T-30 é a skill `trama-adotar` e `trama adotar`                                                             |
@@ -104,7 +105,11 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 59 (24/12):** o `hooks/session-start` confere a versão do CLI instalado (T-49, RN-912) e a RN-701 ganha a exceção do `session-start`. Trouxe para a `main` a mudança do PR 58.
 - **PRs 60 e 61 (24/12):** `trama init` e o template declaram o plugin (T-50, RN-909). Foram mesclados nas branches de base antigas; o PR 62, aberto pelo dono, levou os dois para a `main`.
 - **PR 63 (25/12):** skill `explain`, que responde citando RN, ADR e `arquivo:linha`, só com ferramentas de leitura (T-26). Plugin 0.1.7.
-- **PR 64 (docs, 25/12):** este arquivo atualizado até 25/12.
+- **PR 64 (docs, 25/12):** este arquivo atualizado até 25/12. Os PRs 64 e 65 foram mesclados nas branches de base antigas; chegam à `main` pelo PR 66.
+- **PR 65 (25/12):** o hook de escopo escolhe a aprovação mais recente pelo instante entre as que têm o hash do plano, e bloqueia quando o plano aprovado sumiu (RN-505). Plugin 0.1.8.
+- **PR 66 (25/12):** `trama scope check --staged` (parte da T-31, RN-708).
+- **PR 67 (25/12):** o hook de escopo lê a tarefa na branch do app, não na do scaffold (RN-702). Antes, num scaffold real, ele bloqueava toda edição em `app/`. Plugin 0.1.9.
+- **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
 
 ## Pendências e decisões abertas
 
@@ -118,7 +123,7 @@ Decididas pelo dono em 18/12:
 
 - **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
 - **`trama project` sai do código.** Feito no PR 23.
-- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele. Trocada em 24/12: os PRs das rotinas agora são empilhados, e cada um diz a ordem de merge. Ao mesclar uma pilha, mescle um PR por vez e espere a base do seguinte virar a `main`; os PRs 58, 60 e 61 caíram em branches antigas por isso.
+- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele. Trocada em 24/12: os PRs das rotinas agora são empilhados, e cada um diz a ordem de merge. Ao mesclar uma pilha, mescle um PR por vez e espere a base do seguinte virar a `main`; os PRs 58, 60, 61, 64 e 65 caíram em branches antigas por isso.
 
 ## Próximos passos
 
@@ -133,6 +138,9 @@ Decisões do dono:
 7. T-25 (`publish`): dizer quem faz commit e push dos arquivos do scaffold antes do PR no app (sem isso os links do PR podem não abrir) e como o link do PR chega ao cartão.
 8. RN-703 cobre só `Read`, `Edit`, `Write` e `Bash`, e o `matcher` do guarda de segredos em `hooks/hooks.json` segue a regra. `Grep` e `Glob` também leem arquivos: estender o guarda a eles muda a RN-703. Até lá, a proteção nessas ferramentas são as regras `deny` do `.claude/settings.json`.
 9. Nome do arquivo de objetivos: a RN-205 diz `docs/spec/01-goals.md`, mas as skills `interview`, `rules` e `orchestrate` e o `docs/commands.md` usam `01-objectives.md`.
+10. Escopo no hook `hooks/scope_guard.py`, mais frouxo que a spec: aceita caminhos com sufixo igual (`*/<glob>`), contra a RN-406 ("exatamente os caminhos"), e libera os arquivos de todas as tarefas quando a aprovação não tem a da branch, contra a RN-510. O `trama scope check` (PR 66) já é estrito; mudar o hook muda o que o agente pode editar.
+11. Forma dos caminhos no plano: a RN-406 diz relativos a `app/`, mas os planos escrevem `app/...`. O `trama scope check` aceita as duas formas, e num app com pasta `app/` própria (Rails, Next) isso libera dois caminhos. Também: um `*` no caminho atravessa `/`.
+12. `trama doctor` (T-31): dizer o que ele deve conferir.
 
 Autônomos, sem o dono:
 
