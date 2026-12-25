@@ -12,6 +12,7 @@ Input: JSON via stdin (tool_name, tool_input, cwd, session_id).
 Output: exit 0 (allow), 2 (block with message in stderr).
 """
 
+import datetime as _dt
 import fnmatch
 import hashlib
 import json
@@ -85,25 +86,65 @@ def extract_task_id_from_branch(branch: str) -> str | None:
     return f"T-{match.group(1).upper()}" if match else None
 
 
-def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
-    """Find latest plan approval matching the task (or with no task)."""
+_OLDEST = _dt.datetime.min.replace(tzinfo=_dt.timezone.utc)
+
+
+def _approval_instant(at: object) -> _dt.datetime:
+    """Instant of an approval's ``at`` (RN-505), as ``trama.approvals`` reads it.
+
+    A naive value is read as UTC; a missing or unparsable one sorts oldest.
+    """
+    if not isinstance(at, str):
+        return _OLDEST
+    try:
+        instant = _dt.datetime.fromisoformat(at)
+    except ValueError:
+        return _OLDEST
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=_dt.timezone.utc)
+    return instant
+
+
+def plan_approvals(task_id: str, cwd: str) -> list[dict[str, Any]]:
+    """Plan approvals matching the task (or with no task), newest instant first."""
     approvals_dir = Path(cwd) / ".trama" / "approvals"
     if not approvals_dir.exists():
-        return None
-    candidates: list[tuple[str, dict[str, Any]]] = []
+        return []
+    candidates: list[tuple[_dt.datetime, dict[str, Any]]] = []
     for file in approvals_dir.glob("plan-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("type") != "plan":
+        if not isinstance(data, dict) or data.get("type") != "plan":
             continue
         if data.get("task") in (None, "", task_id) or _approval_covers(data, task_id):
-            candidates.append((str(data.get("at", "")), data))
-    if not candidates:
-        return None
+            candidates.append((_approval_instant(data.get("at")), data))
     candidates.sort(key=lambda item: item[0], reverse=True)
-    return candidates[0][1]
+    return [data for _instant, data in candidates]
+
+
+def approval_is_current(approval: dict[str, Any], cwd: str) -> bool:
+    """RN-505: valid while the approved plan exists and its hash still matches."""
+    plan_rel = approval.get("document")
+    if not isinstance(plan_rel, str) or not plan_rel:
+        return False
+    root = Path(cwd).resolve()
+    plan_path = (root / plan_rel).resolve()
+    if not plan_path.is_relative_to(root) or not plan_path.is_file():
+        return False
+    try:
+        return normalize_hash(plan_path) == approval.get("sha256", "")
+    except OSError:
+        return False
+
+
+def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
+    """The latest plan approval for the task whose plan hash matches (RN-505)."""
+    for approval in plan_approvals(task_id, cwd):
+        if approval_is_current(approval, cwd):
+            return approval
+    return None
 
 
 def _approval_covers(approval: dict[str, Any], task_id: str) -> bool:
@@ -172,19 +213,21 @@ def main() -> None:
         print("   Create the task branch before editing code in app/.", file=sys.stderr)
         sys.exit(2)
 
-    approval = find_plan_approval(task_id, cwd)
-    if not approval:
+    candidates = plan_approvals(task_id, cwd)
+    if not candidates:
         print(f"❌ Scope guard: No valid plan approval for task {task_id}.", file=sys.stderr)
         print("   Approve the plan with: trama approve plan docs/plans/NNN-slug.md", file=sys.stderr)
         sys.exit(2)
 
-    plan_rel = approval.get("document", "")
-    if plan_rel:
-        plan_path = Path(cwd) / plan_rel
-        if plan_path.exists() and normalize_hash(plan_path) != approval.get("sha256", ""):
-            print("❌ Scope guard: Plan was modified after approval (hash mismatch).", file=sys.stderr)
-            print(f"   Re-approve the plan with: trama approve plan {plan_rel}", file=sys.stderr)
-            sys.exit(2)
+    approval = next((a for a in candidates if approval_is_current(a, cwd)), None)
+    if approval is None:
+        plan_rel = str(candidates[0].get("document") or "docs/plans/NNN-slug.md")
+        print(
+            f"❌ Scope guard: Plan {plan_rel} was modified or removed after approval (hash mismatch).",
+            file=sys.stderr,
+        )
+        print(f"   Re-approve the plan with: trama approve plan {plan_rel}", file=sys.stderr)
+        sys.exit(2)
 
     allowed = allowed_globs_for_task(approval, task_id)
     if not allowed:
