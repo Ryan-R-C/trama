@@ -22,6 +22,7 @@ EXPECTED_SKILLS = {
     "approve",
     "architecture",
     "board",
+    "explain",
     "implement",
     "interview",
     "orchestrate",
@@ -47,6 +48,7 @@ OLD_NAMES = (
     "agente",
     "publicar",
     "teste-guiado",
+    "explicar",
 )
 
 
