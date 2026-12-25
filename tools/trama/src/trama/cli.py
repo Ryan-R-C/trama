@@ -1,5 +1,6 @@
 """CLI for Trama tools."""
 
+import datetime
 import json
 import re
 import sys
@@ -144,14 +145,19 @@ def approvals_status(type, root_path):
     """Status of latest approval of TYPE: valid, invalid, or none."""
     import json
 
-    from trama.approvals import APPROVALS_DIR, compute_document_hash
+    from trama.approvals import (
+        APPROVALS_DIR,
+        _approval_instant,
+        compute_document_hash,
+    )
 
     root = Path(root_path)
     approvals_dir = root / APPROVALS_DIR
     if not approvals_dir.exists():
         click.echo("no approvals registered")
         return
-    candidates: list[tuple[str, dict]] = []
+    # RN-505: the latest by instant, not by the text of `at`.
+    candidates: list[tuple[datetime.datetime, dict]] = []
     for file in approvals_dir.glob(f"{type}-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
@@ -159,7 +165,7 @@ def approvals_status(type, root_path):
             continue
         # Support both old Portuguese and new English field names
         if data.get("type") == type or data.get("tipo") == type:
-            candidates.append((data.get("at", ""), data))
+            candidates.append((_approval_instant(data.get("at")), data))
     if not candidates:
         click.echo("no approvals registered")
         return
