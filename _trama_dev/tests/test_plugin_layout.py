@@ -22,6 +22,7 @@ EXPECTED_SKILLS = {
     "approve",
     "architecture",
     "board",
+    "explain",
     "implement",
     "interview",
     "orchestrate",

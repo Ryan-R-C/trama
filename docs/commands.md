@@ -47,6 +47,10 @@ Three mechanisms, in order of autonomy:
 
 By design the pipeline is not fully hands-off: the three gates exist so a human types every approval (RN-503). Everything between gates is autonomous.
 
+## Asking about the project
+
+`trama-agent:explain <question>` answers from the project's files (spec, ADRs, plans, reviews, memory and `app/`) and cites the `RN-NNN`, the `ADR NNNN` and the `path:line` behind each claim. It says what is not recorded instead of guessing. It runs in a forked read-only subagent (`Explore`), so the search stays out of the main conversation, and it changes no file. It is not a step of the pipeline.
+
 ## Command reference
 
 Available on `main` today:

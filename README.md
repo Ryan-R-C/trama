@@ -129,6 +129,7 @@ Every change to the plugin raises its version (`.claude-plugin/plugin.json`, `ma
 | `approve` | Approvals - shows the command the human types in their own terminal, and the gate's status (human only) |
 | `implement` | Implementation - one task, tests first |
 | `review` | Review - security and architecture checks |
+| `explain` | Answers questions about the project, citing RN, ADR and file:line (read only) |
 | `orchestrate` | Runs the whole flow and stops at each human gate |
 | `agent` | Multi-agent workflows with Hermes |
 
