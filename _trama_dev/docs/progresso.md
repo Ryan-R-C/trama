@@ -111,7 +111,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 67 (25/12):** o hook de escopo lê a tarefa na branch do app, não na do scaffold (RN-702). Antes, num scaffold real, ele bloqueava toda edição em `app/`. Plugin 0.1.9.
 - **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
 - **PR 70 (30/12):** leva para a `main` os PRs 67, 68 e 69, que foram mesclados nas branches de base antigas.
-- **PR <próximo> (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
+- **PR 73 (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
 
 ## Pendências e decisões abertas
 
