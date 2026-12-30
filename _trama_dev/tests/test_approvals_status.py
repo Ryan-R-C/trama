@@ -196,3 +196,20 @@ def test_rn706_status_with_a_non_text_at_has_no_traceback(tmp_path):
     )
 
     assert _status(tmp_path).startswith("valid — plan.md approved by Dev")
+
+
+def test_rn203_status_stays_valid_after_blank_lines_at_the_end(tmp_path):
+    from trama.approvals import record_approval
+
+    doc = tmp_path / "plan.md"
+    doc.write_text("content\n", encoding="utf-8")
+    record_approval(
+        root=tmp_path,
+        type="plan",
+        document="plan.md",
+        approved_by="Dev <dev@email.com>",
+        origin="local",
+    )
+    doc.write_text("content\n\n\n", encoding="utf-8")
+
+    assert _status(tmp_path).startswith("valid — ")

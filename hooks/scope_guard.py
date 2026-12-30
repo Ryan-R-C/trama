@@ -54,11 +54,14 @@ def is_always_allowed(file_path: str) -> bool:
 
 
 def normalize_hash(path: Path) -> str:
-    """SHA-256 hash normalized (LF, no trailing spaces on lines)."""
+    """RN-203 hash, the same steps as ``trama.approvals.normalize_document``.
+
+    Invalid UTF-8 is replaced, so it never matches an approval.
+    """
     raw = path.read_bytes().decode("utf-8", errors="replace")
-    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
-    normalized = "\n".join(line.rstrip() for line in raw.splitlines())
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    text = "\n".join(line.rstrip() for line in lines).rstrip("\n") + "\n"
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def get_current_branch(app_dir: Path) -> str | None:
