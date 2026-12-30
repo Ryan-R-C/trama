@@ -62,7 +62,7 @@ Available on `main` today:
 | `trama review diff/check/show <task-id>` | Diff for the reviewers, publish gate, report |
 | `trama approve spec\|plan\|pr <doc>` | Record a human approval (RN-503), typed by the human in their own terminal |
 | `trama approvals status spec\|plan\|pr` | Show approval state (source for skills) |
-| `trama scope check --staged` | Refuse staged app files outside the branch's task (RN-708) |
+| `trama scope check --staged\|--base <ref>` | Refuse app changes outside the branch's task (RN-708) |
 | `trama verify-approvals` | Check that each approval still matches its document's hash and was not committed by a bot |
 | `trama board init/add/show/move` | Kanban board — only moves through here |
 | `trama validate spec\|approval\|board\|plan <file>...` | Validate spec, approval, board or plan documents |
@@ -71,11 +71,13 @@ Available on `main` today:
 | `trama implement status` | Status of every task in a plan |
 | `trama agent skills/spawn/multi/worktree/wait` | Spawn and manage Hermes agents |
 
-### `trama scope check --staged [--project <scaffold>]`
+### `trama scope check --staged | --base <ref> [--branch <name>] [--project <scaffold>]`
 
 The portable form of the scope guard: it works with any tool, as a pre-commit of the app. It reads the app's index (from the scaffold's root, `app/`), takes the task from the app's branch (`t-NNN-k-<slug>`) and allows only the task's `files` in its latest plan approval whose plan is unchanged. Deletions and both sides of a rename count. During a merge of `main` into a task branch, the check rejects the files `main` brings in (it fails closed). Run it in the app, a linked worktree of it or the scaffold; any other repository is refused. Paths in the plan may be relative to `app/` or start with `app/`. `--project` defaults to the nearest folder above the current one with `.trama/`.
 
-It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` it exits 2. To run it on every app commit, copy `templates/app-pre-commit-config.yaml` to `app/.pre-commit-config.yaml` (if the app already has one, add the template's `repos` entries to it), commit it in the app and run `pre-commit install` in `app/`. A clean `git merge` runs no pre-commit, so it is not checked; CI does not run the check yet.
+It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` or `--base` it exits 2. To run it on every app commit, copy `templates/app-pre-commit-config.yaml` to `app/.pre-commit-config.yaml` (if the app already has one, add the template's `repos` entries to it), commit it in the app and run `pre-commit install` in `app/`. A clean `git merge` runs no pre-commit, so it is not checked by the pre-commit; no CI workflow runs the check yet (`--base` is its CI form).
+
+`--base <ref>` is the CI form, where there is a detached HEAD and nothing staged. It checks what the app's commits change from the merge base with `<ref>` to `HEAD` (`git diff <ref>...HEAD`): only committed changes count, not the index, the working tree or untracked files, and files that `main` brings in are not counted (with more than one merge base, after criss-cross merges, git takes one, and some of `main`'s files may then be refused). The task comes from `--branch <name>`, or else from the app's branch; no environment variable is read for it. In CI: `trama scope check --base refs/remotes/origin/main --branch "$GITHUB_HEAD_REF"`, with the full history (`fetch-depth: 0`); pass the branch as an env variable, never by expanding `${{ github.head_ref }}` inside `run:`, where the branch name would be read as shell code. Name the base in full (`refs/remotes/origin/main`): a tag called `origin/main` would otherwise win over the remote branch. The exit codes are those of `--staged`, and 1 also covers an unknown `<ref>` or no merge base. Passing both modes, neither, or `--branch` with `--staged` exits 2.
 
 ### Pre-commit of the scaffold
 

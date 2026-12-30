@@ -1,7 +1,8 @@
-"""T-31: the portable scope guard behind ``trama scope check --staged`` (RN-708).
+"""T-31: the portable scope guard behind ``trama scope check`` (RN-708).
 
-The app's pre-commit and CI run it, so a commit outside the task's scope fails
-with any tool, including those without hooks. Whatever it cannot read raises
+``--staged`` is the app's pre-commit and ``--base <ref>`` the CI form, so a
+change outside the task's scope fails with any tool, including those without
+hooks. Whatever it cannot read raises
 ``ScopeError``: the check fails closed (RN-706).
 """
 
@@ -38,14 +39,14 @@ _GIT_REPO_VARIABLES = (
 
 
 class ScopeError(Exception):
-    """The scope cannot be checked, so the commit is refused."""
+    """The scope cannot be checked, so the change is refused."""
 
 
 @dataclass(frozen=True)
 class ScopeResult:
-    """Outcome of a check; ``task`` is empty when nothing is staged."""
+    """Outcome of a check; ``task`` is empty when there is no path to check."""
 
-    staged: list[str]
+    paths: list[str]
     task: str = ""
     allowed: tuple[str, ...] = ()
     rejected: tuple[str, ...] = ()
@@ -126,20 +127,47 @@ def app_repository(project: Path, cwd: Path) -> tuple[Path, dict[str, str]]:
     return here, hook
 
 
-def staged_paths(repo: Path, env: Mapping[str, str]) -> list[str]:
-    """Paths the next commit changes, deletions and both rename sides included."""
+def _diff_paths(repo: Path, env: Mapping[str, str], *revs: str) -> list[str]:
+    """Paths of one ``git diff``, deletions and both rename sides included."""
     out = _git(
         repo,
         env,
         "diff",
-        "--cached",
         "--name-only",
         "--no-renames",
         "--no-relative",
         "--ignore-submodules=none",
         "-z",
+        *revs,
+        "--",
     )
     return [os.fsdecode(path) for path in out.split(b"\0") if path]
+
+
+def staged_paths(repo: Path, env: Mapping[str, str]) -> list[str]:
+    """Paths the next commit changes."""
+    return _diff_paths(repo, env, "--cached")
+
+
+def range_paths(repo: Path, env: Mapping[str, str], base: str) -> list[str]:
+    """Paths the commits from the merge base with ``base`` to HEAD change."""
+    unknown = f"base '{base}' is not a commit of the app"
+    # A leading "-" would be read by git as an option.
+    if not base or base.startswith("-"):
+        raise ScopeError(unknown)
+    try:
+        out = _git(repo, env, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+    except ScopeError as exc:
+        raise ScopeError(unknown) from exc
+    try:
+        return _diff_paths(repo, env, f"{os.fsdecode(out).strip()}...HEAD")
+    except ScopeError as exc:
+        if "no merge base" not in str(exc):
+            raise
+        raise ScopeError(
+            f"the app has no merge base with '{base}' "
+            "(a shallow clone or an unrelated history)"
+        ) from exc
 
 
 def task_from_branch(branch: str) -> str:
@@ -231,18 +259,61 @@ def in_scope(path: str, globs: list[str]) -> bool:
     )
 
 
+def _current_branch(repo: Path, env: Mapping[str, str]) -> str:
+    """The branch checked out in ``repo``; empty on a detached HEAD."""
+    return os.fsdecode(_git(repo, env, "branch", "--show-current")).strip()
+
+
+def _verdict(project: Path, paths: list[str], branch: str) -> ScopeResult:
+    """Check ``paths`` against the approved scope of the branch's task."""
+    task = task_from_branch(branch)
+    allowed = scope_for_task(project, task)
+    return ScopeResult(
+        paths=paths,
+        task=task,
+        allowed=tuple(sorted(set(allowed))),
+        rejected=tuple(p for p in paths if not in_scope(p, allowed)),
+    )
+
+
 def check_staged(project: Path, cwd: Path) -> ScopeResult:
     """Check the app's staged paths against the scope of its branch's task."""
     repo, env = app_repository(project, cwd)
-    staged = staged_paths(repo, env)
-    if not staged:
-        return ScopeResult(staged=[])
-    branch = _git(repo, env, "branch", "--show-current")
-    task = task_from_branch(os.fsdecode(branch).strip())
-    allowed = scope_for_task(project, task)
-    return ScopeResult(
-        staged=staged,
-        task=task,
-        allowed=tuple(sorted(set(allowed))),
-        rejected=tuple(p for p in staged if not in_scope(p, allowed)),
-    )
+    paths = staged_paths(repo, env)
+    if not paths:
+        return ScopeResult(paths=[])
+    return _verdict(project, paths, _current_branch(repo, env))
+
+
+def check_range(
+    project: Path, cwd: Path, base: str, branch: str | None = None
+) -> ScopeResult:
+    """Check what the app's commits since ``base`` change, for CI (RN-708).
+
+    DEFAULT (to review): the range is ``git diff <base>...HEAD``, from the merge
+    base. Only commits count: the index, the working tree and untracked files
+    are the pre-commit's. What ``main`` brings in, by a merge or by commits
+    after the branch point, is not counted. With more than one merge base
+    (criss-cross merges), git takes one of them, and files from ``main`` may
+    then count: they are refused, never let through.
+
+    DEFAULT (to review): the task comes from ``branch``, or from the app's
+    current branch. No environment value is read for it.
+
+    DEFAULT (to review): an empty range passes without reading the branch, like
+    an empty index.
+
+    DEFAULT (to review): a ``base`` that is empty or starts with ``-`` is
+    refused before git runs; any other must resolve to a commit.
+    """
+    repo, env = app_repository(project, cwd)
+    paths = range_paths(repo, env, base)
+    if not paths:
+        return ScopeResult(paths=[])
+    if branch is None:
+        branch = _current_branch(repo, env)
+        if not branch:
+            raise ScopeError(
+                "the app is on a detached HEAD; pass --branch <t-NNN-k-slug>"
+            )
+    return _verdict(project, paths, branch)

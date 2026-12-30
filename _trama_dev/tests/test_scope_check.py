@@ -608,3 +608,305 @@ def test_rn708_app_precommit_entry_blocks_a_real_git_commit(tmp_path: Path) -> N
 
     _write(app / "README.md", "y = 2\n")
     refused("-a")
+
+
+# `--base <ref>`: the CI form of the check, over the app's commits (RN-708).
+
+
+def _check_base(
+    monkeypatch: pytest.MonkeyPatch, cwd: Path, *args: str, base: str = "main"
+) -> Result:
+    monkeypatch.chdir(cwd)
+    result = CliRunner().invoke(main, ["scope", "check", "--base", base, *args])
+    assert result.exception is None or isinstance(result.exception, SystemExit), (
+        result.exception
+    )
+    return result
+
+
+def _committed(app: Path, *rels: str) -> None:
+    _stage(app, *rels)
+    _git(app, "commit", "-qm", "change")
+
+
+def test_rn708_scope_check_base_accepts_branch_commits_in_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE, "tests/test_column_service.py")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 0, result.output
+    assert "2 file(s) changed since main in scope of T-003-1" in result.stdout
+
+
+def test_rn702_scope_check_base_rejects_committed_file_outside_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE, "api/columns.py")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert "api/columns.py" in result.stderr
+    assert "T-003-1" in result.stderr
+    for glob in TASK_FILES:
+        assert glob in result.stderr
+
+
+def test_rn708_scope_check_base_ignores_uncommitted_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+    _stage(app, "api/columns.py")
+    _write(app / "README.md", "y = 2\n")
+    _write(app / "untracked.py")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 0, result.output
+    assert "1 file(s)" in result.stdout
+
+
+@pytest.mark.parametrize("change", ["delete", "rename-from", "rename-to"])
+def test_rn406_scope_check_base_counts_deletion_and_both_rename_sides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    app = _scaffold(tmp_path)
+    if change == "delete":
+        _git(app, "rm", "-q", "services/old.py")
+        rejected = "services/old.py"
+    elif change == "rename-from":
+        _git(app, "mv", "services/old.py", IN_SCOPE)
+        rejected = "services/old.py"
+    else:
+        _committed(app, IN_SCOPE)
+        _git(app, "mv", IN_SCOPE, "services/renamed.py")
+        rejected = "services/renamed.py"
+    _git(app, "commit", "-qm", "change")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert rejected in result.stderr
+
+
+@pytest.mark.parametrize("main_state", ["advanced", "merged"])
+def test_rn708_scope_check_base_ignores_what_main_brings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, main_state: str
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+    _git(app, "checkout", "-q", "main")
+    _committed(app, "api/columns.py")
+    _git(app, "checkout", "-q", BRANCH)
+    if main_state == "merged":
+        _git(app, "merge", "-q", "--no-ff", "--no-edit", "main")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 0, result.output
+    assert "1 file(s)" in result.stdout
+    assert "api/columns.py" not in result.output
+
+
+def test_rn601_scope_check_base_on_detached_head_needs_branch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+    _git(app, "checkout", "-q", "--detach")
+    # An environment value must not decide what a guard reads.
+    monkeypatch.setenv("GITHUB_HEAD_REF", BRANCH)
+    monkeypatch.setenv("TRAMA_TEST_BRANCH", BRANCH)
+
+    refused = _check_base(monkeypatch, app)
+    accepted = _check_base(monkeypatch, app, "--branch", BRANCH)
+
+    assert refused.exit_code == 1
+    assert "detached" in refused.stderr
+    assert "--branch" in refused.stderr
+    assert accepted.exit_code == 0, accepted.output
+
+
+@pytest.mark.parametrize(
+    "branch",
+    ["support-003-1-x", "x/t-003-1-x", "t-003-1", "t-3-1-x", "T-003-1-x", "main"],
+)
+def test_rn601_scope_check_base_branch_option_names_the_task(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, branch: str
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+
+    result = _check_base(monkeypatch, app, "--branch", branch)
+
+    assert result.exit_code == 1
+    assert f"'{branch}'" in result.stderr
+
+
+def test_rn702_scope_check_base_blocks_task_without_approval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+
+    result = _check_base(monkeypatch, app, "--branch", "t-003-9-other")
+
+    assert result.exit_code == 1
+    assert "no plan approval" in result.stderr
+    assert "T-003-9" in result.stderr
+
+
+@pytest.mark.parametrize("change", ["edited", "removed"])
+def test_rn505_scope_check_base_blocks_plan_changed_after_approval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    app = _scaffold(tmp_path)
+    _committed(app, IN_SCOPE)
+    plan = tmp_path / PLAN_REL
+    if change == "edited":
+        plan.write_text(plan.read_text(encoding="utf-8") + "\nMore.\n", "utf-8")
+    else:
+        plan.unlink()
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 1
+    assert PLAN_REL in result.stderr
+    assert "approved again" in result.stderr
+
+
+def test_rn708_scope_check_base_accepts_no_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    # Nothing to check, so the branch is not read, as with an empty index.
+    _git(app, "checkout", "-q", "--detach")
+
+    result = _check_base(monkeypatch, app)
+
+    assert result.exit_code == 0, result.output
+    assert "no app changes since main" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("args", "named"),
+    [
+        ([], ["--staged", "--base"]),
+        (["--staged", "--base", "main"], ["--staged", "--base"]),
+        (["--staged", "--branch", BRANCH], ["--branch", "--base"]),
+        (["--base", "main", "--branch", ""], ["--branch"]),
+    ],
+    ids=["neither", "both", "branch-with-staged", "empty-branch"],
+)
+def test_rn708_scope_check_modes_are_exclusive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str], named: list[str]
+) -> None:
+    monkeypatch.chdir(_scaffold(tmp_path))
+
+    result = CliRunner().invoke(main, ["scope", "check", *args])
+
+    assert result.exit_code == 2, result.output
+    for flag in named:
+        assert flag in result.stderr
+
+
+# What each fail-closed case of the range mode must say.
+_BASE_FAILURES = {
+    "invalid-json": "cannot read approval",
+    "non-utf8-approval": "cannot read approval",
+    "not-an-object": "not a JSON object",
+    "bad-scope": "bad scope_tasks",
+    "bad-files": "bad files",
+    "empty-scope": "gives task T-003-1 no files",
+    "outside-document": "changed or was removed after approval",
+    "non-utf8-plan": "cannot read the plan",
+    "no-trama": "no Trama project",
+    "no-app-repo": "no app repository",
+    "no-git": "cannot run git",
+    "unknown-base": "base 'nope' is not a commit of the app",
+    "empty-base": "base '' is not a commit of the app",
+    "option-like-base": "is not a commit of the app",
+    "no-merge-base": "no merge base with 'lonely'",
+}
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        "invalid-json",
+        "non-utf8-approval",
+        "not-an-object",
+        "bad-scope",
+        "bad-files",
+        "empty-scope",
+        "outside-document",
+        "non-utf8-plan",
+        "no-trama",
+        "no-app-repo",
+        "no-git",
+        "unknown-base",
+        "empty-base",
+        "option-like-base",
+        "no-merge-base",
+    ],
+)
+def test_rn706_scope_check_base_fails_closed_without_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    root = tmp_path / "scaffold"
+    app = _scaffold(root)
+    _committed(app, IN_SCOPE)
+    cwd, args, base = app, [], "main"
+    written = tmp_path / "written"
+    if how == "no-trama":
+        args = ["--project", str(tmp_path)]
+    elif how == "no-app-repo":
+        other = tmp_path / "bare-scaffold"
+        _init_repo(other)
+        (other / ".trama").mkdir()
+        (other / "app").mkdir()
+        cwd = other
+    elif how == "no-git":
+        monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
+    elif how == "unknown-base":
+        base = "nope"
+    elif how == "empty-base":
+        base = ""
+    elif how == "option-like-base":
+        base = f"--output={written}"
+    elif how == "no-merge-base":
+        _git(app, "checkout", "-q", "--orphan", "lonely")
+        _git(app, "commit", "-qm", "unrelated")
+        _git(app, "checkout", "-q", BRANCH)
+        base = "lonely"
+    else:
+        _break(root, how)
+
+    result = _check_base(monkeypatch, cwd, *args, base=base)
+
+    assert result.exit_code == 1
+    assert result.stderr.startswith("❌ Scope check:"), result.stderr
+    assert "Traceback" not in result.output
+    assert "unexpected" not in result.output
+    assert not written.exists()
+    assert _BASE_FAILURES[how] in result.stderr, result.stderr
+
+
+def test_rn708_scope_check_base_matches_staged_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _scaffold(tmp_path)
+    for rel, allowed in [(IN_SCOPE, True), ("api/columns.py", False)]:
+        _stage(app, rel)
+        staged = _check(monkeypatch, app)
+        _git(app, "commit", "-qm", "change")
+        from_app = _check_base(monkeypatch, app)
+        from_root = _check_base(monkeypatch, tmp_path)
+        verdicts = [r.exit_code == 0 for r in (staged, from_app, from_root)]
+        assert verdicts == [allowed] * 3, (rel, from_app.output, from_root.output)
+        _git(app, "reset", "-q", "--hard", "HEAD~1")
