@@ -159,7 +159,15 @@ def range_paths(repo: Path, env: Mapping[str, str], base: str) -> list[str]:
         out = _git(repo, env, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     except ScopeError as exc:
         raise ScopeError(unknown) from exc
-    return _diff_paths(repo, env, f"{os.fsdecode(out).strip()}...HEAD")
+    try:
+        return _diff_paths(repo, env, f"{os.fsdecode(out).strip()}...HEAD")
+    except ScopeError as exc:
+        if "no merge base" not in str(exc):
+            raise
+        raise ScopeError(
+            f"the app has no merge base with '{base}' "
+            "(a shallow clone or an unrelated history)"
+        ) from exc
 
 
 def task_from_branch(branch: str) -> str:
@@ -285,7 +293,9 @@ def check_range(
     DEFAULT (to review): the range is ``git diff <base>...HEAD``, from the merge
     base. Only commits count: the index, the working tree and untracked files
     are the pre-commit's. What ``main`` brings in, by a merge or by commits
-    after the branch point, is not counted.
+    after the branch point, is not counted. With more than one merge base
+    (criss-cross merges), git takes one of them, and files from ``main`` may
+    then count: they are refused, never let through.
 
     DEFAULT (to review): the task comes from ``branch``, or from the app's
     current branch. No environment value is read for it.

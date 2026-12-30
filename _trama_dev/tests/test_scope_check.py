@@ -704,7 +704,7 @@ def test_rn708_scope_check_base_ignores_what_main_brings(
     _committed(app, "api/columns.py")
     _git(app, "checkout", "-q", BRANCH)
     if main_state == "merged":
-        _git(app, "merge", "-q", "--no-edit", "main")
+        _git(app, "merge", "-q", "--no-ff", "--no-edit", "main")
 
     result = _check_base(monkeypatch, app)
 
@@ -815,6 +815,26 @@ def test_rn708_scope_check_modes_are_exclusive(
         assert flag in result.stderr
 
 
+# What each fail-closed case of the range mode must say.
+_BASE_FAILURES = {
+    "invalid-json": "cannot read approval",
+    "non-utf8-approval": "cannot read approval",
+    "not-an-object": "not a JSON object",
+    "bad-scope": "bad scope_tasks",
+    "bad-files": "bad files",
+    "empty-scope": "gives task T-003-1 no files",
+    "outside-document": "changed or was removed after approval",
+    "non-utf8-plan": "cannot read the plan",
+    "no-trama": "no Trama project",
+    "no-app-repo": "no app repository",
+    "no-git": "cannot run git",
+    "unknown-base": "base 'nope' is not a commit of the app",
+    "empty-base": "base '' is not a commit of the app",
+    "option-like-base": "is not a commit of the app",
+    "no-merge-base": "no merge base with 'lonely'",
+}
+
+
 @pytest.mark.parametrize(
     "how",
     [
@@ -874,6 +894,7 @@ def test_rn706_scope_check_base_fails_closed_without_traceback(
     assert "Traceback" not in result.output
     assert "unexpected" not in result.output
     assert not written.exists()
+    assert _BASE_FAILURES[how] in result.stderr, result.stderr
 
 
 def test_rn708_scope_check_base_matches_staged_verdict(
