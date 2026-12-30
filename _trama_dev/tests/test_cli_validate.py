@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+import shlex
+from pathlib import Path
+
+import yaml
 from click.testing import CliRunner
 from trama.cli import main
+
+PRECOMMIT = Path(__file__).resolve().parents[2] / "templates" / "pre-commit-config.yaml"
+VALID_PLAN = (
+    "---\nid: '001'\ntitle: plan\nspec_sha256: " + "a" * 64 + "\ntasks: []\n---\n"
+)
 
 
 def test_validate_plan(tmp_path):
@@ -100,3 +109,50 @@ def test_validate_reports_invalid_json(tmp_path):
     code, output = _validate("spec", path)
     assert code == 1
     assert "not valid JSON" in output
+
+
+def test_rn202_validate_takes_several_files(tmp_path):
+    paths = [tmp_path / "001-first.md", tmp_path / "002-second.md"]
+    for path in paths:
+        path.write_text(VALID_PLAN, encoding="utf-8")
+
+    result = CliRunner().invoke(main, ["validate", "plan", *map(str, paths)])
+
+    assert result.exit_code == 0, result.output
+    for path in paths:
+        assert f"✅ {path} is valid plan." in result.stdout
+
+
+def test_rn202_validate_fails_if_any_file_is_invalid(tmp_path):
+    invalid = tmp_path / "001-invalid.md"
+    invalid.write_text("# Plan\n", encoding="utf-8")
+    valid = tmp_path / "002-valid.md"
+    valid.write_text(VALID_PLAN, encoding="utf-8")
+
+    result = CliRunner().invoke(main, ["validate", "plan", str(invalid), str(valid)])
+
+    assert result.exit_code == 1
+    assert f"✅ {valid} is valid plan." in result.stdout
+    assert f"❌ {invalid} invalid plan" in result.stderr
+
+
+def test_rn708_scaffold_precommit_hook_refuses_an_invalid_contract(
+    tmp_path, monkeypatch
+):
+    repos = yaml.safe_load(PRECOMMIT.read_text(encoding="utf-8"))["repos"]
+    entries = {h["id"]: h["entry"] for r in repos for h in r["hooks"] if "entry" in h}
+    monkeypatch.chdir(tmp_path)
+    files = {
+        "trama-validate-approval": (".trama/approvals/plan-001-x.json", "{}", 1),
+        "trama-validate-board": (".trama/board.json", "[]", 1),
+        "trama-validate-plan": ("docs/plans/001-first.md", VALID_PLAN, 0),
+    }
+    for hook_id, (rel, text, expected) in files.items():
+        path = Path(rel)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+        args = shlex.split(entries[hook_id])[1:]
+        result = CliRunner().invoke(main, [*args, rel])
+
+        assert result.exit_code == expected, result.output
