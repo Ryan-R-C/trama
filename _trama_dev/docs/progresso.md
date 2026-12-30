@@ -112,7 +112,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
 - **PR 70 (30/12):** leva para a `main` os PRs 67, 68 e 69, que foram mesclados nas branches de base antigas.
 - **PR 73 (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
-- **PR <próximo> (30/12):** `trama scope check --base <ref>`, modo de intervalo para o CI (parte da T-31, RN-708).
+- **PR 75 (30/12):** `trama scope check --base <ref>`, modo de intervalo para o CI (parte da T-31, RN-708).
 
 ## Pendências e decisões abertas
 
