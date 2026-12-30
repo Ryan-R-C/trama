@@ -143,6 +143,7 @@ def test_rn708_scaffold_precommit_hook_refuses_an_invalid_contract(
     entries = {h["id"]: h["entry"] for r in repos for h in r["hooks"] if "entry" in h}
     monkeypatch.chdir(tmp_path)
     files = {
+        "trama-validate-approval": (".trama/approvals/plan-001-x.json", "{}", 1),
         "trama-validate-board": (".trama/board.json", "[]", 1),
         "trama-validate-plan": ("docs/plans/001-first.md", VALID_PLAN, 0),
     }

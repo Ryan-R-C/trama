@@ -571,13 +571,18 @@ def _commit(app: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the hook is an sh script")
 def test_rn708_app_precommit_entry_blocks_a_real_git_commit(tmp_path: Path) -> None:
+    repos = yaml.safe_load(APP_PRECOMMIT.read_text(encoding="utf-8"))["repos"]
+    (entry,) = [h["entry"] for r in repos for h in r["hooks"] if "entry" in h]
+    program, *args = shlex.split(entry)
+    assert program == "trama"
     app = _scaffold(tmp_path)
     hooks = app / ".git" / "hooks"
     hook = hooks / "pre-commit"
-    _write(
-        hook,
-        f'#!/bin/sh\nexec "{sys.executable}" -m trama.cli scope check --staged\n',
+    # The template's entry, with `trama` run from this interpreter.
+    command = " ".join(
+        shlex.quote(a) for a in [sys.executable, "-m", "trama.cli", *args]
     )
+    _write(hook, f"#!/bin/sh\nexec {command}\n")
     hook.chmod(0o755)
     # A global core.hooksPath would skip the hook written above.
     _git(app, "config", "core.hooksPath", str(hooks))

@@ -1,6 +1,6 @@
 # Pre-commit of the scaffold (RN-708, RN-202): secret scan and contract checks.
-# Copy it to the scaffold's root as .pre-commit-config.yaml and run
-# `pre-commit install`. `pre-commit` and `trama` must be on PATH; you install them.
+# Copy it to the scaffold's root as .pre-commit-config.yaml (if one exists, add
+# these entries to its `repos`) and run `pre-commit install`. `pre-commit` and `trama` must be on PATH; you install them.
 # DEFAULT (to review): the spec is not validated yet, because its file layout
 # waits on an owner decision (spec as a folder, PR 53).
 repos:

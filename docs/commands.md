@@ -75,10 +75,10 @@ Available on `main` today:
 
 The portable form of the scope guard: it works with any tool, as a pre-commit of the app. It reads the app's index (from the scaffold's root, `app/`), takes the task from the app's branch (`t-NNN-k-<slug>`) and allows only the task's `files` in its latest plan approval whose plan is unchanged. Deletions and both sides of a rename count. During a merge of `main` into a task branch, the check rejects the files `main` brings in (it fails closed). Run it in the app, a linked worktree of it or the scaffold; any other repository is refused. Paths in the plan may be relative to `app/` or start with `app/`. `--project` defaults to the nearest folder above the current one with `.trama/`.
 
-It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` it exits 2. To run it on every app commit, copy `templates/app-pre-commit-config.yaml` to `app/.pre-commit-config.yaml`, commit it in the app and run `pre-commit install` in `app/`; CI does not run it yet.
+It exits 0 when every staged file is in scope or nothing is staged, and 1 otherwise, also when it cannot read the branch, the approvals or the plan. Without `--staged` it exits 2. To run it on every app commit, copy `templates/app-pre-commit-config.yaml` to `app/.pre-commit-config.yaml` (if the app already has one, add the template's `repos` entries to it), commit it in the app and run `pre-commit install` in `app/`. A clean `git merge` runs no pre-commit, so it is not checked; CI does not run the check yet.
 
 ### Pre-commit of the scaffold
 
-`templates/pre-commit-config.yaml`, copied to the scaffold's root as `.pre-commit-config.yaml` and enabled with `pre-commit install`, runs gitleaks and validates the staged approvals, board and plans with `trama validate` (RN-708, RN-202). The spec is not validated yet.
+`templates/pre-commit-config.yaml`, copied to the scaffold's root as `.pre-commit-config.yaml` (or merged into an existing one) and enabled with `pre-commit install`, runs gitleaks and validates the staged approvals, board and plans with `trama validate` (RN-708, RN-202). The spec is not validated yet.
 
 Commands still in review are in the [open pull requests](https://github.com/Ryan-R-C/trama/pulls); `trama --help` lists what exists in the installed version.

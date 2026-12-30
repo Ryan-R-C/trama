@@ -1,10 +1,12 @@
 # Pre-commit of the app (RN-708): secret scan and staged scope check.
-# Copy it to app/.pre-commit-config.yaml, commit it in the app, then run
+# Copy it to app/.pre-commit-config.yaml (if the app already has one, add these
+# two entries to its `repos`), commit it in the app, then run
 # `pre-commit install` inside app/. `pre-commit` and `trama` must be on PATH.
 # app/ must stay inside the scaffold: the check finds the scaffold by walking up
 # to .trama/.
-# Once installed, every app commit outside a t-NNN-k-<slug> branch, or with a
-# staged file outside the task's approved `files`, is refused.
+# Once installed, an app commit that stages a change is refused outside a
+# t-NNN-k-<slug> branch, or when a staged file is outside the task's approved
+# `files`. A clean `git merge` runs no pre-commit, so it is not checked.
 # always_run: pre-commit skips a hook when a commit only deletes files, and the
 # check counts deletions.
 minimum_pre_commit_version: "3.2.0"
