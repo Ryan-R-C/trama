@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -20,14 +21,6 @@ def make_doc(path: Path, content: str) -> Path:
     return path
 
 
-def test_compute_document_hash_normalizes(tmp_path):
-    doc = make_doc(tmp_path / "doc.md", "  line one\r\n  line two  \r\n")
-    h1 = compute_document_hash(doc)
-    h2 = compute_document_hash(tmp_path / "doc.md")
-    assert h1 == h2
-    assert len(h1) == 64
-
-
 def test_record_approval_creates_file(tmp_path):
     make_doc(tmp_path / "plan.md", "content")
     root = tmp_path
@@ -44,6 +37,19 @@ def test_record_approval_creates_file(tmp_path):
     assert data["document"] == "plan.md"
     assert data["approved_by"] == "Dev <dev@email.com>"
     assert len(data["sha256"]) == 64
+
+
+def test_rn203_approval_records_the_normalized_hash(tmp_path):
+    make_doc(tmp_path / "plan.md", "content")
+    path = record_approval(
+        root=tmp_path,
+        type="plan",
+        document="plan.md",
+        approved_by="Dev <dev@email.com>",
+        origin="local",
+    )
+    data = json.loads(path.read_text())
+    assert data["sha256"] == hashlib.sha256(b"content\n").hexdigest()
 
 
 def test_record_approval_scope_tasks(tmp_path):

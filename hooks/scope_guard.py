@@ -54,11 +54,15 @@ def is_always_allowed(file_path: str) -> bool:
 
 
 def normalize_hash(path: Path) -> str:
-    """SHA-256 hash normalized (LF, no trailing spaces on lines)."""
-    raw = path.read_bytes().decode("utf-8", errors="replace")
-    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
-    normalized = "\n".join(line.rstrip() for line in raw.splitlines())
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    """RN-203 hash, the same steps as ``trama.approvals.normalize_document``.
+
+    Raises ``UnicodeDecodeError`` when the file is not UTF-8, like the CLI, so
+    the caller blocks (RN-706).
+    """
+    raw = path.read_bytes().decode("utf-8")
+    lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    text = "\n".join(line.rstrip() for line in lines).rstrip("\n") + "\n"
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def get_current_branch(app_dir: Path) -> str | None:
@@ -152,7 +156,7 @@ def approval_is_current(approval: dict[str, Any], cwd: str) -> bool:
         return False
     try:
         return normalize_hash(plan_path) == approval.get("sha256", "")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return False
 
 

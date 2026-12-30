@@ -1,7 +1,8 @@
 """T-12: human approvals (RN-503).
 
 Each approval is a JSON file in ``.trama/approvals/`` storing the
-SHA-256 hash of the normalized document (LF, no trailing spaces).
+SHA-256 hash of the normalized document (RN-203: LF line endings, no spaces
+at the end of the lines, exactly one newline at the end).
 Document changes invalidate the approval. History stays in git;
 CI runs ``verify-approvals`` and rejects PR if approval was created by bot.
 """
@@ -85,16 +86,35 @@ BOT_AUTHOR_PATTERNS = [
 ]
 
 
-def compute_document_hash(doc_path: Path) -> str:
-    """SHA-256 of normalized document (LF, no trailing spaces).
+def normalize_document(text: str) -> str:
+    """``text`` as it is hashed (RN-203).
 
-    Bytes are read and line endings normalized explicitly
-    (CRLF/CR → LF), so CRLF and LF produce the same hash.
+    LF line endings, no spaces at the end of the lines and exactly one newline
+    at the end. ``hooks/scope_guard.py`` repeats these steps (RN-701); a parity
+    test keeps the two the same.
+
+    DEFAULT (to review):
+
+    - D1: only CRLF and a lone CR become LF. VT, FF, FS/GS/RS, NEL, U+2028 and
+      U+2029 stay as content inside a line; at the end of a line, D2 removes
+      them like spaces.
+    - D2: "spaces at the end of the lines" is what ``str.rstrip()`` removes.
+    - D3: an empty or blank-only document becomes one newline.
+    - D4: leading blank lines and a UTF-8 BOM stay as content.
+    - D5: invalid UTF-8 is not handled here: the CLI and the hook both fail to
+      decode it, so the document never matches and the check blocks.
     """
-    raw = doc_path.read_bytes().decode("utf-8")
-    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
-    normalized = "\n".join(line.rstrip() for line in raw.splitlines())
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join(line.rstrip() for line in lines).rstrip("\n") + "\n"
+
+
+def compute_document_hash(doc_path: Path) -> str:
+    """SHA-256 of the document in UTF-8, as ``normalize_document`` leaves it.
+
+    Raises ``UnicodeDecodeError`` when the file is not UTF-8.
+    """
+    text = normalize_document(doc_path.read_bytes().decode("utf-8"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def document_inside_root(root: Path, document: str) -> Path | None:
