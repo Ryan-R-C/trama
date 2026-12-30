@@ -145,6 +145,7 @@ Decisões do dono:
 11. Forma dos caminhos no plano: a RN-406 diz relativos a `app/`, mas os planos escrevem `app/...`. O `trama scope check` aceita as duas formas, e num app com pasta `app/` própria (Rails, Next) isso libera dois caminhos. Também: um `*` no caminho atravessa `/`.
 12. `trama doctor` (T-31): dizer o que ele deve conferir.
 13. T-31, o que sobra: o modo de intervalo para o CI já existe no CLI (`--base`); a metade de CI da RN-708 e da RN-709 ainda precisa do checkout da `main` do scaffold e das aprovações enviadas ao scaffold (T-25); a spec não é validada no pre-commit (FINDING do PR 53); e a checagem estrita recusa arquivos do app que o hook deixa o agente editar, como `README.md` e `pyproject.toml` (decisão 10).
+14. `trama verify-approvals` (RN-507): lê o autor do último commit do arquivo, não do que o criou (RN-507 a), e libera a aprovação quando o git falha ou o arquivo não tem commit. Também não confere o `event_id` (RN-507 a e b). A RN-706 (falha fechada) cobre só os guardas, então mudar isso é decisão de spec.
 
 Autônomos, sem o dono:
 
