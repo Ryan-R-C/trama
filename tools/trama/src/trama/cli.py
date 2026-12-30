@@ -5,7 +5,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import NoReturn
+from typing import Literal
 
 import click
 import yaml
@@ -31,16 +31,13 @@ def main():
     """Trama CLI tools."""
 
 
-@main.command()
-@click.argument("doc_type", type=click.Choice(list(CONTRACTS.keys())))
-@click.argument("file_path", type=click.Path(exists=True))
-def validate(doc_type, file_path):
-    """Validate a Spec, Approval, Board or Plan document."""
+def _validate_file(doc_type: str, file_path: str) -> bool:
+    """Check one document, print its ✅/❌ line and say whether it passed."""
     path = Path(file_path)
 
-    def fail(reason: str) -> NoReturn:
+    def fail(reason: str) -> Literal[False]:
         click.echo(f"❌ {file_path} invalid {doc_type}: {reason}", err=True)
-        sys.exit(1)
+        return False
 
     try:
         text = path.read_text(encoding="utf-8")
@@ -51,24 +48,36 @@ def validate(doc_type, file_path):
             fm = text.lstrip().split("---", 2)[1]
             data = yaml.safe_load(fm)
         elif path.suffix == ".md":
-            fail("no YAML frontmatter (the file must start with '---')")
+            return fail("no YAML frontmatter (the file must start with '---')")
         else:
             try:
                 data = json.loads(text)
             except ValueError as e:
-                fail(f"not valid JSON ({e})")
+                return fail(f"not valid JSON ({e})")
 
         if not isinstance(data, dict):
-            fail(f"the document must hold a mapping, got {type(data).__name__}")
+            return fail(f"the document must hold a mapping, got {type(data).__name__}")
         CONTRACTS[doc_type](**data)
         click.echo(f"✅ {file_path} is valid {doc_type}.")
+        return True
     except ValidationError as e:
-        fail(str(e))
+        return fail(str(e))
     except Exception as e:  # noqa: BLE001
         click.echo(
             f"❌ An unexpected error occurred while validating {file_path}: {e}",
             err=True,
         )
+        return False
+
+
+@main.command()
+@click.argument("doc_type", type=click.Choice(list(CONTRACTS.keys())))
+@click.argument("file_paths", nargs=-1, required=True, type=click.Path(exists=True))
+def validate(doc_type: str, file_paths: tuple[str, ...]) -> None:
+    """Validate Spec, Approval, Board or Plan documents."""
+    # A list, so every file is checked and reported even after a failure.
+    results = [_validate_file(doc_type, file_path) for file_path in file_paths]
+    if not all(results):
         sys.exit(1)
 
 
