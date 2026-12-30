@@ -110,6 +110,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 66 (25/12):** `trama scope check --staged` (parte da T-31, RN-708).
 - **PR 67 (25/12):** o hook de escopo lê a tarefa na branch do app, não na do scaffold (RN-702). Antes, num scaffold real, ele bloqueava toda edição em `app/`. Plugin 0.1.9.
 - **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
+- **PR 70 (30/12):** leva para a `main` os PRs 67, 68 e 69, que foram mesclados nas branches de base antigas.
 
 ## Pendências e decisões abertas
 
@@ -123,7 +124,7 @@ Decididas pelo dono em 18/12:
 
 - **`trama agent` fica congelado:** nenhuma mudança além das travas da RN-509 até entrar na especificação como tarefa própria.
 - **`trama project` sai do código.** Feito no PR 23.
-- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele. Trocada em 24/12: os PRs das rotinas agora são empilhados, e cada um diz a ordem de merge. Ao mesclar uma pilha, mescle um PR por vez e espere a base do seguinte virar a `main`; os PRs 58, 60, 61, 64 e 65 caíram em branches antigas por isso.
+- **Correções em PRs independentes, saindo da `main`**, um assunto por PR, sem empilhar. Exceção aceita: o PR 30 (T-47) ficou empilhado no PR 29 (T-46), porque depende dele. Trocada em 24/12: os PRs das rotinas agora são empilhados, e cada um diz a ordem de merge. Ao mesclar uma pilha, mescle um PR por vez e espere a base do seguinte virar a `main`; os PRs 58, 60, 61, 64, 65, 67, 68 e 69 caíram em branches antigas por isso.
 
 ## Próximos passos
 
