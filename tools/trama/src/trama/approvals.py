@@ -96,12 +96,13 @@ def normalize_document(text: str) -> str:
     DEFAULT (to review):
 
     - D1: only CRLF and a lone CR become LF. VT, FF, FS/GS/RS, NEL, U+2028 and
-      U+2029 stay as content.
+      U+2029 stay as content inside a line; at the end of a line, D2 removes
+      them like spaces.
     - D2: "spaces at the end of the lines" is what ``str.rstrip()`` removes.
     - D3: an empty or blank-only document becomes one newline.
     - D4: leading blank lines and a UTF-8 BOM stay as content.
-    - D5: invalid UTF-8 is not handled here: the CLI fails to decode it, and
-      the hook replaces the bad bytes.
+    - D5: invalid UTF-8 is not handled here: the CLI and the hook both fail to
+      decode it, so the document never matches and the check blocks.
     """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     return "\n".join(line.rstrip() for line in lines).rstrip("\n") + "\n"

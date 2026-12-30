@@ -300,3 +300,27 @@ def test_rn203_hook_allows_edit_after_only_line_endings_and_final_blank_lines_ch
         cwd=tmp_path,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_rn706_hook_blocks_when_the_approved_plan_is_no_longer_utf8(
+    tmp_path: Path,
+) -> None:
+    # An invalid byte where the approved plan had U+FFFD: a replacing decoder
+    # would hash both the same and let the edit through.
+    plan = _write_plan(tmp_path)
+    plan.write_text(
+        plan.read_text(encoding="utf-8") + "note: \ufffd\n", encoding="utf-8"
+    )
+    _record_plan_approval(tmp_path)
+    plan.write_bytes(plan.read_bytes().replace("\ufffd".encode(), b"\xff"))
+    result = _run_hook(
+        {
+            "tool_name": "Edit",
+            "tool_input": {
+                "file_path": str(tmp_path / "app/services/column_service.py")
+            },
+            "cwd": str(tmp_path),
+        },
+        cwd=tmp_path,
+    )
+    assert result.returncode == 2, result.stderr

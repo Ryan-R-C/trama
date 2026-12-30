@@ -56,9 +56,10 @@ def is_always_allowed(file_path: str) -> bool:
 def normalize_hash(path: Path) -> str:
     """RN-203 hash, the same steps as ``trama.approvals.normalize_document``.
 
-    Invalid UTF-8 is replaced, so it never matches an approval.
+    Raises ``UnicodeDecodeError`` when the file is not UTF-8, like the CLI, so
+    the caller blocks (RN-706).
     """
-    raw = path.read_bytes().decode("utf-8", errors="replace")
+    raw = path.read_bytes().decode("utf-8")
     lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     text = "\n".join(line.rstrip() for line in lines).rstrip("\n") + "\n"
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -155,7 +156,7 @@ def approval_is_current(approval: dict[str, Any], cwd: str) -> bool:
         return False
     try:
         return normalize_hash(plan_path) == approval.get("sha256", "")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return False
 
 
