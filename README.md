@@ -22,6 +22,8 @@ Trama provides a scaffolded approach to AI-assisted development with strict gove
 - **Review** → Architecture + security checks
 - **Publish** → Open PR, human merge gate 3
 
+![Trama delivery pipeline: briefing, interview, rules and architecture, then gate 1 (trama approve spec); plan and board, gate 2 (trama approve plan); implement one branch per task, review, pull request, gate 3 (trama approve pr) and a human merge. Each gate records the approval in .trama/approvals/ with the document hash and the author](docs/assets/pipeline.png)
+
 Each product gets two public repositories: the scaffold (process docs, specs, approvals) and the app (code with its own git).
 
 ---
@@ -86,6 +88,8 @@ Trama/
 ## Skills
 
 Trama ships its skills as the Claude Code plugin `trama-agent`.
+
+![What the trama-agent plugin installs: a session-start hook that loads using-trama; scope_guard before edits, secrets_guard before reads, edits and commands, formatter after edits and final_check at the end of the turn; five subagents and twelve skills](docs/assets/plugin.png)
 
 **In a team, from a scaffold.** A scaffold's `.claude/settings.json` declares the plugin (`extraKnownMarketplaces` and `enabledPlugins`), so there is no plugin command to type:
 
