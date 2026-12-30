@@ -112,6 +112,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
 - **PR 70 (30/12):** leva para a `main` os PRs 67, 68 e 69, que foram mesclados nas branches de base antigas.
 - **PR 73 (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
+- **PR <próximo> (30/12):** `trama scope check --base <ref>`, modo de intervalo para o CI (parte da T-31, RN-708).
 
 ## Pendências e decisões abertas
 
@@ -143,12 +144,11 @@ Decisões do dono:
 10. Escopo no hook `hooks/scope_guard.py`, mais frouxo que a spec: aceita caminhos com sufixo igual (`*/<glob>`), contra a RN-406 ("exatamente os caminhos"), e libera os arquivos de todas as tarefas quando a aprovação não tem a da branch, contra a RN-510. O `trama scope check` (PR 66) já é estrito; mudar o hook muda o que o agente pode editar.
 11. Forma dos caminhos no plano: a RN-406 diz relativos a `app/`, mas os planos escrevem `app/...`. O `trama scope check` aceita as duas formas, e num app com pasta `app/` própria (Rails, Next) isso libera dois caminhos. Também: um `*` no caminho atravessa `/`.
 12. `trama doctor` (T-31): dizer o que ele deve conferir.
-13. T-31, o que sobra: a metade de CI da RN-708 e da RN-709 precisa de um modo de intervalo no CLI, do checkout da `main` do scaffold e das aprovações enviadas ao scaffold (T-25); a spec não é validada no pre-commit (FINDING do PR 53); e a checagem estrita recusa arquivos do app que o hook deixa o agente editar, como `README.md` e `pyproject.toml` (decisão 10).
+13. T-31, o que sobra: o modo de intervalo para o CI já existe no CLI (`--base`); a metade de CI da RN-708 e da RN-709 ainda precisa do checkout da `main` do scaffold e das aprovações enviadas ao scaffold (T-25); a spec não é validada no pre-commit (FINDING do PR 53); e a checagem estrita recusa arquivos do app que o hook deixa o agente editar, como `README.md` e `pyproject.toml` (decisão 10).
 
 Autônomos, sem o dono:
 
 1. T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
-2. Itens pequenos sem decisão: `_trama_dev/CLAUDE.md` ainda descreve o `.claude/settings.json` como "permissões, sandbox e hooks".
 
 ## Requisitos da máquina local
 

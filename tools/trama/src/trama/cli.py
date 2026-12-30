@@ -508,17 +508,29 @@ def _printable(text: str) -> str:
 @scope_cmd.command("check")
 @click.option("--staged", is_flag=True, help="Check what the next commit changes")
 @click.option(
+    "--base",
+    metavar="REF",
+    help="Check the app's commits since the merge base with REF (CI)",
+)
+@click.option(
+    "--branch",
+    metavar="NAME",
+    help="With --base: branch that names the task (default: the app's)",
+)
+@click.option(
     "--project",
     "project_path",
     default=None,
     type=click.Path(),
     help="Scaffold root (default: nearest folder above with .trama/)",
 )
-def scope_check(staged, project_path):
-    """Refuse staged app files outside the branch's task (RN-702, RN-708)."""
-    if not staged:
-        raise click.UsageError("Missing option '--staged'.")
-    from trama.scope import ScopeError, check_staged, find_project
+def scope_check(staged, base, branch, project_path):
+    """Refuse app changes outside the branch's task (RN-702, RN-708)."""
+    if staged == (base is not None):
+        raise click.UsageError("Pass exactly one of '--staged' or '--base <ref>'.")
+    if branch is not None and (staged or not branch):
+        raise click.UsageError("'--branch' takes a branch name and needs '--base'.")
+    from trama.scope import ScopeError, check_range, check_staged, find_project
 
     try:
         cwd = Path.cwd()
@@ -528,7 +540,10 @@ def scope_check(staged, project_path):
             project = Path(project_path).resolve()
             if not (project / ".trama").is_dir():
                 raise ScopeError(f"no Trama project (.trama/) in {project}")
-        result = check_staged(project, cwd)
+        if base is None:
+            result = check_staged(project, cwd)
+        else:
+            result = check_range(project, cwd, base, branch)
     except ScopeError as exc:
         click.echo(_printable(f"❌ Scope check: {exc}"), err=True)
         sys.exit(1)
@@ -536,11 +551,18 @@ def scope_check(staged, project_path):
         click.echo(_printable(f"❌ Scope check: unexpected error: {exc}"), err=True)
         sys.exit(1)
 
-    if not result.staged:
-        click.echo("✅ nothing staged")
+    if not result.paths:
+        empty = "nothing staged" if base is None else f"no app changes since {base}"
+        click.echo(_printable(f"✅ {empty}"))
         return
     if not result.rejected:
-        click.echo(f"✅ {len(result.staged)} staged file(s) in scope of {result.task}")
+        count = len(result.paths)
+        what = (
+            f"{count} staged file(s)"
+            if base is None
+            else f"{count} file(s) changed since {base}"
+        )
+        click.echo(_printable(f"✅ {what} in scope of {result.task}"))
         return
     click.echo(f"❌ Scope check: files outside task {result.task}:", err=True)
     for path in result.rejected:
