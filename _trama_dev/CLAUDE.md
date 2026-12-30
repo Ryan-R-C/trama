@@ -76,7 +76,7 @@ trama/
 ├── .claude/
 │   ├── skills/<skill>             # link to ../../.agents/skills/<skill> (trama sync)
 │   ├── agents/*.md                # subagents
-│   └── settings.json              # permissions, sandbox, hooks
+│   └── settings.json              # permissions, sandbox, plugin declaration
 ├── .trama/
 │   ├── hooks/                     # guard_scope.py, guard_secrets.py, format.py, check_on_stop.py
 │   ├── templates/                 # spec, rules, plan, ADR, PR, layers/
