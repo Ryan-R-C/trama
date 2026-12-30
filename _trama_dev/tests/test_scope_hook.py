@@ -199,3 +199,82 @@ def test_rn505_hook_blocks_when_the_approved_plan_is_missing(tmp_path: Path) -> 
 
     assert result.returncode == 2
     assert PLAN_REL in result.stderr
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", *args], cwd=str(cwd), check=True, capture_output=True, text=True
+    )
+
+
+def _repo(path: Path, branch: str) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    _git(path, "init", "-q", "-b", branch)
+    _git(path, "config", "user.email", "t@exemplo.com")
+    _git(path, "config", "user.name", "T")
+    (path / "README.md").write_text("x\n", encoding="utf-8")
+    _git(path, "add", "README.md")
+    _git(path, "commit", "-q", "-m", "init")
+
+
+def _edit_with_real_branches(root: Path, rel: str) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ}
+    for name in (
+        "TRAMA_TEST_BRANCH",
+        "CLAUDE_PROJECT_DIR",
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+    ):
+        env.pop(name, None)
+    payload = {
+        "tool_name": "Edit",
+        "tool_input": {"file_path": str(root / rel)},
+        "cwd": str(root),
+    }
+    return subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        cwd=str(root),
+        env=env,
+        timeout=30,
+        check=False,
+    )
+
+
+def test_rn702_hook_reads_the_task_from_the_app_branch(tmp_path: Path) -> None:
+    # The scaffold stays on main; the task branch is the app's (RN-601, RN-702).
+    _repo(tmp_path, "main")
+    _write_plan(tmp_path)
+    _record_plan_approval(tmp_path)
+    _repo(tmp_path / "app", "t-003-1-limitar-coluna")
+
+    result = _edit_with_real_branches(tmp_path, "app/services/column_service.py")
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_rn702_hook_blocks_when_the_app_is_on_main(tmp_path: Path) -> None:
+    # A task-like branch in the scaffold is not enough.
+    _repo(tmp_path, "t-003-1-limitar-coluna")
+    _write_plan(tmp_path)
+    _record_plan_approval(tmp_path)
+    _repo(tmp_path / "app", "main")
+
+    result = _edit_with_real_branches(tmp_path, "app/services/column_service.py")
+
+    assert result.returncode == 2
+    assert "main" in result.stderr
+
+
+def test_rn702_hook_blocks_when_app_has_no_repository(tmp_path: Path) -> None:
+    # Without app/.git, git would answer with the scaffold's branch.
+    _repo(tmp_path, "t-003-1-limitar-coluna")
+    _write_plan(tmp_path)
+    _record_plan_approval(tmp_path)
+    (tmp_path / "app").mkdir()
+
+    result = _edit_with_real_branches(tmp_path, "app/services/column_service.py")
+
+    assert result.returncode == 2

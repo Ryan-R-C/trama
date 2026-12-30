@@ -163,3 +163,36 @@ def test_rn706_status_without_document_field_is_invalid(tmp_path):
     output = _status(tmp_path)
     assert output.startswith("invalid")
     assert "names no document" in output
+
+
+def test_rn505_status_orders_approvals_by_instant(tmp_path):
+    """The older approval's `at` sorts later as text (18:00Z against 19:40Z)."""
+    from trama.approvals import compute_document_hash
+
+    doc = tmp_path / "plan.md"
+    doc.write_text("content v2", encoding="utf-8")
+    approvals_dir = tmp_path / ".trama" / "approvals"
+    approvals_dir.mkdir(parents=True)
+    older = _approval("0" * 64) | {"at": "2026-12-14T23:00:00+05:00"}
+    newer = _approval(compute_document_hash(doc)) | {"at": "2026-12-14T16:40:00-03:00"}
+    write_approval(approvals_dir / "plan-plan-2026-12-14.json", older)
+    write_approval(approvals_dir / "plan-plan-2026-12-14-2.json", newer)
+
+    assert _status(tmp_path).startswith("valid — plan.md approved by Dev")
+
+
+def test_rn706_status_with_a_non_text_at_has_no_traceback(tmp_path):
+    from trama.approvals import compute_document_hash
+
+    doc = tmp_path / "plan.md"
+    doc.write_text("content", encoding="utf-8")
+    approvals_dir = tmp_path / ".trama" / "approvals"
+    approvals_dir.mkdir(parents=True)
+    write_approval(
+        approvals_dir / "plan-plan-a.json", _approval("0" * 64) | {"at": 20261214}
+    )
+    write_approval(
+        approvals_dir / "plan-plan-b.json", _approval(compute_document_hash(doc))
+    )
+
+    assert _status(tmp_path).startswith("valid — plan.md approved by Dev")

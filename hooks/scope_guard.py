@@ -61,24 +61,41 @@ def normalize_hash(path: Path) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def get_current_branch(cwd: str) -> str | None:
+def get_current_branch(app_dir: Path) -> str | None:
+    """The branch of the app's own repository (RN-601, RN-702).
+
+    ``None`` when ``app_dir`` is not the top of a git repository, so a folder
+    without its own repository never answers with the scaffold's branch.
+    """
     if os.environ.get("TRAMA_TEST_BRANCH"):
         return os.environ["TRAMA_TEST_BRANCH"]
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
+    }
     try:
         result = subprocess.run(
-            ["git", "branch", "--show-current"],
-            cwd=cwd,
+            ["git", "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"],
+            cwd=str(app_dir),
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
+            env=env,
         )
-        if result.returncode == 0:
-            branch = result.stdout.strip()
-            return branch or None
     except (subprocess.SubprocessError, OSError):
-        pass
-    return None
+        return None
+    lines = result.stdout.splitlines()
+    if result.returncode != 0 or len(lines) != 2:
+        return None
+    toplevel, branch = lines
+    try:
+        if Path(toplevel).resolve() != app_dir.resolve():
+            return None
+    except OSError:
+        return None
+    return None if branch in ("", "HEAD") else branch
 
 
 def extract_task_id_from_branch(branch: str) -> str | None:
@@ -203,9 +220,9 @@ def main() -> None:
     if not rel.startswith("app/"):
         sys.exit(0)
 
-    branch = get_current_branch(cwd)
+    branch = get_current_branch(root / "app")
     if not branch:
-        print("❌ Scope guard: Could not determine current branch.", file=sys.stderr)
+        print("❌ Scope guard: Could not determine the app's branch (app/ must be its own git repository, on a task branch).", file=sys.stderr)
         sys.exit(2)
     task_id = extract_task_id_from_branch(branch)
     if not task_id:
