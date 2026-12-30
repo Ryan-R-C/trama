@@ -38,7 +38,7 @@ trama review diff|check|show <task-id>  # Diff to review, publish gate, report
 trama board add|init|move|show   # Kanban board (moves only through here)
 trama approvals status <type>    # Show approval state (valid/invalid/none)
 trama approve spec|plan|pr <doc> # Record a human approval (RN-503)
-trama validate <type> <file>     # Validate a spec, approval, board or plan
+trama validate <type> <file>...  # Validate a spec, approval, board or plan
 trama gen-schemas                # Regenerate JSON Schemas of contracts
 trama verify-approvals           # Check approval hashes and authors
 

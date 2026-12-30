@@ -1,8 +1,27 @@
-# Template (T-15): copie para a raiz do projeto como
-# .pre-commit-config.yaml e rode `pre-commit install`.
-# O gitleaks barra o commit se um segredo for staged.
+# Pre-commit of the scaffold (RN-708, RN-202): secret scan and contract checks.
+# Copy it to the scaffold's root as .pre-commit-config.yaml and run
+# `pre-commit install`. `pre-commit` and `trama` must be on PATH; you install them.
+# DEFAULT (to review): the spec is not validated yet, because its file layout
+# waits on an owner decision (spec as a folder, PR 53).
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.23.0
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: trama-validate-approval
+        name: trama validate approval
+        entry: trama validate approval
+        language: system
+        files: ^\.trama/approvals/[^/]+\.json$
+      - id: trama-validate-board
+        name: trama validate board
+        entry: trama validate board
+        language: system
+        files: ^\.trama/board\.json$
+      - id: trama-validate-plan
+        name: trama validate plan
+        entry: trama validate plan
+        language: system
+        files: ^docs/plans/[0-9]{3}-[^/]+\.md$

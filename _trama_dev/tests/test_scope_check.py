@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from trama.approvals import record_approval
 from trama.cli import main
 
 HOOK = Path(__file__).resolve().parents[2] / "hooks" / "scope_guard.py"
+APP_PRECOMMIT = HOOK.parents[1] / "templates" / "app-pre-commit-config.yaml"
 PLAN_REL = "docs/plans/003-limit.md"
 BRANCH = "t-003-1-limit-column"
 IN_SCOPE = "services/column_service.py"
@@ -537,3 +539,67 @@ def test_rn702_scope_check_matches_hook_verdict(
         )
         assert (cli.exit_code == 0, hook.returncode == 0) == (allowed, allowed)
         _git(app, "reset", "-q")
+
+
+def test_rn708_app_precommit_hook_refuses_out_of_scope_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repos = yaml.safe_load(APP_PRECOMMIT.read_text(encoding="utf-8"))["repos"]
+    (entry,) = [h["entry"] for r in repos for h in r["hooks"] if "entry" in h]
+    args = shlex.split(entry)[1:]
+    app = _scaffold(tmp_path)
+    monkeypatch.chdir(app)
+
+    _stage(app, IN_SCOPE)
+    accepted = CliRunner().invoke(main, args)
+    assert accepted.exit_code == 0, accepted.output
+    _stage(app, "api/columns.py")
+    refused = CliRunner().invoke(main, args)
+    assert refused.exit_code == 1
+    assert "api/columns.py" in refused.stderr
+
+
+def _commit(app: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(app), "commit", "-m", "change", *args],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the hook is an sh script")
+def test_rn708_app_precommit_entry_blocks_a_real_git_commit(tmp_path: Path) -> None:
+    app = _scaffold(tmp_path)
+    hooks = app / ".git" / "hooks"
+    hook = hooks / "pre-commit"
+    _write(
+        hook,
+        f'#!/bin/sh\nexec "{sys.executable}" -m trama.cli scope check --staged\n',
+    )
+    hook.chmod(0o755)
+    # A global core.hooksPath would skip the hook written above.
+    _git(app, "config", "core.hooksPath", str(hooks))
+
+    def refused(*args: str) -> None:
+        head = _git(app, "rev-parse", "HEAD")
+        result = _commit(app, *args)
+        assert result.returncode != 0
+        assert "Scope check" in result.stderr, result.stderr
+        assert _git(app, "rev-parse", "HEAD") == head
+
+    _stage(app, "api/columns.py")
+    refused()
+    _git(app, "reset", "-q")
+
+    _stage(app, IN_SCOPE)
+    accepted = _commit(app)
+    assert accepted.returncode == 0, accepted.stderr
+
+    _git(app, "rm", "-q", "services/old.py")
+    refused()
+    _git(app, "reset", "-q", "--hard")
+
+    _write(app / "README.md", "y = 2\n")
+    refused("-a")

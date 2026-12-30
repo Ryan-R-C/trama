@@ -1,0 +1,24 @@
+# Pre-commit of the app (RN-708): secret scan and staged scope check.
+# Copy it to app/.pre-commit-config.yaml, commit it in the app, then run
+# `pre-commit install` inside app/. `pre-commit` and `trama` must be on PATH.
+# app/ must stay inside the scaffold: the check finds the scaffold by walking up
+# to .trama/.
+# Once installed, every app commit outside a t-NNN-k-<slug> branch, or with a
+# staged file outside the task's approved `files`, is refused.
+# always_run: pre-commit skips a hook when a commit only deletes files, and the
+# check counts deletions.
+minimum_pre_commit_version: "3.2.0"
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.23.0
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: trama-scope-check
+        name: trama scope check --staged
+        entry: trama scope check --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]

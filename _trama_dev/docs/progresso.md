@@ -51,7 +51,7 @@ Até 24/12, nenhuma tarefa do roadmap a partir da T-20 tinha sido feita como des
 | 7, 12, 18 | T-24: comando `trama agent` para agentes Hermes     | T-24 é a skill `trama-teste-guiado`                                                                        |
 | 9         | T-25: projetos para agrupar chats                   | T-25 é a skill `trama-publicar`                                                                            |
 | 63    | T-26: skill `explain`                               | É a T-26 do roadmap (skill `trama-explicar`, no plugin `explain`), feita como descrita; não testada com modelo |
-| 66        | T-31: `trama scope check --staged`                  | É parte da T-31 (guardas portáteis, RN-708). Faltam o `trama doctor` (nenhuma RN diz o que ele confere) e a ligação com o pre-commit do app e o CI |
+| 66        | T-31: `trama scope check --staged`                  | É parte da T-31 (guardas portáteis, RN-708). Os templates de pre-commit do scaffold e do app vêm neste PR. Faltam o `trama doctor` (nenhuma RN diz o que ele confere) e as checagens no CI |
 | 14        | T-28: tirar referências ao Bootstrap                | T-28 é o repositório base como template                                                                    |
 | 15        | T-29: mapa de comandos e skill `trama-orquestrador` | T-29 é pastas por ferramenta e `trama sync`                                                                |
 | 16        | T-30: README                                        | T-30 é a skill `trama-adotar` e `trama adotar`                                                             |
@@ -111,6 +111,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 67 (25/12):** o hook de escopo lê a tarefa na branch do app, não na do scaffold (RN-702). Antes, num scaffold real, ele bloqueava toda edição em `app/`. Plugin 0.1.9.
 - **PR 68 (25/12):** `trama approvals status` ordena as aprovações pelo instante (RN-505).
 - **PR 70 (30/12):** leva para a `main` os PRs 67, 68 e 69, que foram mesclados nas branches de base antigas.
+- **PR <próximo> (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
 
 ## Pendências e decisões abertas
 
@@ -142,6 +143,7 @@ Decisões do dono:
 10. Escopo no hook `hooks/scope_guard.py`, mais frouxo que a spec: aceita caminhos com sufixo igual (`*/<glob>`), contra a RN-406 ("exatamente os caminhos"), e libera os arquivos de todas as tarefas quando a aprovação não tem a da branch, contra a RN-510. O `trama scope check` (PR 66) já é estrito; mudar o hook muda o que o agente pode editar.
 11. Forma dos caminhos no plano: a RN-406 diz relativos a `app/`, mas os planos escrevem `app/...`. O `trama scope check` aceita as duas formas, e num app com pasta `app/` própria (Rails, Next) isso libera dois caminhos. Também: um `*` no caminho atravessa `/`.
 12. `trama doctor` (T-31): dizer o que ele deve conferir.
+13. T-31, o que sobra: a metade de CI da RN-708 e da RN-709 precisa de um modo de intervalo no CLI, do checkout da `main` do scaffold e das aprovações enviadas ao scaffold (T-25); a spec não é validada no pre-commit (FINDING do PR 53); e a checagem estrita recusa arquivos do app que o hook deixa o agente editar, como `README.md` e `pyproject.toml` (decisão 10).
 
 Autônomos, sem o dono:
 
