@@ -1,7 +1,7 @@
 # Progresso da execução
 
 Memória do plano (`_trama_dev/docs/roadmap.md`) entre sessões (RN-201): leia antes de uma tarefa e atualize no fim.
-Atualizado em 31/12/2026, a partir da `main` em `7d6db4e` (merge do PR 79); o PR 80 está aberto sobre ela.
+Atualizado em 31/12/2026, a partir da `main` em `4e2efbd` (merge do PR 80); o PR 81 está aberto sobre ela.
 ## Estado da `main`
 CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
 ## Fase 0 · Fundação
@@ -15,7 +15,7 @@ CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Ne
 ## Fase 1 · Núcleo
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
-| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, `segredos.txt`, sem `core/`. Detalhe em `implementation_status.md` |
+| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, `segredos.txt`, sem `core/`. Detalhe em `implementation_status.md`. Casos da T-19 cobertos; `trama hooks test` espera a decisão 15 |
 ## Fase 2 em diante
 Até 24/12, nenhuma tarefa a partir da T-20 tinha sido feita como o roadmap descreve; "Não conferida" quer dizer que ninguém conferiu o critério "Pronto quando", mesmo que partes existam.
 | Tarefa | Estado | Observação (rótulos de PR que não batem com o roadmap: `implementation_status.md`) |
@@ -65,15 +65,15 @@ Decisões do dono:
 7. T-25: quem faz commit e push dos arquivos do scaffold antes do PR no app, e como o link do PR chega ao cartão?
 8. Estender o guarda de segredos a `Grep` e `Glob`, mudando a RN-703 (`hooks/hooks.json`)? Até lá valem as regras `deny` do `.claude/settings.json`.
 9. Arquivo de objetivos: `docs/spec/01-goals.md` (RN-205) ou `01-objectives.md` (skills `interview`, `rules`, `orchestrate` e `docs/commands.md`)?
-10. Apertar `hooks/scope_guard.py` (aceita `*/<glob>`, contra a RN-406; libera todas as tarefas quando a aprovação não tem a da branch, contra a RN-510), mudando o que o agente edita?
+10. Apertar `hooks/scope_guard.py` (aceita `*/<glob>`, contra a RN-406; libera todas as tarefas quando a aprovação não tem a da branch, contra a RN-510), mudando o que o agente edita; o hook também aceita `TRAMA_TEST_BRANCH` fora dos testes?
 11. Forma dos caminhos no plano: relativos a `app/` (RN-406) ou `app/...`? O `trama scope check` aceita as duas (libera dois caminhos em app com pasta `app/`), e `*` atravessa `/`.
 12. O que o `trama doctor` (T-31) deve conferir?
 13. Resto da T-31 (`--base` já existe): CI das RN-708/RN-709 (falta checkout da `main` do scaffold e aprovações, T-25), spec no pre-commit (PR 53) e a checagem estrita, que recusa `README.md` e `pyproject.toml` que o hook libera (decisão 10)?
 14. `trama verify-approvals` (RN-507 a e b): lê o último autor, não o criador, libera se o git falha ou não há commit, e ignora `event_id`; a RN-706 só cobre guardas. Mudar a spec?
+15. `trama hooks test` (T-19): o comando precisa gravar uma aprovação de teste numa pasta temporária para checar o guarda de escopo; a RN-509 não abre exceção. Permitir (só em pasta temporária, sem campos de aprovação humana) ou tirar o comando da T-19?
 
 Autônomos, sem o dono: T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
 ## Histórico
-Histórico de PRs: `implementation_status.md`. Últimos: 75 (`scope check --base`), 76 (hash da RN-203, 0.1.10),
-77 (CLI recusa pasta como arquivo), 78 (este resumo; o 79 o trouxe à `main`) e 80 (hook de fim segue a RN-705 no scaffold; o base mantém o `make check`; 0.1.11; aberto).
+Histórico de PRs: `implementation_status.md`. Últimos: 76 (hash da RN-203), 77 (CLI recusa pasta), 78 e 79 (este resumo), 80 (hook de fim segue a RN-705) e 81 (testes dos hooks cobrem os casos da T-19 com payloads; aberto).
 
 Máquina local: `uv`, Python 3.12, `gitleaks` no PATH; no Linux/WSL2, `bubblewrap` e `socat`.

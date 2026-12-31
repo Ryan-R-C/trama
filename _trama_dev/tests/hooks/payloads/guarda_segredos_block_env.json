@@ -1,8 +1,0 @@
-{
-  "tool_name": "Read",
-  "tool_input": {
-    "file_path": "/project/.env"
-  },
-  "cwd": "/project",
-  "session_id": "test-session-7"
-}
