@@ -74,6 +74,6 @@ Decisões do dono:
 Autônomos, sem o dono: T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
 ## Histórico
 Histórico de PRs: `implementation_status.md`. Últimos: 75 (`scope check --base`), 76 (hash da RN-203, 0.1.10),
-77 (CLI recusa pasta como arquivo, aberto) e o deste resumo (aberto).
+77 (CLI recusa pasta como arquivo, aberto) e 78 (este resumo, aberto).
 
 Máquina local: `uv`, Python 3.12, `gitleaks` no PATH; no Linux/WSL2, `bubblewrap` e `socat`.
