@@ -114,6 +114,7 @@ Nenhuma tag de release existe ainda. O nome da tag é decisão do dono: o CHANGE
 - **PR 73 (30/12):** templates de pre-commit do scaffold e do app (parte da T-31, RN-708 e RN-202); o `trama validate` aceita vários arquivos.
 - **PR 75 (30/12):** `trama scope check --base <ref>`, modo de intervalo para o CI (parte da T-31, RN-708).
 - **PR 76 (30/12):** o hash das aprovações segue a RN-203 (uma só quebra de linha no fim; só CRLF e CR viram LF), igual no CLI e no hook de escopo, com teste de paridade. Aprovações gravadas antes podem deixar de valer (a maioria deixa). O hook bloqueia plano que não é UTF-8. Plugin 0.1.10.
+- **PR <próximo> (31/12):** os argumentos de arquivo do CLI recusam pasta com erro de uso, sem traceback.
 
 ## Pendências e decisões abertas
 

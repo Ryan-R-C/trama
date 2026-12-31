@@ -72,7 +72,9 @@ def _validate_file(doc_type: str, file_path: str) -> bool:
 
 @main.command()
 @click.argument("doc_type", type=click.Choice(list(CONTRACTS.keys())))
-@click.argument("file_paths", nargs=-1, required=True, type=click.Path(exists=True))
+@click.argument(
+    "file_paths", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False)
+)
 def validate(doc_type: str, file_paths: tuple[str, ...]) -> None:
     """Validate Spec, Approval, Board or Plan documents."""
     # A list, so every file is checked and reported even after a failure.
@@ -103,7 +105,7 @@ def plan_cmd():
     "--spec",
     "spec_path",
     required=True,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     help="Approved spec (JSON) to generate plan from",
 )
 @click.option("--title", "title", default="", help="Plan title")
@@ -197,7 +199,7 @@ def approvals_status(type, root_path):
 
 @main.command("approve")
 @click.argument("type", type=click.Choice(["spec", "plan", "pr"]))
-@click.argument("document", type=click.Path(exists=True))
+@click.argument("document", type=click.Path(exists=True, dir_okay=False))
 @click.option(
     "--by",
     "approved_by",
@@ -292,7 +294,7 @@ def board_cmd():
     "--path",
     "board_path",
     default=".trama/board.json",
-    type=click.Path(),
+    type=click.Path(dir_okay=False),
     help="Board path",
 )
 def board_init(board_path):
@@ -306,7 +308,10 @@ def board_init(board_path):
 
 @board_cmd.command("show")
 @click.option(
-    "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
+    "--path",
+    "board_path",
+    default=".trama/board.json",
+    type=click.Path(exists=True, dir_okay=False),
 )
 def board_show(board_path):
     """Show the board by column."""
@@ -328,7 +333,10 @@ def board_show(board_path):
 @click.argument("card_id")
 @click.argument("to")
 @click.option(
-    "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
+    "--path",
+    "board_path",
+    default=".trama/board.json",
+    type=click.Path(exists=True, dir_okay=False),
 )
 def board_move(card_id, to, board_path):
     """Move a card one step forward (checks the table)."""
@@ -351,11 +359,14 @@ def board_move(card_id, to, board_path):
     "--plan",
     "plan",
     required=True,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     help="Plan path",
 )
 @click.option(
-    "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
+    "--path",
+    "board_path",
+    default=".trama/board.json",
+    type=click.Path(exists=True, dir_okay=False),
 )
 def board_add(title, plan, board_path):
     """Create a card (one per task when building the plan)."""
@@ -440,10 +451,15 @@ def task_cmd():
     "--plan",
     "plan_path",
     required=True,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     help="Path to plan file",
 )
-@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+@click.option(
+    "--board",
+    "board_path",
+    default=".trama/board.json",
+    type=click.Path(dir_okay=False),
+)
 def task_show(task_id, plan_path, board_path):
     """Show the status of a task by ID."""
     from trama.implementar import show_task_status
@@ -473,10 +489,15 @@ def task_show(task_id, plan_path, board_path):
     "--plan",
     "plan_path",
     required=True,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     help="Path to plan file",
 )
-@click.option("--board", "board_path", default=".trama/board.json", type=click.Path())
+@click.option(
+    "--board",
+    "board_path",
+    default=".trama/board.json",
+    type=click.Path(dir_okay=False),
+)
 def task_list(plan_path, board_path):
     """List all tasks in a plan with their status."""
     from trama.implementar import show_task_status
@@ -594,7 +615,7 @@ def implement_cmd():
     "--plan",
     "plan_path",
     required=True,
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     help="Path to plan file",
 )
 @click.option(
