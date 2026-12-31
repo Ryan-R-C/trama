@@ -3,7 +3,7 @@
 Memória do plano (`_trama_dev/docs/roadmap.md`) entre sessões (RN-201): leia antes de uma tarefa e atualize no fim.
 Atualizado em 31/12/2026, a partir da `main` em `75a3f08` (merge do PR 76); o PR 77 e o PR que resume este arquivo estão abertos sobre ela.
 ## Estado da `main`
-CI verde, versão 0.1.10. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
+CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
 ## Fase 0 · Fundação
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
@@ -74,6 +74,6 @@ Decisões do dono:
 Autônomos, sem o dono: T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
 ## Histórico
 Histórico de PRs: `implementation_status.md`. Últimos: 75 (`scope check --base`), 76 (hash da RN-203, 0.1.10),
-77 (CLI recusa pasta como arquivo, aberto) e 78 (este resumo, aberto).
+77 (CLI recusa pasta como arquivo, aberto), 78 (este resumo, aberto) e PR <próximo> (hook de fim segue a RN-705 no scaffold; o base mantém o make check; 0.1.11).
 
 Máquina local: `uv`, Python 3.12, `gitleaks` no PATH; no Linux/WSL2, `bubblewrap` e `socat`.

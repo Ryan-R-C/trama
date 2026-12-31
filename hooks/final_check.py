@@ -1,141 +1,261 @@
 #!/usr/bin/env python3
-"""Hook: Checar no fim (Stop hook).
+"""Hook: final_check - Stop (RN-705).
 
-Este hook roda 'make check' ao final de cada turno.
-Se houver falhas, bloqueia o fim do turno (exit 2) ate 3 tentativas.
-Na 4a falha seguida, permite sair com aviso.
+At the end of a turn with changes, runs the check. If it fails, shows the last
+``STOP_OUTPUT_LINES`` lines and keeps the turn going. After
+``MAX_STOP_RETRIES`` consecutive failures in a session, the next failure lets
+the turn end with a warning that a human is needed.
 
-Entrada: JSON via stdin com session_id, cwd, etc.
-Saida: exit code 0 (ok), 2 (bloquear turno com mensagem no stderr).
+Two modes:
+
+- Scaffold: ``<root>/<[app] path>`` is the top of its own git repository.
+  Changes are looked for there, and ``[app] check_command`` runs there.
+- Base repository (no app): changes at the root run ``make check`` (owner
+  decision, 31/12).
+
+DEFAULT (to review): ``check_command`` runs without a shell, so a composite
+command needs a script or a make target.
+DEFAULT (to review): without ``check_command`` the hook warns and does not
+block; there is no fallback to ``make check`` (RN-803).
+
+Only standard library (RN-701).
+
+Input: JSON via stdin (session_id, cwd).
+Output: exit 0 (let the turn end), 2 (keep going, instruction in stderr).
 """
+
+from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from _project import project_root
 
-
-def get_tentativas_file(session_id: str, cwd: str) -> Path:
-    """Retorna o caminho do arquivo de contagem de tentativas."""
-    tmp_dir = Path(cwd) / ".trama" / "tmp"
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-    # Sanitizar session_id para nome de arquivo seguro
-    safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)
-    return tmp_dir / f"checar_fim_{safe_id}.txt"
+# The same defaults as spec section 13.
+DEFAULT_PARAMS = {"MAX_STOP_RETRIES": 3, "STOP_OUTPUT_LINES": 40}
+CHECK_TIMEOUT_S = 300
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
 
 
-def read_tentativas(session_id: str, cwd: str) -> int:
-    """Le o numero de tentativas falhas consecutivas."""
-    file = get_tentativas_file(session_id, cwd)
-    if not file.exists():
-        return 0
+class ConfigError(Exception):
+    """.trama/config.toml cannot be read or has a value of the wrong type."""
+
+
+def load_config(root: Path) -> tuple[dict[str, int], str, str]:
+    """``(params, app path, check command)`` from ``.trama/config.toml``."""
+    config = root / ".trama" / "config.toml"
+    params = dict(DEFAULT_PARAMS)
     try:
-        return int(file.read_text().strip())
-    except Exception:  # nosec BLE001
+        text = config.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return params, "app", ""
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"{config}: cannot read config: {exc}") from exc
+    try:
+        import tomllib  # Python 3.11+
+
+        data = tomllib.loads(text)
+    except (ImportError, ValueError) as exc:
+        raise ConfigError(f"{config}: cannot read config: {exc}") from exc
+
+    def table(name: str) -> dict[str, Any]:
+        value = data.get(name, {})
+        if not isinstance(value, dict):
+            raise ConfigError(f"{config}: [{name}] must be a table")
+        return value
+
+    for key, default in DEFAULT_PARAMS.items():
+        value = table("params").get(key, default)
+        if type(value) is not int:  # a TOML boolean is not an integer
+            raise ConfigError(f"{config}: [params] {key} must be an integer")
+        params[key] = value
+
+    app = table("app")
+    values = []
+    for key, default in (("path", "app"), ("check_command", "")):
+        value = app.get(key, default)
+        if not isinstance(value, str):
+            raise ConfigError(f"{config}: [app] {key} must be a string")
+        values.append(value)
+    return params, values[0], values[1]
+
+
+def counter_file(session_id: str, root: Path) -> Path:
+    tmp_dir = root / ".trama" / "tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)
+    return tmp_dir / f"final_check_{safe_id}.txt"
+
+
+def read_failures(session_id: str, root: Path) -> int:
+    try:
+        return int(counter_file(session_id, root).read_text().strip())
+    except (OSError, ValueError):
         return 0
 
 
-def write_tentativas(session_id: str, count: int, cwd: str) -> None:
-    """Escreve o numero de tentativas."""
-    file = get_tentativas_file(session_id, cwd)
-    file.write_text(str(count))
+def write_failures(session_id: str, count: int, root: Path) -> None:
+    counter_file(session_id, root).write_text(str(count))
 
 
-def has_changes(cwd: str) -> bool:
-    """Verifica se ha mudancas desde o ultimo commit."""
+def git_env() -> dict[str, str]:
+    """The environment without what would point git at another repository."""
+    return {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+
+
+def is_own_repository(folder: Path) -> bool:
+    """Whether ``folder`` is the top of its own git repository."""
+    if not folder.is_dir():
+        return False
     try:
         result = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=cwd,
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+            env=git_env(),
+        )
+        return (
+            result.returncode == 0
+            and Path(result.stdout.rstrip("\n")).resolve() == folder.resolve()
+        )
+    except (subprocess.SubprocessError, OSError):
+        return False
+
+
+def has_changes(folder: Path, env: dict[str, str] | None = None) -> bool:
+    """Uncommitted changes, untracked files included."""
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=normal"],
+            cwd=folder,
             check=False,
             capture_output=True,
             text=True,
             timeout=10,
+            env=env,
         )
         return bool(result.stdout.strip())
-    except Exception:  # nosec BLE001
-        return True  # Se nao conseguir verificar, assumir que ha mudancas
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return True  # cannot tell: run the check
 
 
-def run_make_check(cwd: str) -> tuple[int, str]:
-    """Roda make check e retorna (exit_code, output)."""
+def run_check(
+    command: list[str], folder: Path, env: dict[str, str] | None = None
+) -> tuple[int, str]:
+    """``(exit code, output)``; a timeout or a command that cannot run fails."""
     try:
         result = subprocess.run(
-            ["make", "check"],
+            command,
             check=False,
-            cwd=cwd,
+            cwd=folder,
             capture_output=True,
             text=True,
-            timeout=300,
+            errors="replace",
+            timeout=CHECK_TIMEOUT_S,
+            env=env,
         )
-        output = result.stdout
-        if result.stderr:
-            output += "\n" + result.stderr
-        return result.returncode, output
     except subprocess.TimeoutExpired:
-        return -1, "Timeout: make check excedeu 5 minutos"
-    except Exception as e:  # nosec BLE001
-        return -1, f"Erro ao executar make check: {e}"
+        return -1, f"Timeout: the check took more than {CHECK_TIMEOUT_S} seconds"
+    except (OSError, ValueError) as exc:
+        return -1, f"Cannot run the check: {exc}"
+    output = result.stdout
+    if result.stderr:
+        output += "\n" + result.stderr
+    return result.returncode, output
 
 
-def main():
-    # Ler JSON do stdin
+def warn(message: str) -> None:
+    """Warn on a turn that ends: stderr is not shown then, systemMessage is."""
+    print(message, file=sys.stderr)
+    print(json.dumps({"systemMessage": message}))
+
+
+def fail(
+    session_id: str, root: Path, name: str, output: str, params: dict[str, int]
+) -> int:
+    """Count the failure and return the hook's exit code (RN-705)."""
+    retries = params["MAX_STOP_RETRIES"]
+    attempt = read_failures(session_id, root) + 1
+    write_failures(session_id, attempt, root)
+
+    count = params["STOP_OUTPUT_LINES"]
+    lines = output.strip().splitlines()[-count:] if count > 0 else []
+    print(f"❌ Stop check: '{name}' failed.", file=sys.stderr)
+    print(f"   attempt {attempt}/{retries}", file=sys.stderr)
+    print("   --- Last lines of the output ---", file=sys.stderr)
+    for line in lines:
+        print(f"   {line}", file=sys.stderr)
+    print("   --------------------------------", file=sys.stderr)
+
+    if attempt <= retries:
+        return 2
+    write_failures(session_id, 0, root)
+    warn(f"⚠️  Stop check: '{name}' still fails after {retries} retries; I need you.")
+    return 0
+
+
+def check(session_id: str, root: Path) -> int:
+    try:
+        params, app_path, check_command = load_config(root)
+    except ConfigError as exc:
+        return fail(
+            session_id, root, "read .trama/config.toml", str(exc), DEFAULT_PARAMS
+        )
+
+    app = root / app_path
+    scaffold = is_own_repository(app)
+    folder = app if scaffold else root
+    env = git_env() if scaffold else None
+
+    if not has_changes(folder, env):
+        write_failures(session_id, 0, root)
+        return 0
+
+    if scaffold:
+        name = check_command
+        try:
+            command = shlex.split(check_command)
+        except ValueError as exc:
+            output = f"Invalid [app] check_command in .trama/config.toml: {exc}"
+            return fail(session_id, root, name, output, params)
+        if not command:
+            warn(
+                "⚠️  Stop check: nothing was checked. "
+                "Set [app] check_command in .trama/config.toml (RN-803)."
+            )
+            return 0
+    else:
+        command = ["make", "check"]
+        name = "make check"
+
+    code, output = run_check(command, folder, env)
+    if code == 0:
+        write_failures(session_id, 0, root)
+        return 0
+    return fail(session_id, root, name, output, params)
+
+
+def main() -> None:
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        # JSON invalido, nao bloquear
-        sys.exit(0)
+        sys.exit(0)  # invalid input: do not block
 
     session_id = input_data.get("session_id", "")
     root = project_root(input_data)
     if root is None:
         sys.exit(0)  # not a Trama project: the plugin stays out of the way
-    cwd = str(root)
-
     if not session_id:
         sys.exit(0)
-
-    # 1. Se nada mudou desde o ultimo commit, sair com 0
-    if not has_changes(cwd):
-        # Resetar contador de tentativas
-        write_tentativas(session_id, 0, cwd)
-        sys.exit(0)
-
-    # 2. Rodar make check
-    exit_code, output = run_make_check(cwd)
-
-    if exit_code == 0:
-        # Verde - resetar contador e sair
-        write_tentativas(session_id, 0, cwd)
-        sys.exit(0)
-
-    # 3. Vermelho - incrementar contador
-    tentativas = read_tentativas(session_id, cwd) + 1
-    write_tentativas(session_id, tentativas, cwd)
-
-    # Mostrar ultimas 40 linhas de falha
-    lines = output.strip().split("\n")
-    last_lines = lines[-40:] if len(lines) > 40 else lines
-
-    print("❌ Checar-no-fim: 'make check' falhou.", file=sys.stderr)
-    print(f"   Tentativa {tentativas}/3", file=sys.stderr)
-    print("   --- Ultimas linhas do erro ---", file=sys.stderr)
-    for line in last_lines:
-        print(f"   {line}", file=sys.stderr)
-    print("   -------------------------------", file=sys.stderr)
-
-    if tentativas >= 3:
-        # 4a falha - permitir sair mas avisar
-        print("⚠️  Checks ainda falhando depois de 3 tentativas; preciso de voce.", file=sys.stderr)
-        # Resetar para nao acumular
-        write_tentativas(session_id, 0, cwd)
-        sys.exit(0)
-
-    # Bloquear fim do turno
-    sys.exit(2)
+    sys.exit(check(session_id, root))
 
 
 if __name__ == "__main__":
