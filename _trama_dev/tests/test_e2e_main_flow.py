@@ -101,7 +101,8 @@ def test_e2e_spec_to_review_check_main_flow(scaffold: Path) -> None:
     cli("validate", "spec", spec_rel)
     # FINDING (RN-203, RN-205): the spec is the docs/spec/ folder, but neither
     # `validate` nor the approval takes a folder; only one JSON file works.
-    cli("validate", "spec", "docs/spec", code=1)
+    # Both refuse it as a usage error (exit 2).
+    cli("validate", "spec", "docs/spec", code=2)
     folder = CliRunner().invoke(main, ["approve", "spec", "docs/spec"])
     assert folder.exit_code != 0
 
