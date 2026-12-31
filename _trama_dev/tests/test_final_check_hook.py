@@ -37,7 +37,9 @@ sys.exit(int((control / "code").read_text()))
 def _env(**extra: str) -> dict[str, str]:
     drop = (*GIT_VARS, "CLAUDE_PROJECT_DIR")
     env = {k: v for k, v in os.environ.items() if k not in drop}
-    return {**env, **extra}
+    # The user's git config (gpgsign, hooksPath, excludes) must not reach git.
+    isolated = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    return {**env, **isolated, **extra}
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -284,3 +286,80 @@ def test_rn705_stop_check_command_not_found_is_a_failure(tmp_path: Path) -> None
     assert result.returncode == 2, result.stderr
     assert "no-such-command-xyz" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_rn705_stop_without_tomllib_warns_and_does_not_block(tmp_path: Path) -> None:
+    # Python 3.10, which run-hook accepts, has no tomllib.
+    scaffold = Scaffold(tmp_path)
+    scaffold.change_app()
+    code = (
+        "import runpy, sys; sys.modules['tomllib'] = None; "
+        f"sys.path.insert(0, {str(HOOK.parent)!r}); sys.argv = [{str(HOOK)!r}]; "
+        f"runpy.run_path({str(HOOK)!r}, run_name='__main__')"
+    )
+    for _ in range(2):
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            input=json.dumps({"session_id": "s1", "cwd": str(scaffold.root)}),
+            capture_output=True,
+            text=True,
+            cwd=str(scaffold.root),
+            env=_env(CLAUDE_PROJECT_DIR=str(scaffold.root)),
+            timeout=60,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "Python 3.11" in json.loads(result.stdout)["systemMessage"]
+        assert "Traceback" not in result.stderr
+    assert not scaffold.check_ran
+
+
+def test_rn705_stop_no_changes_resets_the_counter(tmp_path: Path) -> None:
+    scaffold = Scaffold(tmp_path)
+    scaffold.change_app()
+    assert "attempt 1/3" in _stop(scaffold.root).stderr
+    assert "attempt 2/3" in _stop(scaffold.root).stderr
+    _git(scaffold.app, "add", "-A")
+    _git(scaffold.app, "commit", "-q", "-m", "change")
+    assert _stop(scaffold.root).returncode == 0
+    (scaffold.app / "another.py").write_text("y = 2\n")
+    assert "attempt 1/3" in _stop(scaffold.root).stderr
+
+
+def test_rn705_stop_runs_the_check_when_git_status_fails(tmp_path: Path) -> None:
+    scaffold = Scaffold(tmp_path)
+    (scaffold.app / ".git" / "index").write_bytes(b"not an index")
+    result = _stop(scaffold.root)
+    assert result.returncode == 2, result.stderr
+    assert scaffold.check_ran
+
+
+def test_rn705_stop_tail_keeps_the_order_of_the_output(tmp_path: Path) -> None:
+    scaffold = Scaffold(tmp_path)
+    (scaffold.app / "order.py").write_text(
+        "import sys\n"
+        "for n in range(3):\n"
+        "    print(f'warning {n}', file=sys.stderr, flush=True)\n"
+        "print('FAILED test_x', flush=True)\n"
+        "sys.exit(1)\n"
+    )
+    scaffold.configure(
+        params="STOP_OUTPUT_LINES = 1",
+        command=shlex.join([sys.executable, "order.py"]),
+    )
+    scaffold.change_app()
+    result = _stop(scaffold.root)
+    assert result.returncode == 2
+    assert "FAILED test_x" in result.stderr
+    assert "warning" not in result.stderr
+
+
+def test_rn705_stop_with_an_unwritable_counter_does_not_block(tmp_path: Path) -> None:
+    # A counter that cannot be kept would block every turn at attempt 1.
+    scaffold = Scaffold(tmp_path)
+    (scaffold.root / ".trama" / "tmp").write_text("not a folder")
+    scaffold.change_app()
+    result = _stop(scaffold.root)
+    assert result.returncode == 0, result.stderr
+    assert "Traceback" not in result.stderr
+    assert ".trama/tmp" in json.loads(result.stdout)["systemMessage"]

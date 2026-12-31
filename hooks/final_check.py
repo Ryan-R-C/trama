@@ -17,6 +17,11 @@ DEFAULT (to review): ``check_command`` runs without a shell, so a composite
 command needs a script or a make target.
 DEFAULT (to review): without ``check_command`` the hook warns and does not
 block; there is no fallback to ``make check`` (RN-803).
+DEFAULT (to review): on Python 3.10, which has no ``tomllib``, a project with
+``.trama/config.toml`` gets a warning and no check, so no turn is blocked.
+DEFAULT (to review): if the failure counter in ``.trama/tmp/`` cannot be kept,
+the hook shows the failure and warns without blocking, so it cannot block every
+turn forever.
 
 Only standard library (RN-701).
 
@@ -46,6 +51,10 @@ class ConfigError(Exception):
     """.trama/config.toml cannot be read or has a value of the wrong type."""
 
 
+class NoTomlReader(Exception):
+    """This Python has no tomllib (3.10), so the config cannot be read."""
+
+
 def load_config(root: Path) -> tuple[dict[str, int], str, str]:
     """``(params, app path, check command)`` from ``.trama/config.toml``."""
     config = root / ".trama" / "config.toml"
@@ -58,9 +67,11 @@ def load_config(root: Path) -> tuple[dict[str, int], str, str]:
         raise ConfigError(f"{config}: cannot read config: {exc}") from exc
     try:
         import tomllib  # Python 3.11+
-
+    except ImportError as exc:
+        raise NoTomlReader(str(exc)) from exc
+    try:
         data = tomllib.loads(text)
-    except (ImportError, ValueError) as exc:
+    except ValueError as exc:
         raise ConfigError(f"{config}: cannot read config: {exc}") from exc
 
     def table(name: str) -> dict[str, Any]:
@@ -69,8 +80,8 @@ def load_config(root: Path) -> tuple[dict[str, int], str, str]:
             raise ConfigError(f"{config}: [{name}] must be a table")
         return value
 
-    for key, default in DEFAULT_PARAMS.items():
-        value = table("params").get(key, default)
+    for key, number in DEFAULT_PARAMS.items():
+        value = table("params").get(key, number)
         if type(value) is not int:  # a TOML boolean is not an integer
             raise ConfigError(f"{config}: [params] {key} must be an integer")
         params[key] = value
@@ -99,8 +110,13 @@ def read_failures(session_id: str, root: Path) -> int:
         return 0
 
 
-def write_failures(session_id: str, count: int, root: Path) -> None:
-    counter_file(session_id, root).write_text(str(count))
+def write_failures(session_id: str, count: int, root: Path) -> bool:
+    """Whether the counter could be written."""
+    try:
+        counter_file(session_id, root).write_text(str(count))
+    except OSError:
+        return False
+    return True
 
 
 def git_env() -> dict[str, str]:
@@ -142,7 +158,7 @@ def has_changes(folder: Path, env: dict[str, str] | None = None) -> bool:
             timeout=10,
             env=env,
         )
-        return bool(result.stdout.strip())
+        return result.returncode != 0 or bool(result.stdout.strip())
     except (subprocess.SubprocessError, OSError, ValueError):
         return True  # cannot tell: run the check
 
@@ -156,7 +172,8 @@ def run_check(
             command,
             check=False,
             cwd=folder,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,  # one stream, so the tail keeps the order
             text=True,
             errors="replace",
             timeout=CHECK_TIMEOUT_S,
@@ -166,10 +183,7 @@ def run_check(
         return -1, f"Timeout: the check took more than {CHECK_TIMEOUT_S} seconds"
     except (OSError, ValueError) as exc:
         return -1, f"Cannot run the check: {exc}"
-    output = result.stdout
-    if result.stderr:
-        output += "\n" + result.stderr
-    return result.returncode, output
+    return result.returncode, result.stdout
 
 
 def warn(message: str) -> None:
@@ -184,7 +198,7 @@ def fail(
     """Count the failure and return the hook's exit code (RN-705)."""
     retries = params["MAX_STOP_RETRIES"]
     attempt = read_failures(session_id, root) + 1
-    write_failures(session_id, attempt, root)
+    kept = write_failures(session_id, attempt, root)
 
     count = params["STOP_OUTPUT_LINES"]
     lines = output.strip().splitlines()[-count:] if count > 0 else []
@@ -195,6 +209,12 @@ def fail(
         print(f"   {line}", file=sys.stderr)
     print("   --------------------------------", file=sys.stderr)
 
+    if not kept:
+        warn(
+            f"⚠️  Stop check: '{name}' failed, and the failure count cannot be "
+            f"kept in {root / '.trama' / 'tmp'}; fix that folder (.trama/tmp)."
+        )
+        return 0
     if attempt <= retries:
         return 2
     write_failures(session_id, 0, root)
@@ -205,6 +225,12 @@ def fail(
 def check(session_id: str, root: Path) -> int:
     try:
         params, app_path, check_command = load_config(root)
+    except NoTomlReader:
+        warn(
+            "⚠️  Stop check: nothing was checked. Reading .trama/config.toml "
+            "needs Python 3.11 or later."
+        )
+        return 0
     except ConfigError as exc:
         return fail(
             session_id, root, "read .trama/config.toml", str(exc), DEFAULT_PARAMS
