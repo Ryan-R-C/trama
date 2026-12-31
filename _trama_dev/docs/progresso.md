@@ -17,21 +17,22 @@ CI verde, versão 0.1.10. A `main` exige PR e o check `check` (`make check`). Ne
 | --- | --- | --- |
 | T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, `segredos.txt`, sem `core/`. Detalhe em `implementation_status.md` |
 ## Fase 2 em diante
+Até 24/12, nenhuma tarefa a partir da T-20 tinha sido feita como o roadmap descreve; "Não conferida" quer dizer que ninguém conferiu o critério "Pronto quando", mesmo que partes existam.
 | Tarefa | Estado | Observação (rótulos de PR que não batem com o roadmap: `implementation_status.md`) |
 | --- | --- | --- |
-| T-20 Templates de camadas | Não iniciada | |
-| T-21 Skill de início e `trama init` | Parcial | PRs 8 e 11; `trama init` existe, sem skill de início |
-| T-22 Skill `implement` | Parcial | Não verificada contra o critério |
-| T-23 Skill `review` | Parcial | Não verificada contra o critério |
+| T-20 Templates de camadas | Não conferida | |
+| T-21 Skill de início e `trama init` | Não conferida | `trama init` existe (PRs 60 e 61) |
+| T-22 Skill `implement` | Não conferida | A skill existe em `skills/` |
+| T-23 Skill `review` | Não conferida | A skill existe em `skills/` |
 | T-24 Skill `guided-test` | Não iniciada | Decisão 6 |
 | T-25 Skill `publish` | Não iniciada | Decisão 7 |
 | T-26 Skill `explain` | Feito | PR 63; não testada com modelo |
 | T-27 Piloto Quadro Vivo | Não iniciada | Espera a Q 9.5 |
-| T-28 Repositório base como template | Não iniciada | |
-| T-29 Pastas por ferramenta e `trama sync` | Não iniciada | |
-| T-30 Skill e comando de adoção | Não iniciada | |
+| T-28 Repositório base como template | Não conferida | |
+| T-29 Pastas por ferramenta e `trama sync` | Não conferida | |
+| T-30 Skill e comando de adoção | Não conferida | |
 | T-31 Guardas portáteis e `trama doctor` | Parcial | PRs 66, 73 e 75; decisões 12 e 13 |
-| T-32 a T-45 | Não iniciada | |
+| T-32 a T-45 | Não conferida | |
 ## Fase · Plugin (`_trama_dev/docs/plano-plugin.md`)
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
