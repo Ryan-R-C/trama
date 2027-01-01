@@ -19,7 +19,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_scope_hook import PLAN_REL, _record_plan_approval, _repo, _write_plan
+
+# The fixtures live one folder up; this works wherever pytest starts.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from test_scope_hook import (
+    PLAN_REL,
+    _record_plan_approval,
+    _repo,
+    _write_plan,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 HOOKS = ROOT / "hooks"
