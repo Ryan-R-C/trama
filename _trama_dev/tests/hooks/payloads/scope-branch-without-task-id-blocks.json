@@ -1,0 +1,16 @@
+{
+  "case": {
+    "number": 3,
+    "text": "Branch sem ID de tarefa bloqueia edição em `app/`."
+  },
+  "hook": "scope_guard.py",
+  "scenario": "app_on_main",
+  "stdin": {
+    "session_id": "t19",
+    "cwd": "{root}",
+    "tool_name": "Edit",
+    "tool_input": {"file_path": "{root}/app/services/column_service.py"}
+  },
+  "expected_exit": 2,
+  "stderr_contains": ["Branch 'main' does not follow task pattern"]
+}

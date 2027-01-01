@@ -1,0 +1,16 @@
+{
+  "case": {
+    "number": 2,
+    "text": "Plano sem aprovação bloqueia; plano editado depois da aprovação bloqueia."
+  },
+  "hook": "scope_guard.py",
+  "scenario": "no_approval",
+  "stdin": {
+    "session_id": "t19",
+    "cwd": "{root}",
+    "tool_name": "Edit",
+    "tool_input": {"file_path": "{root}/app/services/column_service.py"}
+  },
+  "expected_exit": 2,
+  "stderr_contains": ["No valid plan approval for task T-003-1"]
+}

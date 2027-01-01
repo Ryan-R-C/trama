@@ -1,8 +1,0 @@
-{
-  "tool_name": "Edit",
-  "tool_input": {
-    "file_path": "/project/app/controllers/unrelated_controller.py"
-  },
-  "cwd": "/project",
-  "session_id": "test-session-2"
-}

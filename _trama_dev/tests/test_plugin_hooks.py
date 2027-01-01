@@ -392,3 +392,15 @@ def test_t48_no_old_agent_names_left() -> None:
     for folder in ("skills", "agents"):
         for path in (ROOT / folder).rglob("*.md"):
             assert not old.search(path.read_text(encoding="utf-8")), path
+
+
+def test_rn704_formatter_never_blocks_inside_a_project(tmp_path: Path) -> None:
+    # Inside a Trama project the formatter reaches its formatting path; it
+    # must still let the edit through (exit 0), whatever the file is.
+    project = tmp_path / "project"
+    (project / ".trama").mkdir(parents=True)
+    (project / "notes.txt").write_text("plain text\n", encoding="utf-8")
+    for path in (project / "notes.txt", project / "app" / "missing.py"):
+        result = _run("formatter.py", _edit(path, project), project)
+        assert result.returncode == 0, result.stderr
+        assert "Traceback" not in result.stderr

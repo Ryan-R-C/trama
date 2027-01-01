@@ -1,0 +1,16 @@
+{
+  "case": {
+    "number": 6,
+    "text": "Stop com teste quebrado devolve 2; na quarta vez devolve 0 com aviso."
+  },
+  "hook": "final_check.py",
+  "scenario": "stop_broken_check",
+  "stdin": {
+    "session_id": "t19",
+    "cwd": "{root}"
+  },
+  "repeat": 4,
+  "expected_exits": [2, 2, 2, 0],
+  "stderr_contains": ["Stop check:", "FAILED test_broken"],
+  "warning_contains": "still fails after 3 retries; I need you"
+}

@@ -1,8 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input": {
-    "command": "uv run trama approve plano docs/plans/001-test.md"
-  },
-  "cwd": "/project",
-  "session_id": "test-session-10"
-}

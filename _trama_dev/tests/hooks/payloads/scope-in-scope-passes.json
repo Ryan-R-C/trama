@@ -1,0 +1,16 @@
+{
+  "case": {
+    "number": 1,
+    "text": "Edição dentro do escopo passa; fora do escopo bloqueia com a lista permitida."
+  },
+  "hook": "scope_guard.py",
+  "scenario": "approved_plan_on_task_branch",
+  "stdin": {
+    "session_id": "t19",
+    "cwd": "{root}",
+    "tool_name": "Edit",
+    "tool_input": {"file_path": "{root}/app/services/column_service.py"}
+  },
+  "expected_exit": 0,
+  "stderr_contains": []
+}

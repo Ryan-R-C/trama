@@ -1,0 +1,11 @@
+{
+  "case": {
+    "number": 7,
+    "text": "JSON malformado na entrada faz o guarda-escopo bloquear, nunca liberar."
+  },
+  "hook": "scope_guard.py",
+  "scenario": "approved_plan_on_task_branch",
+  "stdin": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"{root}/app/services/column_service.py\"",
+  "expected_exit": 2,
+  "stderr_contains": ["Scope guard: Invalid JSON in input"]
+}

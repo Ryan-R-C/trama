@@ -105,7 +105,7 @@ uv sync --project tools/trama
 make install-cli                             # puts this checkout's `trama` on PATH (editable), which the skills call
 make check                                   # ruff, format check, mypy, pytest, lint-imports, gitleaks (never rewrites files; run make gen-schemas after a contract change)
 uv run --project tools/trama pytest _trama_dev/tests -q
-python3 -m pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads, standard library only
+uv run --project tools/trama pytest _trama_dev/tests/hooks -q  # hooks with JSON payloads
 uv run --project tools/trama trama validate {approval|board|plan|spec} <file>
 uv run --project tools/trama trama --help    # lists the commands that exist; trust it over this file
 ```
