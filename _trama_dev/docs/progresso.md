@@ -2,11 +2,11 @@
 
 Memória entre sessões (RN-201; fluxo em `_trama_dev/CLAUDE.md`, "Session workflow"): leia no início e atualize ao fim de cada etapa. Atualizado em 31/12/2026, a partir da `main` em `4e2efbd` (merge do PR 80); os PRs 81 e 82, empilhados, estão abertos.
 ## Retomar daqui
-- Etapa: fluxo de sessão no `_trama_dev/CLAUDE.md` e este bloco (PR 82, aberto sobre o 81). A T-19 está no PR 81; o `trama hooks test` espera a decisão 15.
-- Ordem de merge: 81, depois 82. Logo após o merge do 81, a base do 82 passa para a `main`.
+- Etapa: correções vindas da análise dos seis projetos que adotaram a Trama no próprio repositório (plano no doc "Plano de melhorias do Trama", 02/01). Pilha: 83, depois os PRs `fix/check-shell-and-tmp`, `feat/in-place-adoption`, `feat/spec-index`, `feat/doctor`, `fix/secrets-file`.
+- Ordem de merge: 83 e depois cada PR da pilha acima, na ordem; logo após cada merge, a base do seguinte passa para a `main`. A primeira tag só depois da pilha (decisão 1).
 - Próximo passo: o dono responde às decisões abaixo. Sem elas, procurar no roadmap outro item que não dependa dele; a T-24 e a T-25 esperam as decisões 6 e 7, e a T-27 espera a Q 9.5.
 ## Estado da `main`
-CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
+CI verde, versão 0.1.11 (0.1.12 ou mais na pilha aberta). A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
 ## Fase 0 · Fundação
 | Tarefa | Estado | Observação |
 | --- | --- | --- |

@@ -363,3 +363,111 @@ def test_rn705_stop_with_an_unwritable_counter_does_not_block(tmp_path: Path) ->
     assert result.returncode == 0, result.stderr
     assert "Traceback" not in result.stderr
     assert ".trama/tmp" in json.loads(result.stdout)["systemMessage"]
+
+
+# --- In-place adoption, shell lines and steps (RN-705, RN-813) -------------
+
+
+class InPlace:
+    """A project that adopted Trama in its own repository: ``[app] path = "."``."""
+
+    def __init__(self, tmp_path: Path, app: str) -> None:
+        self.root = tmp_path / "project"
+        self.control = tmp_path / "control"
+        for folder in (self.root / ".trama", self.root / "backend", self.control):
+            folder.mkdir(parents=True)
+        (self.root / "backend" / "check.py").write_text(CHECK_SCRIPT)
+        (self.control / "code").write_text("1")
+        (self.control / "lines").write_text("1")
+        (self.root / ".trama" / "config.toml").write_text('[app]\npath = "."\n' + app)
+        _commit_all(self.root)
+
+    @property
+    def check_ran(self) -> bool:
+        return (self.control / "ran").exists()
+
+
+def _script(folder: str, control: Path) -> str:
+    return shlex.join([sys.executable, f"{folder}check.py", str(control)])
+
+
+def test_rn705_stop_runs_check_command_through_the_shell(tmp_path: Path) -> None:
+    control = tmp_path / "control"
+    line = f"cd backend && {_script('', control)}"
+    project = InPlace(tmp_path, f"check_command = {json.dumps(line)}\n")
+    (project.root / "README.md").write_text("change\n")
+    result = _stop(project.root)
+    assert result.returncode == 2, result.stderr
+    assert "output line 01" in result.stderr
+    assert project.check_ran
+    (control / "code").write_text("0")
+    assert _stop(project.root).returncode == 0
+
+
+def test_rn705_stop_check_steps_run_in_order_in_their_folder(
+    tmp_path: Path,
+) -> None:
+    control = tmp_path / "control"
+    steps = (
+        "[[app.check]]\n"
+        f"run = {json.dumps([sys.executable, '-c', 'print(1)'])}\n"
+        "[[app.check]]\n"
+        f"run = {json.dumps([sys.executable, 'check.py', str(control)])}\n"
+        'cwd = "backend"\n'
+    )
+    project = InPlace(tmp_path, steps)
+    (project.root / "README.md").write_text("change\n")
+    result = _stop(project.root)
+    assert result.returncode == 2, result.stderr
+    assert "check.py" in result.stderr
+    assert project.check_ran
+    (control / "code").write_text("0")
+    assert _stop(project.root).returncode == 0
+
+
+def test_rn705_stop_first_failing_step_stops_the_check(tmp_path: Path) -> None:
+    control = tmp_path / "control"
+    steps = (
+        "[[app.check]]\n"
+        f"run = {json.dumps([sys.executable, '-c', 'raise SystemExit(3)'])}\n"
+        "[[app.check]]\n"
+        f"run = {json.dumps([sys.executable, 'check.py', str(control)])}\n"
+        'cwd = "backend"\n'
+    )
+    project = InPlace(tmp_path, steps)
+    (project.root / "README.md").write_text("change\n")
+    result = _stop(project.root)
+    assert result.returncode == 2, result.stderr
+    assert not project.check_ran
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        'check_command = "true"\n[[app.check]]\nrun = ["true"]\n',
+        "[[app.check]]\nrun = []\n",
+        '[[app.check]]\nrun = "pytest"\n',
+        '[[app.check]]\nrun = ["pytest"]\ncwd = 3\n',
+    ],
+)
+def test_rn705_stop_invalid_check_steps_block_without_traceback(
+    tmp_path: Path, app: str
+) -> None:
+    project = InPlace(tmp_path, app)
+    (project.root / "README.md").write_text("change\n")
+    result = _stop(project.root)
+    assert result.returncode == 2, result.stderr
+    assert "config.toml" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_rn705_stop_counter_folder_is_not_a_change(tmp_path: Path) -> None:
+    control = tmp_path / "control"
+    line = _script("backend/", control)
+    project = InPlace(tmp_path, f"check_command = {json.dumps(line)}\n")
+    for session in ("s1", "s2", "s3"):
+        result = _stop(project.root, session=session)
+        assert result.returncode == 0, result.stderr
+    assert not project.check_ran
+    ignore = project.root / ".trama" / "tmp" / ".gitignore"
+    assert ignore.read_text().splitlines()[-1] == "*"
