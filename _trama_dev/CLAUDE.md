@@ -132,7 +132,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 - **Skills.** Folder name equals `name`, with the `trama-` prefix. The description starts with the main use case. The body is numbered steps with inputs, outputs and what to do when information is missing. Long material (examples, checklists) goes in sibling files. Skills that write to the scaffold end by running `trama validate`.
 - **Generated file names are fixed and English** (RN-205); their content follows `DOCS_LANGUAGE`.
 - **Hook exit codes.** `PreToolUse`: 2 blocks and stderr is the reason. `Stop`: 2 keeps the turn going and stderr is the instruction. Any other failure inside a guard is caught and turned into 2 (RN-706).
-- **Commits.** Conventional Commits. One roadmap task per branch (`t-11-trama-plan`) and per PR. CHANGELOG under "Unreleased".
+- **Commits.** Conventional Commits. One roadmap task per branch (`feat/t-11-trama-plan`, as "Branch names" says) and per PR. CHANGELOG under "Unreleased".
 - **Dependencies.** A new dependency needs one line in the PR saying why. Hooks get none.
 - **Contracts.** After changing a model in `contracts/`, run `make gen-schemas` and commit the regenerated schemas. `make check` never regenerates them, so stale schemas fail `test_schemas.py`.
 
@@ -181,3 +181,10 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 
 - [Q 1.3] Owner and name of the base repository (proposal: `Ryan-R-C/trama`). Blocks T-28.
 - [Q 9.5] Stack of the new-product pilot (proposal: Python with FastAPI and PostgreSQL). Blocks T-27.
+
+## Branch names
+
+- Name every branch in English, as `<type>/<short-description>` in lowercase kebab-case: `feat/spec-index`, `fix/lost-queue-reservation`, `docs/rule-traceability`.
+- Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`, `style`, and `swarm` for parallel swarm tasks.
+- A stage or roadmap task goes in the description, after the type: `feat/stage-04-presidio-anonymizer`, `feat/t-11-trama-plan`.
+- No Portuguese words, no generated names such as `claude/modest-shannon-m98ybh`, and no bare numbers such as `pr-8`. If a tool creates a branch with such a name, rename it before the first push (`git branch -m <new-name>`).
