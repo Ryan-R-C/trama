@@ -162,7 +162,7 @@ Task
 
 Config  (.trama/config.toml)
   [trama]   version, mode = NEW_PRODUCT | ADOPTION, docs_language
-  [app]     path = "app", check_command, code_paths = [glob]
+  [app]     path = "app", check_command | [[app.check]] {run = [str], cwd}, code_paths = [glob]
   [layers]  contract = caminho do contrato no app, order = [str]
   [tools]   enabled = ["claude-code", ...]
   [ci]      mode = WARN | BLOCK, warn_since = data
@@ -274,7 +274,7 @@ Cada item que falha é `BLOCKER`, salvo o 8 quando a vulnerabilidade é baixa ou
 
 **RN-704 — format.** Depois de `Edit` ou `Write`, o hook PODE formatar o arquivo com o formatador da stack. Ele NÃO DEVE bloquear.
 
-**RN-705 — check_on_stop.** [Q 5.3] Ao fim de um turno com mudanças no app, o hook DEVE rodar `check_command`. Se falhar, DEVE devolver as últimas `STOP_OUTPUT_LINES` linhas da falha e impedir o fim do turno. Depois de `MAX_STOP_RETRIES` falhas seguidas na mesma sessão, DEVE deixar o turno terminar e avisar que precisa de você.
+**RN-705 — check_on_stop.** [Q 5.3] Ao fim de um turno com mudanças no app, o hook DEVE rodar `check_command`. Se falhar, DEVE devolver as últimas `STOP_OUTPUT_LINES` linhas da falha e impedir o fim do turno. Depois de `MAX_STOP_RETRIES` falhas seguidas na mesma sessão, DEVE deixar o turno terminar e avisar que precisa de você. O `check_command` em texto DEVE rodar pelo shell do sistema (`sh` no POSIX, `cmd` no Windows), para que `cd backend && pytest` funcione como está escrito. A forma `[[app.check]]` (passos com `run`, uma lista de argumentos, e `cwd` opcional relativo ao app) DEVE rodar cada passo sem shell, em ordem, parando no primeiro que falhar; usar as duas formas juntas é configuração inválida. O estado do próprio hook, em `.trama/tmp/`, NÃO DEVE contar como mudança, e o hook DEVE manter essa pasta fora do git.
 
 **RN-706 — Falha fechada.** Se `guard_scope` ou `guard_secrets` não conseguir ler a entrada, a branch ou a aprovação, DEVE bloquear, nunca liberar.
 

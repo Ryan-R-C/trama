@@ -13,8 +13,13 @@ Two modes:
 - Base repository (no app): changes at the root run ``make check`` (owner
   decision, 31/12).
 
-DEFAULT (to review): ``check_command`` runs without a shell, so a composite
-command needs a script or a make target.
+``[app] check_command`` runs through the system shell (``sh`` on POSIX,
+``cmd`` on Windows), so ``cd backend && pytest`` works as typed (RN-705).
+``[[app.check]]`` steps run one after the other without a shell, each as an
+argument list (``run``) with an optional folder (``cwd``) relative to the app;
+the first step that fails stops the check. A config with both is invalid.
+Changes inside ``.trama/tmp/`` (the failure counter) never count as changes,
+and the hook keeps that folder out of git with its own ``.gitignore``.
 DEFAULT (to review): without ``check_command`` the hook warns and does not
 block; there is no fallback to ``make check`` (RN-803).
 DEFAULT (to review): on Python 3.10, which has no ``tomllib``, a project with
@@ -37,7 +42,7 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from _project import project_root
 
@@ -55,14 +60,27 @@ class NoTomlReader(Exception):
     """This Python has no tomllib (3.10), so the config cannot be read."""
 
 
-def load_config(root: Path) -> tuple[dict[str, int], str, str]:
-    """``(params, app path, check command)`` from ``.trama/config.toml``."""
+class Step(NamedTuple):
+    """One check command: a shell line (``str``) or an argument list."""
+
+    command: str | list[str]
+    cwd: str  # relative to the app; "" is the app itself
+
+    @property
+    def name(self) -> str:
+        if isinstance(self.command, str):
+            return self.command
+        return shlex.join(self.command)
+
+
+def load_config(root: Path) -> tuple[dict[str, int], str, list[Step]]:
+    """``(params, app path, check steps)`` from ``.trama/config.toml``."""
     config = root / ".trama" / "config.toml"
     params = dict(DEFAULT_PARAMS)
     try:
         text = config.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return params, "app", ""
+        return params, "app", []
     except (OSError, UnicodeDecodeError) as exc:
         raise ConfigError(f"{config}: cannot read config: {exc}") from exc
     try:
@@ -93,12 +111,47 @@ def load_config(root: Path) -> tuple[dict[str, int], str, str]:
         if not isinstance(value, str):
             raise ConfigError(f"{config}: [app] {key} must be a string")
         values.append(value)
-    return params, values[0], values[1]
+    app_path, check_command = values
+
+    raw_steps = app.get("check")
+    if raw_steps is None:
+        steps = [Step(check_command, "")] if check_command.strip() else []
+        return params, app_path, steps
+    if check_command.strip():
+        raise ConfigError(
+            f"{config}: use [app] check_command or [[app.check]], not both"
+        )
+    if not isinstance(raw_steps, list) or not raw_steps:
+        raise ConfigError(f"{config}: [[app.check]] must be a list of steps")
+    steps = []
+    for number, raw in enumerate(raw_steps, start=1):
+        run = raw.get("run") if isinstance(raw, dict) else None
+        if (
+            not isinstance(run, list)
+            or not run
+            or not all(isinstance(part, str) and part for part in run)
+        ):
+            raise ConfigError(
+                f"{config}: [[app.check]] step {number}: run must be a "
+                "non-empty list of strings"
+            )
+        cwd = raw.get("cwd", "")
+        if not isinstance(cwd, str):
+            raise ConfigError(
+                f"{config}: [[app.check]] step {number}: cwd must be a string"
+            )
+        steps.append(Step(list(run), cwd))
+    return params, app_path, steps
 
 
 def counter_file(session_id: str, root: Path) -> Path:
     tmp_dir = root / ".trama" / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
+    ignore = tmp_dir / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text(
+            "# Written by the Trama Stop hook: keep this folder out of git.\n*\n"
+        )
     safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)
     return tmp_dir / f"final_check_{safe_id}.txt"
 
@@ -146,8 +199,17 @@ def is_own_repository(folder: Path) -> bool:
         return False
 
 
+TMP_PREFIX = ".trama/tmp/"
+
+
+def _is_hook_state(line: str) -> bool:
+    """Whether a ``git status --porcelain`` line is only the hook's own state."""
+    path = line[3:].strip().strip('"')
+    return path.startswith(TMP_PREFIX) or path == ".trama/tmp"
+
+
 def has_changes(folder: Path, env: dict[str, str] | None = None) -> bool:
-    """Uncommitted changes, untracked files included."""
+    """Uncommitted changes, untracked files included, not ``.trama/tmp/``."""
     try:
         result = subprocess.run(
             ["git", "status", "--porcelain", "--untracked-files=normal"],
@@ -158,18 +220,26 @@ def has_changes(folder: Path, env: dict[str, str] | None = None) -> bool:
             timeout=10,
             env=env,
         )
-        return result.returncode != 0 or bool(result.stdout.strip())
     except (subprocess.SubprocessError, OSError, ValueError):
         return True  # cannot tell: run the check
+    if result.returncode != 0:
+        return True
+    return any(
+        line.strip() and not _is_hook_state(line) for line in result.stdout.splitlines()
+    )
 
 
 def run_check(
-    command: list[str], folder: Path, env: dict[str, str] | None = None
+    command: str | list[str], folder: Path, env: dict[str, str] | None = None
 ) -> tuple[int, str]:
-    """``(exit code, output)``; a timeout or a command that cannot run fails."""
+    """``(exit code, output)``; a timeout or a command that cannot run fails.
+
+    A string runs through the system shell; a list runs without one.
+    """
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # the project's own check line
             command,
+            shell=isinstance(command, str),
             check=False,
             cwd=folder,
             stdout=subprocess.PIPE,
@@ -224,7 +294,7 @@ def fail(
 
 def check(session_id: str, root: Path) -> int:
     try:
-        params, app_path, check_command = load_config(root)
+        params, app_path, steps = load_config(root)
     except NoTomlReader:
         warn(
             "⚠️  Stop check: nothing was checked. Reading .trama/config.toml "
@@ -246,27 +316,21 @@ def check(session_id: str, root: Path) -> int:
         return 0
 
     if scaffold:
-        name = check_command
-        try:
-            command = shlex.split(check_command)
-        except ValueError as exc:
-            output = f"Invalid [app] check_command in .trama/config.toml: {exc}"
-            return fail(session_id, root, name, output, params)
-        if not command:
+        if not steps:
             warn(
-                "⚠️  Stop check: nothing was checked. "
-                "Set [app] check_command in .trama/config.toml (RN-803)."
+                "⚠️  Stop check: nothing was checked. Set [app] check_command "
+                "or [[app.check]] in .trama/config.toml (RN-803)."
             )
             return 0
     else:
-        command = ["make", "check"]
-        name = "make check"
+        steps = [Step(["make", "check"], "")]
 
-    code, output = run_check(command, folder, env)
-    if code == 0:
-        write_failures(session_id, 0, root)
-        return 0
-    return fail(session_id, root, name, output, params)
+    for step in steps:
+        code, output = run_check(step.command, folder / step.cwd, env)
+        if code != 0:
+            return fail(session_id, root, step.name, output, params)
+    write_failures(session_id, 0, root)
+    return 0
 
 
 def main() -> None:
