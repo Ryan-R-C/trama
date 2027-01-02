@@ -12,7 +12,7 @@
 
 Sources of truth:
 
-- **Specification:** `_trama_dev/docs/regras-de-negocio.md` (Portuguese). Rules have stable IDs `RN-xxx`; implement exactly what is there. Enum and field names in the spec are the names in code.
+- **Specification:** `_trama_dev/docs/rules/` (Portuguese), one file per area; the index is `_trama_dev/docs/rules/README.md`. Rules have stable IDs `RN-xxx`; implement exactly what is there. Enum and field names in the spec are the names in code.
 - **Product decisions:** https://claude.ai/artifact/FDHULDGFc7ghjAdbyLFSfy (tabs "Visão geral" and "Questões detalhadas"; answers marked "Padrão — revisar" may change).
 - **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-52 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
 - **Plugin plan:** `_trama_dev/docs/plano-plugin.md`, the plan for shipping Trama as a Claude Code plugin with an entry skill (owner's decision of 18/12/2026, RN-909 to RN-912).
@@ -99,7 +99,7 @@ trama/
 ├── app/                           # ignored; each product's app repository goes here
 └── _trama_dev/                    # removed by trama-init
     ├── CLAUDE.md                  # this file
-    ├── docs/regras-de-negocio.md  # specification
+    ├── docs/rules/                # specification, one file per area (README.md is the index)
     ├── docs/roadmap.md            # tasks T-01..T-52
     ├── docs/plano-plugin.md       # plugin plan (RN-909 to RN-912)
     ├── tests/                     # core, CLI, hooks (JSON payloads), parity, skills lint

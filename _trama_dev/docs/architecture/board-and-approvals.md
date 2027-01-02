@@ -1,6 +1,6 @@
 # Board, approvals and hooks
 
-How a task moves from an idea to a merged pull request, drawn from the code. The rules behind each arrow are in `_trama_dev/docs/regras-de-negocio.md` (section 2.3 and RN-501 to RN-509, RN-603, RN-701 to RN-706). When a diagram and the code disagree, the code and the rules win: fix the diagram in the same PR.
+How a task moves from an idea to a merged pull request, drawn from the code. The rules behind each arrow are in `_trama_dev/docs/rules/` (section 2.3 in `02-types-and-states.md`, and RN-501 to RN-509, RN-603, RN-701 to RN-706). When a diagram and the code disagree, the code and the rules win: fix the diagram in the same PR.
 
 ## Board states
 

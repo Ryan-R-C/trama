@@ -31,6 +31,6 @@ Decisões fechadas em 10/12/2026. Documento completo, com a aba "Questões detal
 
 ## Arquivos que saem daqui
 
-- `_trama_dev/docs/regras-de-negocio.md`: especificação com as RN.
+- `_trama_dev/docs/rules/`: especificação com as RN, um arquivo por área.
 - `_trama_dev/CLAUDE.md`: instruções para desenvolver a Trama no Claude Code.
 - `_trama_dev/docs/roadmap.md`: cópia da aba "Execução no Claude Code".
