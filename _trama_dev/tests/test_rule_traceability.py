@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -55,3 +56,12 @@ def test_index_lists_every_area_file() -> None:
     index = (tool.RULES_DIR / "README.md").read_text(encoding="utf-8")
     for path in tool.area_files():
         assert f"]({path.name})" in index
+
+
+def test_four_digit_rules_are_counted() -> None:
+    tool = _load()
+    text = "".join(path.read_text(encoding="utf-8") for path in tool.area_files())
+    # Every bold rule heading in the area files is a defined rule, whatever its width.
+    headings = re.findall(r"^\*\*(RN-\d+)\b", text, re.MULTILINE)
+    assert headings, "No rule headings found."
+    assert sorted(headings) == sorted(tool.defined_rules())

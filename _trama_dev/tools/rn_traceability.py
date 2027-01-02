@@ -24,8 +24,8 @@ OUTPUT = RULES_DIR / "traceability.md"
 # Files in RULES_DIR that are not area files.
 NOT_AREAS = frozenset({"README.md", "traceability.md"})
 
-DEFINITION = re.compile(r"^\*\*(RN-\d{3})\b", re.MULTILINE)
-MENTION = re.compile(r"\bRN-\d{3}\b")
+DEFINITION = re.compile(r"^\*\*(RN-\d{3,4})\b", re.MULTILINE)
+MENTION = re.compile(r"\bRN-\d{3,4}\b")
 
 # Where each kind of citation lives, relative to the repository root.
 GROUPS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
