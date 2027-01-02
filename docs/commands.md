@@ -66,6 +66,7 @@ Available on `main` today:
 | `trama verify-approvals` | Check that each approval still matches its document's hash and was not committed by a bot |
 | `trama spec check [--index <file>]` | Adoption in place: fail when a rule source in the rules index (`docs/spec/02-rules.md`) changed and the index still has its old hash |
 | `trama spec sync [--index <file>]` | Adoption in place: write the current hash of each source (`file` or `file#Heading`) into the rules index |
+| `trama doctor [--root <dir>]` | Check what the project needs for Trama to work: the Stop check, the adoption mode, the plugin declaration and ref, project hooks that repeat a plugin guard, the rules index |
 | `trama board init/add/show/move` | Kanban board — only moves through here |
 | `trama validate spec\|approval\|board\|plan <file>...` | Validate spec, approval, board or plan documents |
 | `trama gen-schemas` | Regenerate JSON Schemas of the contracts |

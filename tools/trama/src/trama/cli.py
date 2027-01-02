@@ -135,6 +135,29 @@ def plan_new(spec_path, title, plans_dir):
     click.echo(f"   {len(plan.tasks)} tasks, RN: {', '.join(plan.rn)}")
 
 
+# --- T-31: trama doctor ---------------------------------------------------
+
+
+@main.command("doctor")
+@click.option(
+    "--root",
+    "root_path",
+    default=".",
+    type=click.Path(exists=True, file_okay=False),
+    help="Project root",
+)
+def doctor_cmd(root_path):
+    """Check what this project needs for Trama to work; exit 1 on a failure."""
+    from trama.doctor import run_doctor
+
+    marks = {"ok": "✅", "warn": "⚠️ ", "fail": "❌"}
+    findings = run_doctor(Path(root_path))
+    for finding in findings:
+        click.echo(f"{marks[finding.level]} {finding.topic}: {finding.message}")
+    if any(f.level == "fail" for f in findings):
+        sys.exit(1)
+
+
 # --- RN-812: rules index of an adoption in place --------------------------
 
 

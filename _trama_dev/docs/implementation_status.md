@@ -125,7 +125,7 @@ Código existe para contratos, templates, skills, `plan`, `approve`, `board` e o
 - **Outros:**
   - CLI em Click, não em Typer: **aberto**. O código usa `click` (`tools/trama/pyproject.toml`); o Stack do `_trama_dev/CLAUDE.md` diz Typer.
   - `cli.py.bak` e `SKILL.md.bak` versionados: **resolvido (PR 39)**. Nenhum arquivo `.bak` ou `.orig` está versionado.
-  - `.trama/segredos.txt` em vez de `.trama/secrets.txt` (RN-703): **parcial**. `hooks/secrets_guard.py` lê `.trama/secrets.txt`, mas o template ainda versiona `.trama/segredos.txt`, que nenhum código lê, e o docstring de `_trama_dev/tests/test_secrets_hook.py` ainda cita `segredos.txt`.
+  - `.trama/segredos.txt` em vez de `.trama/secrets.txt` (RN-703): **resolvido** no PR `fix/secrets-file` (02/01): o template versiona `.trama/secrets.txt` e o guarda ainda lê um `segredos.txt` que tenha sobrado.
   - Camada `core` ausente (módulos soltos em `trama/`): **aberto**. Não há pasta `core/` em `tools/trama/src/trama/`.
   - O PR 4 reformatou um bloco de exemplo dentro do `roadmap.md`: histórico, sem correção planejada.
 
