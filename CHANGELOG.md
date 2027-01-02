@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Rule traceability for Trama's own rules: `_trama_dev/tools/rn_traceability.py` writes `_trama_dev/docs/rules/traceability.md` (each RN with the code, tests and plugin files that cite it), and `_trama_dev/tests/test_rule_traceability.py` fails when the table is stale. It only reports missing citations, because test fixtures use sample IDs.
 - Architecture diagrams for developing Trama (`_trama_dev/docs/architecture/board-and-approvals.md`): the board states, how an approval is recorded and checked, and the hooks around a Claude Code session, in Mermaid, drawn from `board.py`, `approvals.py` and `hooks/hooks.json`.
 - Pre-commit templates for the scaffold (`templates/pre-commit-config.yaml`: gitleaks and `trama validate` for approvals, board and plans) and for the app (`templates/app-pre-commit-config.yaml`: gitleaks and `trama scope check --staged`), part of T-31 (RN-708, RN-202). T-31 still lacks `trama doctor` and the CI checks.
 - End-to-end test of the main deterministic flow through the CLI, from an example spec to `trama review check` (`_trama_dev/tests/test_e2e_main_flow.py`); assertions marked `FINDING` pin where the CLI still differs from the specification.
