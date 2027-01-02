@@ -1,19 +1,19 @@
-## 5. Especificação
+## 5. Specification
 
-**RN-301 — Ordem das etapas.** [Q 3.2] A especificação DEVE seguir `trama-interview`, `trama-rules` e `trama-architecture`, nessa ordem. Cada etapa grava seus arquivos em `docs/spec/` (ou `docs/adr/`) antes de terminar.
+**RN-301 — Order of the stages.** [Q 3.2] The specification MUST follow `trama-interview`, `trama-rules` and `trama-architecture`, in that order. Each stage writes its files to `docs/spec/` (or `docs/adr/`) before it ends.
 
-**RN-302 — Briefing literal.** O pedido original DEVE ir para `docs/spec/00-briefing.md` sem reescrita. Uma issue do GitHub conta como briefing.
+**RN-302 — Literal briefing.** The original request MUST go to `docs/spec/00-briefing.md` without rewriting. A GitHub issue counts as a briefing.
 
-**RN-303 — Perguntas.** [Q 3.3] As skills DEVEM perguntar em blocos de até `MAX_QUESTIONS_PER_BLOCK` perguntas, com a resposta recomendada como primeira opção.
+**RN-303 — Questions.** [Q 3.3] Skills MUST ask in blocks of up to `MAX_QUESTIONS_PER_BLOCK` questions, with the recommended answer as the first option.
 
-**RN-304 — Objetivos com prioridade.** [Q 3.4] Todo objetivo em `01-goals.md` DEVE ter prioridade `HIGH`, `MEDIUM` ou `LOW`.
+**RN-304 — Goals with priority.** [Q 3.4] Every goal in `01-goals.md` MUST have priority `HIGH`, `MEDIUM` or `LOW`.
 
-**RN-305 — Formato da RN do projeto.** Toda RN do projeto DEVE ter: ID, título, regra, exemplo concreto, teste esperado e origem. RN sem exemplo ou sem teste esperado NÃO DEVE passar em `trama validate`.
+**RN-305 — Format of a project RN.** Every project RN MUST have: ID, title, rule, concrete example, expected test and source. An RN without an example or without an expected test MUST NOT pass `trama validate`.
 
-**RN-306 — Sem humano na sessão.** [Q 3.8] Quando não houver humano para responder (servidor, CI), a skill NÃO DEVE perguntar: ela grava a suposição com origem `DEFAULT`, visível como "Padrão — revisar", e segue. O portão seguinte mostra todas as suposições abertas.
+**RN-306 — No human in the session.** [Q 3.8] When there is no human to answer (server, CI), the skill MUST NOT ask: it records the assumption with source `DEFAULT`, visible as "Padrão — revisar" (default, to be reviewed), and goes on. The next gate shows every open assumption.
 
-**RN-307 — Arquitetura e contrato de camadas.** [Q 2.7, 3.11] `trama-architecture` DEVE registrar stack, camadas, dados, integrações e deploy, com uma ADR para cada decisão que tenha alternativa real. Quando existe template de contrato para a stack em `.trama/templates/layers/`, a skill DEVE gerar o contrato no app e um job de CI no app que o roda.
+**RN-307 — Architecture and layer contract.** [Q 2.7, 3.11] `trama-architecture` MUST record the stack, layers, data, integrations and deployment, with an ADR for each decision that has a real alternative. When a contract template for the stack exists in `.trama/templates/layers/`, the skill MUST generate the contract in the app and a CI job in the app that runs it.
 
-**RN-308 — Stack sem template de contrato.** Se não existir template para a stack, a skill DEVE dizer isso, registrar como risco na ADR de arquitetura e marcar o revisor de arquitetura como a única checagem de camadas daquele app.
+**RN-308 — Stack without a contract template.** If there is no template for the stack, the skill MUST say so, record it as a risk in the architecture ADR and mark the architecture reviewer as the only layer check for that app.
 
-**RN-309 — Nada inventado.** Todo requisito da spec DEVE vir do briefing, de uma resposta sua ou de uma suposição marcada como `DEFAULT`. A revisão do portão 1 DEVE listar as suposições.
+**RN-309 — Nothing made up.** Every requirement in the spec MUST come from the briefing, from one of your answers or from an assumption marked `DEFAULT`. The gate 1 review MUST list the assumptions.

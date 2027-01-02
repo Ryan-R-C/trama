@@ -24,7 +24,7 @@ TRANSITIONS: dict[str, str] = {
     "Review": "PR merged (gate 3)",
 }
 
-# The only move back (spec section 2.3): REVIEW → DOING, when the review has
+# The only move back (spec section 2.3): Review → In Progress, when the review has
 # a BLOCKER finding or the pull request got a change request.
 BACKWARD: dict[str, str] = {"Review": "In Progress"}
 

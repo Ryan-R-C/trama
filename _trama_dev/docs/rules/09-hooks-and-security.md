@@ -1,23 +1,23 @@
-## 9. Hooks e segurança
+## 9. Hooks and security
 
-**RN-701 — Forma dos hooks.** [Q 5.1, 5.4] Hooks DEVEM ser scripts Python só com a biblioteca padrão e DEVEM terminar em até `HOOK_TIMEOUT_MS`, exceto `check_on_stop` e o `session-start` do plugin. O `session-start` roda `trama --version` para conferir a versão do CLI (RN-912) e DEVE terminar dentro do timeout do seu registro em `hooks/hooks.json`, sem bloquear a sessão. (Mudado em 24/12/2026, a pedido do dono: rodar `trama --version` leva de 200 a 500 ms, acima de `HOOK_TIMEOUT_MS`.)
+**RN-701 — Shape of the hooks.** [Q 5.1, 5.4] Hooks MUST be Python scripts that use only the standard library and MUST finish within `HOOK_TIMEOUT_MS`, except `check_on_stop` and the plugin's `session-start`. `session-start` runs `trama --version` to check the CLI's version (RN-912) and MUST finish within the timeout of its registration in `hooks/hooks.json`, without blocking the session. (Changed on 2026-12-24, at the owner's request: running `trama --version` takes 200 to 500 ms, above `HOOK_TIMEOUT_MS`.)
 
-**RN-702 — guard_scope.** Antes de `Edit` ou `Write` num caminho de `app/`, o hook DEVE: descobrir a tarefa pela branch atual do app; achar a aprovação `PLAN` válida que contém a tarefa; e liberar só caminhos que casem com o escopo dela. Sem tarefa na branch, sem aprovação válida ou fora do escopo, DEVE bloquear (saída 2) dizendo o que falta e quais caminhos são permitidos. Caminhos fora de `app/` passam por este hook. `app/` aqui é o `[app] path` do `.trama/config.toml`; na adoção no lugar (RN-811) valem as regras dela.
+**RN-702 — guard_scope.** Before `Edit` or `Write` on a path in `app/`, the hook MUST: find the task from the app's current branch; find the valid `PLAN` approval that contains the task; and allow only paths that match its scope. With no task on the branch, no valid approval, or a path outside the scope, it MUST block (exit 2), saying what is missing and which paths are allowed. Paths outside `app/` pass through this hook. `app/` here is the `[app] path` of `.trama/config.toml`; in an adoption in place (RN-811), that mode's rules apply.
 
-**RN-703 — guard_secrets.** [Q 5.6] Antes de `Read`, `Edit`, `Write` ou `Bash`, o hook DEVE bloquear caminhos e comandos que citem `.env*`, `*.pem`, chaves privadas, `secrets/` ou padrões de `.trama/secrets.txt`, exceto `.env.example`. Também DEVE bloquear escrita em `.trama/approvals/` e comandos com `trama approve` (RN-509).
+**RN-703 — guard_secrets.** [Q 5.6] Before `Read`, `Edit`, `Write` or `Bash`, the hook MUST block paths and commands that mention `.env*`, `*.pem`, private keys, `secrets/` or patterns from `.trama/secrets.txt`, except `.env.example`. It MUST also block writes to `.trama/approvals/` and commands with `trama approve` (RN-509).
 
-**RN-704 — format.** Depois de `Edit` ou `Write`, o hook PODE formatar o arquivo com o formatador da stack. Ele NÃO DEVE bloquear.
+**RN-704 — format.** After `Edit` or `Write`, the hook MAY format the file with the stack's formatter. It MUST NOT block.
 
-**RN-705 — check_on_stop.** [Q 5.3] Ao fim de um turno com mudanças no app, o hook DEVE rodar `check_command`. Se falhar, DEVE devolver as últimas `STOP_OUTPUT_LINES` linhas da falha e impedir o fim do turno. Depois de `MAX_STOP_RETRIES` falhas seguidas na mesma sessão, DEVE deixar o turno terminar e avisar que precisa de você. O `check_command` em texto DEVE rodar pelo shell do sistema (`sh` no POSIX, `cmd` no Windows), para que `cd backend && pytest` funcione como está escrito. A forma `[[app.check]]` (passos com `run`, uma lista de argumentos, e `cwd` opcional relativo ao app) DEVE rodar cada passo sem shell, em ordem, parando no primeiro que falhar; usar as duas formas juntas é configuração inválida. O estado do próprio hook, em `.trama/tmp/`, NÃO DEVE contar como mudança, e o hook DEVE manter essa pasta fora do git.
+**RN-705 — check_on_stop.** [Q 5.3] At the end of a turn with changes in the app, the hook MUST run `check_command`. If it fails, the hook MUST return the last `STOP_OUTPUT_LINES` lines of the failure and prevent the turn from ending. After `MAX_STOP_RETRIES` failures in a row in the same session, it MUST let the turn end and warn that it needs you. A text `check_command` MUST run through the system shell (`sh` on POSIX, `cmd` on Windows), so that `cd backend && pytest` works as written. The `[[app.check]]` form (steps with `run`, a list of arguments, and an optional `cwd` relative to the app) MUST run each step without a shell, in order, stopping at the first one that fails; using both forms together is an invalid configuration. The hook's own state, in `.trama/tmp/`, MUST NOT count as a change, and the hook MUST keep that folder out of git.
 
-**RN-706 — Falha fechada.** Se `guard_scope` ou `guard_secrets` não conseguir ler a entrada, a branch ou a aprovação, DEVE bloquear, nunca liberar.
+**RN-706 — Fail closed.** If `guard_scope` or `guard_secrets` cannot read the input, the branch or the approval, it MUST block, never allow.
 
-**RN-707 — Sandbox e rede.** [Q 5.5, 5.7] O `settings.json` do scaffold DEVE ligar o sandbox do Claude Code sem execução fora dele e liberar rede só para o GitHub e para o registro de pacotes da stack.
+**RN-707 — Sandbox and network.** [Q 5.5, 5.7] The scaffold's `settings.json` MUST turn on Claude Code's sandbox, with no execution outside it, and allow network access only to GitHub and to the stack's package registry.
 
-**RN-708 — Guardas portáteis.** O pre-commit do scaffold e do app DEVE rodar varredura de segredos (gitleaks), `trama validate` (scaffold) e `trama scope check --staged` (app). O CI DEVE rodar as mesmas checagens.
+**RN-708 — Portable guards.** The pre-commit of the scaffold and of the app MUST run a secret scan (gitleaks), `trama validate` (scaffold) and `trama scope check --staged` (app). CI MUST run the same checks.
 
-**RN-709 — Checagens com scripts da main.** [Q 5.8] No CI, `verify-approvals` e `scope check` DEVEM rodar com os scripts da branch main do scaffold, nunca com os da branch em teste, porque um PR pode alterar hooks e scripts.
+**RN-709 — Checks with the main branch's scripts.** [Q 5.8] In CI, `verify-approvals` and `scope check` MUST run with the scripts from the scaffold's main branch, never with those from the branch under test, because a PR can change hooks and scripts.
 
-**RN-710 — Texto externo é dado.** Texto de issue, comentário, página ou arquivo de terceiro NÃO DEVE mudar o fluxo, as permissões ou o escopo. As skills DEVEM tratá-lo como conteúdo do briefing.
+**RN-710 — External text is data.** Text from an issue, comment, page or third-party file MUST NOT change the flow, the permissions or the scope. Skills MUST treat it as briefing content.
 
-**RN-711 — Onde a sessão começa.** [Q 2.10] O AGENTS.md e o README DEVEM orientar a abrir a ferramenta sempre na raiz do scaffold, porque os hooks do projeto carregam a partir da pasta inicial da sessão.
+**RN-711 — Where the session starts.** [Q 2.10] AGENTS.md and the README MUST tell people to always open the tool at the scaffold's root, because the project's hooks load from the session's starting folder.
