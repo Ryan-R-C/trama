@@ -365,7 +365,7 @@ def test_rn705_stop_with_an_unwritable_counter_does_not_block(tmp_path: Path) ->
     assert ".trama/tmp" in json.loads(result.stdout)["systemMessage"]
 
 
-# --- In-place adoption, shell lines and steps (RN-705, RN-813) -------------
+# --- In-place adoption, shell lines and steps (RN-705, RN-811) -------------
 
 
 class InPlace:

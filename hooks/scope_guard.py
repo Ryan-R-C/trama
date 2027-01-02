@@ -8,6 +8,13 @@ each task with its `files` permitted.
 Only standard library (hooks run in < 200ms on the Trama project, without
 depending on the installed package).
 
+The app is ``[app] path`` of ``.trama/config.toml`` (default ``app``). With
+``path = "."`` the project adopted Trama in its own repository (RN-811): the
+code is what ``[app] code_paths`` matches (all files when it is empty), the
+branch is the repository's own, and the guard only acts on a task branch
+(``t-NNN-k-...``); on any other branch it lets the edit through, because the
+project's own workflow applies there.
+
 Input: JSON via stdin (tool_name, tool_input, cwd, session_id).
 Output: exit 0 (allow), 2 (block with message in stderr).
 """
@@ -47,6 +54,57 @@ ALWAYS_ALLOWED_PATTERNS = [
     r"\.gitignore",
     r"\.pre-commit-config\.yaml",
 ]
+
+
+class AppConfig:
+    """``[app] path`` and ``[app] code_paths`` from ``.trama/config.toml``."""
+
+    def __init__(self, path: str = "app", code_paths: list[str] | None = None) -> None:
+        self.path = path.strip().strip("/") or "."
+        self.code_paths = code_paths or []
+
+    @property
+    def in_place(self) -> bool:
+        return self.path == "."
+
+
+def load_app_config(root: Path) -> AppConfig:
+    """Read the app settings; raise ``ValueError`` when the config is unreadable.
+
+    A missing config, or a Python without ``tomllib``, keeps the scaffold
+    default ``app``.
+    """
+    config = root / ".trama" / "config.toml"
+    try:
+        text = config.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return AppConfig()
+    try:
+        import tomllib  # Python 3.11+
+    except ImportError:
+        return AppConfig()
+    data = tomllib.loads(text)  # ValueError on bad TOML
+    app = data.get("app", {})
+    if not isinstance(app, dict):
+        raise ValueError("[app] must be a table")
+    path = app.get("path", "app")
+    code_paths = app.get("code_paths", [])
+    if not isinstance(path, str):
+        raise ValueError("[app] path must be a string")
+    if not isinstance(code_paths, list) or not all(
+        isinstance(item, str) for item in code_paths
+    ):
+        raise ValueError("[app] code_paths must be a list of strings")
+    return AppConfig(path, code_paths)
+
+
+def is_code(rel: str, app: AppConfig) -> bool:
+    """Whether ``rel`` (relative to the project root) is app code."""
+    if not app.in_place:
+        return rel.startswith(f"{app.path}/")
+    if not app.code_paths:
+        return True
+    return path_matches_globs(rel, app.code_paths)
 
 
 def is_always_allowed(file_path: str) -> bool:
@@ -221,14 +279,23 @@ def main() -> None:
 
     if is_always_allowed(rel):
         sys.exit(0)
-    if not rel.startswith("app/"):
+    try:
+        app = load_app_config(root)
+    except ValueError as exc:
+        print(f"❌ Scope guard: cannot read .trama/config.toml ({exc}); blocking.", file=sys.stderr)
+        sys.exit(2)
+    if not is_code(rel, app):
         sys.exit(0)
 
-    branch = get_current_branch(root / "app")
+    app_dir = root if app.in_place else root / app.path
+    branch = get_current_branch(app_dir)
     if not branch:
-        print("❌ Scope guard: Could not determine the app's branch (app/ must be its own git repository, on a task branch).", file=sys.stderr)
+        where = "the repository" if app.in_place else f"{app.path}/ must be its own git repository,"
+        print(f"❌ Scope guard: Could not determine the app's branch ({where} on a task branch).", file=sys.stderr)
         sys.exit(2)
     task_id = extract_task_id_from_branch(branch)
+    if not task_id and app.in_place:
+        sys.exit(0)  # RN-811: outside a task branch the project's workflow applies
     if not task_id:
         print(f"❌ Scope guard: Branch '{branch}' does not follow task pattern (t-NNN-N-name).", file=sys.stderr)
         print("   Create the task branch before editing code in app/.", file=sys.stderr)

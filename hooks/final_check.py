@@ -10,6 +10,8 @@ Two modes:
 
 - Scaffold: ``<root>/<[app] path>`` is the top of its own git repository.
   Changes are looked for there, and ``[app] check_command`` runs there.
+  With ``path = "."`` (adoption in place, RN-811) the app is the project's own
+  repository, so this mode applies at the root.
 - Base repository (no app): changes at the root run ``make check`` (owner
   decision, 31/12).
 
