@@ -1,7 +1,10 @@
 # Progresso da execução
 
-Memória do plano (`_trama_dev/docs/roadmap.md`) entre sessões (RN-201): leia antes de uma tarefa e atualize no fim.
-Atualizado em 31/12/2026, a partir da `main` em `4e2efbd` (merge do PR 80); o PR 81 está aberto sobre ela.
+Memória entre sessões (RN-201; fluxo em `_trama_dev/CLAUDE.md`, "Session workflow"): leia no início e atualize ao fim de cada etapa. Atualizado em 31/12/2026, a partir da `main` em `4e2efbd` (merge do PR 80); os PRs 81 e 82, empilhados, estão abertos.
+## Retomar daqui
+- Etapa: fluxo de sessão no `_trama_dev/CLAUDE.md` e este bloco (PR 82, aberto sobre o 81). A T-19 está no PR 81; o `trama hooks test` espera a decisão 15.
+- Ordem de merge: 81, depois 82. Logo após o merge do 81, a base do 82 passa para a `main`.
+- Próximo passo: o dono responde às decisões abaixo. Sem elas, procurar no roadmap outro item que não dependa dele; a T-24 e a T-25 esperam as decisões 6 e 7, e a T-27 espera a Q 9.5.
 ## Estado da `main`
 CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
 ## Fase 0 · Fundação
@@ -45,14 +48,11 @@ Até 24/12, nenhuma tarefa a partir da T-20 tinha sido feita como o roadmap desc
 | T-52 Piloto e versão | Não iniciada | Precisa da tag e de dois devs por uma semana |
 | T-53 Segurança na revisão | Feito | PR 51 |
 ## Pendências e decisões abertas
-- A aprovação de teste `.trama/approvals/plan-doc-2026-12-15.json` foi unida à decisão 2.
 - **T-04:** reaproveitar `800dad9` (pre-commit e `.importlinter`) ou fechar a tarefa com o `Makefile` atual?
 - **RN-904:** o que o `trama-init` faz com `README.md`, `CHANGELOG.md` e `Makefile` da raiz, que a regra não cita?
 - **T-03:** falta o teste manual numa máquina local (push pede confirmação, `.env` negado, `/sandbox` ativo).
 - **RN-509 depende da RN-507** (inexistente): um agente ainda pode apagar `TRAMA_AGENT` ou escrever a aprovação à mão, inclusive pelo Bash (RN-703).
 - **`trama agent` congelado** (dono, 18/12): só as travas da RN-509 até virar tarefa na especificação.
-
-**Pilhas de PRs:** mescle um PR por vez e espere a base do seguinte virar a `main`; "Automatically delete head branches" está desligado.
 ## Próximos passos
 Decisões do dono:
 
@@ -61,7 +61,7 @@ Decisões do dono:
 3. Responder à Q 9.5, stack do piloto de produto novo (proposta: Python com FastAPI e PostgreSQL); bloqueia a T-27.
 4. Alinhar código ou spec: contrato `Approval`, Click ou Typer, e os `FINDING` do PR 53 (spec como pasta, portão 1 no `plan new`, hash da spec no plano, cartões do plano, requisitos das colunas)?
 5. Conferir a T-50 à mão: clonar um scaffold, abrir o `claude` na raiz, confiar na pasta e ver a oferta do plugin.
-6. T-24: acrescentar o tipo de cartão `GUIDED_TEST_FAILURE` (RN-608; falta `Card.kind` e `trama board add --kind`), divergindo código e spec?
+6. T-24: acrescentar `Card.kind` (`TASK | DEBT | GUIDED_TEST_FAILURE`, já na seção 4 da spec, mas não no código) e `trama board add --kind` (RN-608)? Alinha o código à spec.
 7. T-25: quem faz commit e push dos arquivos do scaffold antes do PR no app, e como o link do PR chega ao cartão?
 8. Estender o guarda de segredos a `Grep` e `Glob`, mudando a RN-703 (`hooks/hooks.json`)? Até lá valem as regras `deny` do `.claude/settings.json`.
 9. Arquivo de objetivos: `docs/spec/01-goals.md` (RN-205) ou `01-objectives.md` (skills `interview`, `rules`, `orchestrate` e `docs/commands.md`)?
@@ -71,9 +71,7 @@ Decisões do dono:
 13. Resto da T-31 (`--base` já existe): CI das RN-708/RN-709 (falta checkout da `main` do scaffold e aprovações, T-25), spec no pre-commit (PR 53) e a checagem estrita, que recusa `README.md` e `pyproject.toml` que o hook libera (decisão 10)?
 14. `trama verify-approvals` (RN-507 a e b): lê o último autor, não o criador, libera se o git falha ou não há commit, e ignora `event_id`; a RN-706 só cobre guardas. Mudar a spec?
 15. `trama hooks test` (T-19): o comando precisa gravar uma aprovação de teste numa pasta temporária para checar o guarda de escopo; a RN-509 não abre exceção. Permitir (só em pasta temporária, sem campos de aprovação humana) ou tirar o comando da T-19?
-
-Autônomos, sem o dono: T-24 e T-25, depois das decisões 6 e 7. A T-27 espera a Q 9.5.
 ## Histórico
-Histórico de PRs: `implementation_status.md`. Últimos: 76 (hash da RN-203), 77 (CLI recusa pasta), 78 e 79 (este resumo), 80 (hook de fim segue a RN-705) e 81 (testes dos hooks cobrem os casos da T-19 com payloads; aberto).
+Histórico de PRs: `implementation_status.md`. Últimos: 76 (hash da RN-203), 77 (CLI recusa pasta), 78 e 79 (este resumo), 80 (hook de fim segue a RN-705), 81 (testes dos hooks cobrem os casos da T-19) e 82 (fluxo de sessão no `_trama_dev/CLAUDE.md`; aberto).
 
 Máquina local: `uv`, Python 3.12, `gitleaks` no PATH; no Linux/WSL2, `bubblewrap` e `socat`.
