@@ -162,7 +162,7 @@ Task
 
 Config  (.trama/config.toml)
   [trama]   version, mode = NEW_PRODUCT | ADOPTION, docs_language
-  [app]     path = "app", check_command, code_paths = [glob]
+  [app]     path = "app", check_command | [[app.check]] {run = [str], cwd}, code_paths = [glob]
   [layers]  contract = caminho do contrato no app, order = [str]
   [tools]   enabled = ["claude-code", ...]
   [ci]      mode = WARN | BLOCK, warn_since = data
@@ -268,13 +268,13 @@ Cada item que falha é `BLOCKER`, salvo o 8 quando a vulnerabilidade é baixa ou
 
 **RN-701 — Forma dos hooks.** [Q 5.1, 5.4] Hooks DEVEM ser scripts Python só com a biblioteca padrão e DEVEM terminar em até `HOOK_TIMEOUT_MS`, exceto `check_on_stop` e o `session-start` do plugin. O `session-start` roda `trama --version` para conferir a versão do CLI (RN-912) e DEVE terminar dentro do timeout do seu registro em `hooks/hooks.json`, sem bloquear a sessão. (Mudado em 24/12/2026, a pedido do dono: rodar `trama --version` leva de 200 a 500 ms, acima de `HOOK_TIMEOUT_MS`.)
 
-**RN-702 — guard_scope.** Antes de `Edit` ou `Write` num caminho de `app/`, o hook DEVE: descobrir a tarefa pela branch atual do app; achar a aprovação `PLAN` válida que contém a tarefa; e liberar só caminhos que casem com o escopo dela. Sem tarefa na branch, sem aprovação válida ou fora do escopo, DEVE bloquear (saída 2) dizendo o que falta e quais caminhos são permitidos. Caminhos fora de `app/` passam por este hook.
+**RN-702 — guard_scope.** Antes de `Edit` ou `Write` num caminho de `app/`, o hook DEVE: descobrir a tarefa pela branch atual do app; achar a aprovação `PLAN` válida que contém a tarefa; e liberar só caminhos que casem com o escopo dela. Sem tarefa na branch, sem aprovação válida ou fora do escopo, DEVE bloquear (saída 2) dizendo o que falta e quais caminhos são permitidos. Caminhos fora de `app/` passam por este hook. `app/` aqui é o `[app] path` do `.trama/config.toml`; na adoção no lugar (RN-811) valem as regras dela.
 
 **RN-703 — guard_secrets.** [Q 5.6] Antes de `Read`, `Edit`, `Write` ou `Bash`, o hook DEVE bloquear caminhos e comandos que citem `.env*`, `*.pem`, chaves privadas, `secrets/` ou padrões de `.trama/secrets.txt`, exceto `.env.example`. Também DEVE bloquear escrita em `.trama/approvals/` e comandos com `trama approve` (RN-509).
 
 **RN-704 — format.** Depois de `Edit` ou `Write`, o hook PODE formatar o arquivo com o formatador da stack. Ele NÃO DEVE bloquear.
 
-**RN-705 — check_on_stop.** [Q 5.3] Ao fim de um turno com mudanças no app, o hook DEVE rodar `check_command`. Se falhar, DEVE devolver as últimas `STOP_OUTPUT_LINES` linhas da falha e impedir o fim do turno. Depois de `MAX_STOP_RETRIES` falhas seguidas na mesma sessão, DEVE deixar o turno terminar e avisar que precisa de você.
+**RN-705 — check_on_stop.** [Q 5.3] Ao fim de um turno com mudanças no app, o hook DEVE rodar `check_command`. Se falhar, DEVE devolver as últimas `STOP_OUTPUT_LINES` linhas da falha e impedir o fim do turno. Depois de `MAX_STOP_RETRIES` falhas seguidas na mesma sessão, DEVE deixar o turno terminar e avisar que precisa de você. O `check_command` em texto DEVE rodar pelo shell do sistema (`sh` no POSIX, `cmd` no Windows), para que `cd backend && pytest` funcione como está escrito. A forma `[[app.check]]` (passos com `run`, uma lista de argumentos, e `cwd` opcional relativo ao app) DEVE rodar cada passo sem shell, em ordem, parando no primeiro que falhar; usar as duas formas juntas é configuração inválida. O estado do próprio hook, em `.trama/tmp/`, NÃO DEVE contar como mudança, e o hook DEVE manter essa pasta fora do git.
 
 **RN-706 — Falha fechada.** Se `guard_scope` ou `guard_secrets` não conseguir ler a entrada, a branch ou a aprovação, DEVE bloquear, nunca liberar.
 
@@ -309,6 +309,8 @@ Cada item que falha é `BLOCKER`, salvo o 8 quando a vulnerabilidade é baixa ou
 **RN-809 — Testes de caracterização.** [Q 7.7] Antes da primeira tarefa que mexer num módulo sem teste, o agente DEVE escrever testes que travem o comportamento atual daquele módulo.
 
 **RN-810 — Aviso vira bloqueio.** [Q 7.6] O job de CI da Trama no app passa de `WARN` para `BLOCK` quando `trama ci promote` for rodado depois de `CI_WARN_DAYS` dias sem falso positivo registrado.
+
+**RN-811 — Adoção no lugar.** Um projeto PODE adotar a Trama no próprio repositório, sem scaffold, com `[app] path = "."`. Nesse modo o app é o repositório: o código é o que casar com `[app] code_paths` (todos os arquivos, se a lista estiver vazia), a branch é a do próprio repositório e `check_command` roda na raiz. O guard_scope (RN-702) DEVE agir só numa branch de tarefa (`t-NNN-k-...`) e só sobre o código; em outra branch vale o fluxo do próprio projeto e o hook deixa passar. Uma pasta chamada `app/` nesse modo é só uma pasta do projeto.
 
 ## 11. Portabilidade, distribuição e servidor
 
