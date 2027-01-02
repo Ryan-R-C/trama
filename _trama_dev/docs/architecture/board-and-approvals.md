@@ -21,7 +21,7 @@ stateDiagram-v2
     InProgress: In Progress
 ```
 
-The board labels in the code (`Ideas`, `Spec`, `Plan`, `Approved`, `In Progress`, `Review`, `Done`) are the English labels of the values in section 2.3 of the rules (`IDEAS` … `DOING` … `DONE`).
+The board labels in the code (`Ideas`, `Spec`, `Plan`, `Approved`, `In Progress`, `Review`, `Done`) are the column names in section 2.3 of the rules.
 
 ## Recording and checking an approval
 

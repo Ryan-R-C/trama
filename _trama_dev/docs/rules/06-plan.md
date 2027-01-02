@@ -1,17 +1,17 @@
-## 6. Plano
+## 6. Plan
 
-**RN-401 — Pré-condição.** `trama-plan` NÃO DEVE criar plano sem aprovação `SPEC` válida.
+**RN-401 — Precondition.** `trama-plan` MUST NOT create a plan without a valid `SPEC` approval.
 
-**RN-402 — Tamanho da tarefa.** [Q 3.5] Cada tarefa DEVE tocar uma camada e até `MAX_FILES_PER_TASK` arquivos, testes incluídos.
+**RN-402 — Task size.** [Q 3.5] Each task MUST touch one layer and up to `MAX_FILES_PER_TASK` files, tests included.
 
-**RN-403 — RN e testes por tarefa.** Cada tarefa DEVE citar as RN do projeto que implementa e nomear um teste para cada uma.
+**RN-403 — RNs and tests per task.** Each task MUST cite the project RNs that it implements and name one test for each of them.
 
-**RN-404 — Ordem.** [Q 3.6] As tarefas DEVEM vir ordenadas por prioridade e, dentro da mesma prioridade, por dependência entre camadas.
+**RN-404 — Order.** [Q 3.6] Tasks MUST be ordered by priority and, within the same priority, by the dependency between layers.
 
-**RN-405 — Desafio de prioridade.** Para cada objetivo `HIGH`, o plano DEVE trazer uma linha que justifique a prioridade. Se o objetivo parecer secundário, a skill DEVE dizer por quê e perguntar antes de seguir (ou, sem humano, registrar como `DEFAULT`).
+**RN-405 — Priority challenge.** For each `HIGH` goal, the plan MUST include a line that justifies the priority. If the goal looks secondary, the skill MUST say why and ask before going on (or, with no human, record it as `DEFAULT`).
 
-**RN-406 — Escopo da tarefa.** O campo `files` DEVE listar exatamente os caminhos que a tarefa pode editar no app, relativos a `app/`. Ele é o escopo que os hooks e as guardas aplicam (RN-702, RN-708).
+**RN-406 — Task scope.** The `files` field MUST list exactly the paths that the task may edit in the app, relative to `app/`. It is the scope that the hooks and the guards enforce (RN-702, RN-708).
 
-**RN-407 — Plano válido.** O plano DEVE passar em `trama validate` antes de pedir aprovação.
+**RN-407 — Valid plan.** The plan MUST pass `trama validate` before its approval is requested.
 
-**RN-408 — Cartões.** Ao criar um plano, o CLI DEVE criar um cartão por tarefa na coluna `PLAN`.
+**RN-408 — Cards.** When a plan is created, the CLI MUST create one card per task in the `Plan` column.

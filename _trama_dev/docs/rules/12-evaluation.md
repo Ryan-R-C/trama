@@ -1,11 +1,11 @@
-## 12. Avaliação
+## 12. Evaluation
 
-**RN-1001 — Testes ocultos.** Cada tarefa de avaliação DEVE ter testes que o agente não vê, rodados depois da implementação.
+**RN-1001 — Hidden tests.** Each evaluation task MUST have tests that the agent does not see, run after the implementation.
 
-**RN-1002 — Benchmark.** [Q 9.1, 9.2, 9.3] O benchmark DEVE comparar a Trama com o mesmo briefing no Claude Code sem as skills, com um modelo leve e um forte, em três domínios, com `BENCHMARK_RUNS` execuções por combinação.
+**RN-1002 — Benchmark.** [Q 9.1, 9.2, 9.3] The benchmark MUST compare Trama with the same briefing in Claude Code without the skills, with a light model and a strong one, in three domains, with `BENCHMARK_RUNS` runs per combination.
 
-**RN-1003 — Métricas.** Cada execução DEVE registrar: testes ocultos aprovados (%), violações de contrato de camadas, achados de segurança, intervenções humanas, tokens, custo em dólar e minutos.
+**RN-1003 — Metrics.** Each run MUST record: hidden tests passed (%), layer contract violations, security findings, human interventions, tokens, cost in dollars, and minutes.
 
-**RN-1004 — Meta do piloto.** [Q 9.4] No piloto de produto novo, pelo menos `PILOT_GREEN_TARGET` das tarefas DEVEM chegar verdes sem intervenção depois da aprovação do plano.
+**RN-1004 — Pilot target.** [Q 9.4] In the new-product pilot, at least `PILOT_GREEN_TARGET` of the tasks MUST turn green without intervention after the plan's approval.
 
-**RN-1005 — Resultado ruim também sai.** Execuções em que a Trama foi pior que a linha de base DEVEM aparecer no relatório publicado.
+**RN-1005 — Bad results are published too.** Runs in which Trama did worse than the baseline MUST appear in the published report.

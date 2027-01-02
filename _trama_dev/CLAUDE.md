@@ -12,7 +12,7 @@
 
 Sources of truth:
 
-- **Specification:** `_trama_dev/docs/rules/` (Portuguese), one file per area; the index is `_trama_dev/docs/rules/README.md`. Rules have stable IDs `RN-xxx`; implement exactly what is there. Enum and field names in the spec are the names in code.
+- **Specification:** `_trama_dev/docs/rules/` (English), one file per area; the index is `_trama_dev/docs/rules/README.md`. Rules have stable IDs `RN-xxx`; implement exactly what is there. Enum and field names in the spec are the names in code.
 - **Product decisions:** https://claude.ai/artifact/FDHULDGFc7ghjAdbyLFSfy (tabs "Visão geral" and "Questões detalhadas"; answers marked "Padrão — revisar" may change).
 - **Roadmap:** `_trama_dev/docs/roadmap.md`, tasks T-01 to T-52 with files, prompt and definition of done. Where the roadmap and the specification disagree, the specification wins.
 - **Plugin plan:** `_trama_dev/docs/plano-plugin.md`, the plan for shipping Trama as a Claude Code plugin with an entry skill (owner's decision of 18/12/2026, RN-909 to RN-912).
@@ -127,7 +127,7 @@ Always start Claude Code at the repository root: project hooks load from the ses
 
 ## Conventions
 
-- **English identifiers.** Enums and fields use exactly the names in the specification: `SPEC`, `PLAN`, `PR`; `LOCAL`, `GITHUB_LABEL`, `RUNNER`; `IDEAS` … `DONE`; `HIGH`, `MEDIUM`, `LOW`; `BLOCKER`, `FIX`, `SUGGESTION`; `NEW_PRODUCT`, `ADOPTION`; `WARN`, `BLOCK`.
+- **English identifiers.** Enums and fields use exactly the names in the specification: `SPEC`, `PLAN`, `PR`; `LOCAL`, `GITHUB_LABEL`, `RUNNER`; board columns `Ideas` … `In Progress` … `Done` (the labels in `board.py`); `HIGH`, `MEDIUM`, `LOW`; `BLOCKER`, `FIX`, `SUGGESTION`; `NEW_PRODUCT`, `ADOPTION`; `WARN`, `BLOCK`.
 - **Tests name the rule.** `test_rn505_approval_invalid_after_document_change`. Every RN that the code implements has at least one test that cites it.
 - **Skills.** Folder name equals `name`, with the `trama-` prefix. The description starts with the main use case. The body is numbered steps with inputs, outputs and what to do when information is missing. Long material (examples, checklists) goes in sibling files. Skills that write to the scaffold end by running `trama validate`.
 - **Generated file names are fixed and English** (RN-205); their content follows `DOCS_LANGUAGE`.

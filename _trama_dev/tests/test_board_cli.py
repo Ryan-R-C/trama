@@ -55,7 +55,7 @@ def test_rn603_skip_is_refused_naming_the_requirement(tmp_path, card):
 
 
 def test_rn603_review_goes_back_to_in_progress(tmp_path, card):
-    """Section 2.3: REVIEW → DOING after a BLOCKER finding or a change request."""
+    """Section 2.3: Review → In Progress after a BLOCKER finding or a change request."""
     move_to(tmp_path, card, "Review")
     result = board(tmp_path, "move", card, "In Progress")
     assert result.exit_code == 0, result.output

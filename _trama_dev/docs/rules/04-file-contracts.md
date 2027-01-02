@@ -1,30 +1,30 @@
-## 4. Contratos de arquivo
+## 4. File contracts
 
-**RN-201 — Arquivos são a memória do fluxo.** Skills, hooks, CLI e runner NÃO DEVEM depender do histórico de uma conversa. Tudo o que uma etapa passa para outra DEVE estar num arquivo do scaffold.
+**RN-201 — Files are the flow's memory.** Skills, hooks, CLI and runner MUST NOT depend on a conversation's history. Everything that one stage passes to another MUST be in a file in the scaffold.
 
-**RN-202 — Validação.** Todo arquivo de contrato DEVE passar em `trama validate`. O pre-commit do scaffold DEVE rodar essa validação.
+**RN-202 — Validation.** Every contract file MUST pass `trama validate`. The scaffold's pre-commit MUST run that validation.
 
-**RN-203 — Normalização para hash.** O hash é SHA-256 do conteúdo em UTF-8, com fim de linha LF, sem espaços no fim das linhas e com exatamente uma quebra de linha no fim do arquivo. Para `SPEC`, o hash é do conjunto dos arquivos de `docs/spec/` em ordem alfabética, cada um precedido do seu caminho.
+**RN-203 — Normalization for the hash.** The hash is the SHA-256 of the content in UTF-8, with LF line endings, no trailing spaces on lines and exactly one newline at the end of the file. For `SPEC`, the hash is of the set of files in `docs/spec/` in alphabetical order, each one preceded by its path.
 
-**RN-204 — IDs.** Plano: `NNN`, três dígitos, sequencial no scaffold. Tarefa: `T-NNN-k`. RN do projeto: `RN-NNN`, sequencial no scaffold. ADR: `NNNN`. Branch da tarefa no app: `t-NNN-k-<slug>`.
+**RN-204 — IDs.** Plan: `NNN`, three digits, sequential in the scaffold. Task: `T-NNN-k`. Project RN: `RN-NNN`, sequential in the scaffold. ADR: `NNNN`. The task's branch in the app: `t-NNN-k-<slug>`.
 
-**RN-205 — Nomes fixos de arquivo.** Os nomes dos arquivos gerados são fixos e em inglês, para o código achá-los; o conteúdo segue `DOCS_LANGUAGE`. Spec: `docs/spec/00-briefing.md`, `01-goals.md`, `02-rules.md`, `03-out-of-scope.md` e, na adoção, `00-current-state.md`. Revisões: `docs/reviews/<T-NNN-k>.md`. Testes guiados: `docs/guided-tests/<T-NNN-k>.md`. Memória: `docs/memory.md`.
+**RN-205 — Fixed file names.** The names of generated files are fixed and in English, so the code can find them; the content follows `DOCS_LANGUAGE`. Spec: `docs/spec/00-briefing.md`, `01-goals.md`, `02-rules.md`, `03-out-of-scope.md` and, in an adoption, `00-current-state.md`. Reviews: `docs/reviews/<T-NNN-k>.md`. Guided tests: `docs/guided-tests/<T-NNN-k>.md`. Memory: `docs/memory.md`.
 
-**RN-206 — Documentação da própria Trama.** No repositório base, as regras, o roadmap e as instruções de desenvolvimento da Trama ficam em `_trama_dev/`, porque `docs/`, `AGENTS.md` e `CLAUDE.md` da raiz são copiados para todo scaffold e falam com quem usa a Trama.
+**RN-206 — Trama's own documentation.** In the base repository, Trama's rules, roadmap and development instructions live in `_trama_dev/`, because the root's `docs/`, `AGENTS.md` and `CLAUDE.md` are copied to every scaffold and speak to people who use Trama.
 
-Contratos mínimos (os modelos pydantic em `tools/trama/` são a fonte da verdade; os JSON Schemas são gerados deles):
+Minimum contracts (the pydantic models in `tools/trama/` are the source of truth; the JSON Schemas are generated from them):
 
 ```text
-Approval  (.trama/approvals/<kind>-<id>-<aaaammddThhmmss>.json)
+Approval  (.trama/approvals/<kind>-<id>-<yyyymmddThhmmss>.json)
   version: 1
   kind: SPEC | PLAN | PR
-  document: str            # caminho relativo ao scaffold, ou "app#<número do PR>"
+  document: str            # path relative to the scaffold, or "app#<PR number>"
   sha256: str
-  approved_by: str         # "Nome <email>" do git config, ou login do GitHub
-  approved_at: datetime    # com fuso
+  approved_by: str         # "Name <email>" from git config, or the GitHub login
+  approved_at: datetime    # with time zone
   source: LOCAL | GITHUB_LABEL | RUNNER
-  event_id: str | null     # id do evento de rótulo, obrigatório quando source = GITHUB_LABEL
-  scope: {task_id: [glob]} | null   # só em PLAN (RN-510)
+  event_id: str | null     # id of the label event, required when source = GITHUB_LABEL
+  scope: {task_id: [glob]} | null   # only in PLAN (RN-510)
   notes: str | null
 
 Board  (.trama/board.json)
@@ -33,15 +33,15 @@ Board  (.trama/board.json)
 Card
   id: str                  # T-NNN-k
   title: str
-  column: IDEAS | SPEC | PLAN | APPROVED | DOING | REVIEW | DONE
+  column: Ideas | Spec | Plan | Approved | In Progress | Review | Done
   plan: str | null
-  rules: [str]             # RN do projeto
+  rules: [str]             # project RNs
   branch: str | null
   pr: str | null
   kind: TASK | DEBT | GUIDED_TEST_FAILURE
   updated_at: datetime
 
-Plan  (docs/plans/NNN-slug.md, frontmatter YAML + corpo de até uma página)
+Plan  (docs/plans/NNN-slug.md, YAML frontmatter + a body of up to one page)
   id: str
   title: str
   spec_sha256: str
@@ -51,17 +51,17 @@ Plan  (docs/plans/NNN-slug.md, frontmatter YAML + corpo de até uma página)
 Task
   id: str                  # T-NNN-k
   title: str
-  layer: str               # camada do contrato do app
+  layer: str               # a layer of the app's contract
   priority: HIGH | MEDIUM | LOW
-  files: [glob]            # relativos a app/
+  files: [glob]            # relative to app/
   acceptance: [str]
-  tests: [str]             # um nome de teste por RN citada
+  tests: [str]             # one test name per cited RN
 
 Config  (.trama/config.toml)
   [trama]   version, mode = NEW_PRODUCT | ADOPTION, docs_language
   [app]     path = "app", check_command | [[app.check]] {run = [str], cwd}, code_paths = [glob]
-  [layers]  contract = caminho do contrato no app, order = [str]
+  [layers]  contract = path of the contract in the app, order = [str]
   [tools]   enabled = ["claude-code", ...]
-  [ci]      mode = WARN | BLOCK, warn_since = data
-  [params]  valores da seção 13 que o projeto mudou
+  [ci]      mode = WARN | BLOCK, warn_since = date
+  [params]  values from section 13 that the project changed
 ```
