@@ -23,6 +23,17 @@ Read `_trama_dev/docs/progresso.md` before any task: it holds the real state of 
 
 The architecture table below is the target. Today the package is flat (`tools/trama/src/trama/cli.py`, `board.py`, `approvals.py`, ...) and the skills are Python packages under `tools/trama/src/trama/skills/`, not `.agents/skills/`. The plugin work (T-46, `_trama_dev/docs/plano-plugin.md`) moves them to `skills/` at the repository root; check `progresso.md` for where they are when you start. Do not restructure toward the target outside a roadmap task that says so.
 
+## Session workflow
+
+How the owner wants every session in this repository to run (31/12/2026).
+
+- **Language.** Talk to the owner in Portuguese. Code, identifiers, commits and PRs are in English; generated docs follow `docs_language`.
+- **Memory.** `_trama_dev/docs/progresso.md` is the memory between sessions (RN-201). Read it at the start of every session, before anything else. Update it at the end of each step: its "Retomar daqui" block says the current step, the next step and the open PRs with their merge order, and its lists hold the owner's decisions, taken and pending. Commit it in the step's PR: a cloud session loses whatever is not in the repository. Do not keep a second memory file.
+- **Orchestrate, do not implement.** The main session plans, delegates and reviews. Each task goes to subagents (planner, implementer, reviewer; at most two at a time), each in its own git worktree and branch: `git worktree add -b <branch> <scratch>/wt/<name> <base>`. One task per worktree and per branch. The main session reads the reports, checks the diff and `make check`, and opens the PR.
+- **Stacked PRs.** The first PR of a stack starts from `main`, and each next one from the previous open PR's branch. Every description gives the stack position and the merge order. Never merge: merging is the owner's. Present a PR only with CI green and no conflict. "Automatically delete head branches" is off, so once a PR merges, move the next PR's base to `main` right away (`gh api -X PATCH repos/Ryan-R-C/trama/pulls/<n> -f base=main`) and check CI and conflicts again; a PR merged into an old base needs a rescue PR to reach `main`.
+- **Owner decisions are written down, never taken.** List each one in `progresso.md` with the options; do the work that needs no decision.
+- **Compact after each step.** When a step ends (PR open, `progresso.md` updated and pushed), compact the session (`/compact`) with a summary focused on the next step. The next step starts from `progresso.md`, not from the chat.
+
 ## Golden rules
 
 1. **The agent never approves** (RN-509). Never create, edit or delete anything in `.trama/approvals/`, and never call `trama approve` from a tool. Approval only happens through the human's own terminal running `trama approve` (RN-503), or the label workflow. `/trama-agent:approve` only shows the command and the gate's status.
@@ -162,7 +173,7 @@ On 18/12/2026 the owner decided that Trama ships as a Claude Code plugin with on
 - Put Trama's own docs in the root `docs/`, `AGENTS.md` or `CLAUDE.md` (RN-206).
 - Reuse any text or file from Urdume.
 - Mark a roadmap task done, or give it a label, because a stub, a skeleton or a branch exists. Done means merged with CI green.
-- Start a task whose dependencies in the roadmap are not merged, unless the owner accepts opening it on top of the previous one's branch; then say so in the PR and move its base to `main` once the previous one merges. Never stack two tasks on one branch.
+- Stack two tasks on one branch. Stacked PRs are the norm (see "Session workflow"), each task on its own branch.
 - Write a skill that only prints a template and call it implemented: a skill is done when its tests cover the behavior its RN describes.
 - Commit while `make check` fails (there is no pre-commit config yet; it comes with T-04).
 
