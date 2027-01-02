@@ -18,7 +18,7 @@ CI verde, versão 0.1.11 (0.1.12 ou mais na pilha aberta). A `main` exige PR e o
 ## Fase 1 · Núcleo
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
-| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, `segredos.txt`, sem `core/`. Detalhe em `implementation_status.md`. Casos da T-19 cobertos; `trama hooks test` espera a decisão 15 |
+| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, sem `core/`. Detalhe em `implementation_status.md`. Casos da T-19 cobertos; `trama hooks test` espera a decisão 15 |
 ## Fase 2 em diante
 Até 24/12, nenhuma tarefa a partir da T-20 tinha sido feita como o roadmap descreve; "Não conferida" quer dizer que ninguém conferiu o critério "Pronto quando", mesmo que partes existam.
 | Tarefa | Estado | Observação (rótulos de PR que não batem com o roadmap: `implementation_status.md`) |

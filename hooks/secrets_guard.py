@@ -67,18 +67,26 @@ BLOCKED_BASH_TOKENS = [
 APPROVE_PATTERN = r"\btrama\s+approve\b"
 
 
+LEGACY_PATTERNS_FILE = "segredos.txt"  # scaffolds made before 0.1.16
+
+
 def load_extra_patterns(cwd: str) -> list[str]:
-    """Load extra regexes from ``.trama/secrets.txt`` (ignoring empty/comments)."""
-    path = Path(cwd) / ".trama" / "secrets.txt"
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
+    """Extra regexes from ``.trama/secrets.txt`` (RN-703), ignoring empty/comments.
+
+    A scaffold made from the template before 0.1.16 has ``.trama/segredos.txt``
+    instead; its patterns are read too, so renaming the file loses nothing.
+    """
     patterns = []
-    for line in lines:
-        stripped = line.strip()
-        if stripped and not stripped.startswith("#"):
-            patterns.append(stripped)
+    for name in ("secrets.txt", LEGACY_PATTERNS_FILE):
+        path = Path(cwd) / ".trama" / name
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#"):
+                patterns.append(stripped)
     return patterns
 
 
