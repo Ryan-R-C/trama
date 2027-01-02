@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The template versions `.trama/secrets.txt`, the file that RN-703 and the secrets guard name; it shipped as `.trama/segredos.txt`, which no code read, so the extra patterns in it never applied. The guard also reads a leftover `.trama/segredos.txt`, so a scaffold made before this version loses nothing. Plugin and package version 0.1.16.
 - The Stop hook (`hooks/final_check.py`) runs a text `[app] check_command` through the system shell (`sh`, or `cmd` on Windows), so `cd backend && uv run pytest` and `ruff check . && pytest` work as typed (RN-705). The six repositories that adopted Trama all use `&&`, and two also `cd`; without a shell every one of their turns with changes would fail. The new `[[app.check]]` form lists steps (`run`, an argument list, and an optional `cwd` relative to the app) that run without a shell, in order, stopping at the first failure; a config with both forms is invalid. The failure counter in `.trama/tmp/` no longer counts as a change, and the hook writes `.trama/tmp/.gitignore` so the folder stays out of git: before, a clean turn created the folder and the next turn ran the check. Plugin and package version 0.1.12.
 
 - CLI arguments that name a file (`validate`, `plan new --spec`, `approve`, `board --path`, `--plan`, `--board`) refuse a folder with a usage error (exit 2) instead of a traceback (`IsADirectoryError`). A test checks that every file path parameter refuses folders.
