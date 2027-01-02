@@ -67,7 +67,7 @@ Decisões do dono:
 9. Arquivo de objetivos: `docs/spec/01-goals.md` (RN-205) ou `01-objectives.md` (skills `interview`, `rules`, `orchestrate` e `docs/commands.md`)?
 10. Apertar `hooks/scope_guard.py` (aceita `*/<glob>`, contra a RN-406; libera todas as tarefas quando a aprovação não tem a da branch, contra a RN-510), mudando o que o agente edita? O hook também aceita `TRAMA_TEST_BRANCH` fora dos testes, e a variável troca a branch real: tirar?
 11. Forma dos caminhos no plano: relativos a `app/` (RN-406) ou `app/...`? O `trama scope check` aceita as duas (libera dois caminhos em app com pasta `app/`), e `*` atravessa `/`.
-12. O que o `trama doctor` (T-31) deve conferir?
+12. O que o `trama doctor` (T-31) deve conferir? Primeira lista na RN-813 (PR `feat/doctor`), marcada DEFAULT.
 13. Resto da T-31 (`--base` já existe): CI das RN-708/RN-709 (falta checkout da `main` do scaffold e aprovações, T-25), spec no pre-commit (PR 53) e a checagem estrita, que recusa `README.md` e `pyproject.toml` que o hook libera (decisão 10)?
 14. `trama verify-approvals` (RN-507 a e b): lê o último autor, não o criador, libera se o git falha ou não há commit, e ignora `event_id`; a RN-706 só cobre guardas. Mudar a spec?
 15. `trama hooks test` (T-19): o comando precisa gravar uma aprovação de teste numa pasta temporária para checar o guarda de escopo; a RN-509 não abre exceção. Permitir (só em pasta temporária, sem campos de aprovação humana) ou tirar o comando da T-19?
