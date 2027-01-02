@@ -1,7 +1,7 @@
 """T-15: secrets guard hook + pre-commit template with gitleaks.
 
 Roadmap criteria: reading ``.env``, ``*.pem`` or SSH keys blocked;
-gitleaks blocks commits; extra patterns in ``.trama/segredos.txt``;
+gitleaks blocks commits; extra patterns in ``.trama/secrets.txt``;
 ``.env.example`` allowed; Edit/Write in ``.trama/approvals/`` and Bash with
 ``trama approve`` blocked.
 """
@@ -124,6 +124,24 @@ def test_hook_honors_extra_patterns_from_secrets_txt(tmp_path: Path) -> None:
     )
     assert result.returncode == 2
     assert "internal-token" in result.stderr or "secrets" in result.stderr.lower()
+
+
+def test_rn703_hook_still_reads_the_legacy_segredos_txt(tmp_path: Path) -> None:
+    (tmp_path / ".trama").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".trama" / "segredos.txt").write_text(
+        "internal-token\\.txt$\n", encoding="utf-8"
+    )
+    result = _run_hook(
+        _read_payload(str(tmp_path / "internal-token.txt"), cwd=str(tmp_path)),
+        cwd=tmp_path,
+    )
+    assert result.returncode == 2
+
+
+def test_rn703_template_versions_secrets_txt() -> None:
+    root = Path(__file__).resolve().parents[2]
+    assert (root / ".trama" / "secrets.txt").is_file()
+    assert not (root / ".trama" / "segredos.txt").exists()
 
 
 def test_precommit_template_exists_and_calls_gitleaks() -> None:

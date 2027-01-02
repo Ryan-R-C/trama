@@ -135,6 +135,118 @@ def plan_new(spec_path, title, plans_dir):
     click.echo(f"   {len(plan.tasks)} tasks, RN: {', '.join(plan.rn)}")
 
 
+# --- T-31: trama doctor ---------------------------------------------------
+
+
+@main.command("doctor")
+@click.option(
+    "--root",
+    "root_path",
+    default=".",
+    type=click.Path(exists=True, file_okay=False),
+    help="Project root",
+)
+def doctor_cmd(root_path):
+    """Check what this project needs for Trama to work; exit 1 on a failure."""
+    from trama.doctor import run_doctor
+
+    marks = {"ok": "✅", "warn": "⚠️ ", "fail": "❌"}
+    findings = run_doctor(Path(root_path))
+    for finding in findings:
+        click.echo(f"{marks[finding.level]} {finding.topic}: {finding.message}")
+    if any(f.level == "fail" for f in findings):
+        sys.exit(1)
+
+
+# --- RN-812: rules index of an adoption in place --------------------------
+
+
+@main.group("spec")
+def spec_cmd():
+    """Rules index of an adoption in place (docs/spec/02-rules.md, RN-812)."""
+
+
+_INDEX_OPTIONS = [
+    click.option(
+        "--root",
+        "root_path",
+        default=".",
+        type=click.Path(exists=True, file_okay=False),
+        help="Repository root",
+    ),
+    click.option(
+        "--index",
+        "index",
+        default="docs/spec/02-rules.md",
+        help="Index file, relative to the root",
+    ),
+]
+
+
+def _index_options(func):
+    for option in reversed(_INDEX_OPTIONS):
+        func = option(func)
+    return func
+
+
+def _print_results(results) -> None:
+    for result in results:
+        if result.problem:
+            click.echo(f"❌ {result.row.source}: {result.problem}")
+        elif result.stale:
+            click.echo(
+                f"⚠️  {result.row.source}: changed (index {result.row.recorded[:12]}…, now {result.current[:12]}…)"
+            )
+        else:
+            click.echo(f"✅ {result.row.source}")
+
+
+@spec_cmd.command("check")
+@_index_options
+def spec_check(root_path, index):
+    """Fail when a rule source changed and the index still has its old hash."""
+    from trama.spec_index import SpecIndexError, check_index
+
+    try:
+        results = check_index(Path(root_path), index)
+    except SpecIndexError as exc:
+        click.echo(f"❌ {exc}", err=True)
+        sys.exit(1)
+    _print_results(results)
+    if any(r.problem or r.stale for r in results):
+        click.echo(
+            f"The index no longer matches its sources. Run `trama spec sync --index {index}` "
+            "in a commit of its own; the owner approves the spec again after it.",
+            err=True,
+        )
+        sys.exit(1)
+
+
+@spec_cmd.command("sync")
+@_index_options
+def spec_sync(root_path, index):
+    """Write the current hash of every source into the index."""
+    from trama.spec_index import SpecIndexError, sync_index
+
+    try:
+        results = sync_index(Path(root_path), index)
+    except SpecIndexError as exc:
+        click.echo(f"❌ {exc}", err=True)
+        sys.exit(1)
+    _print_results(results)
+    if any(r.problem for r in results):
+        click.echo("Nothing was written: fix the sources above first.", err=True)
+        sys.exit(1)
+    changed = sum(1 for r in results if r.stale)
+    if changed:
+        click.echo(
+            f"Updated {changed} hash(es) in {index}. The spec approval stops counting "
+            f"until the owner runs `trama approve spec {index}`."
+        )
+    else:
+        click.echo(f"{index} already matches its sources.")
+
+
 # --- T-12: approvals ------------------------------------------------------
 
 
