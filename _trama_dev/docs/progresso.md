@@ -2,11 +2,11 @@
 
 Memória entre sessões (RN-201; fluxo em `_trama_dev/CLAUDE.md`, "Session workflow"): leia no início e atualize ao fim de cada etapa. Atualizado em 31/12/2026, a partir da `main` em `4e2efbd` (merge do PR 80); os PRs 81 e 82, empilhados, estão abertos.
 ## Retomar daqui
-- Etapa: fluxo de sessão no `_trama_dev/CLAUDE.md` e este bloco (PR 82, aberto sobre o 81). A T-19 está no PR 81; o `trama hooks test` espera a decisão 15.
-- Ordem de merge: 81, depois 82. Logo após o merge do 81, a base do 82 passa para a `main`.
+- Etapa: correções vindas da análise dos seis projetos que adotaram a Trama no próprio repositório (plano no doc "Plano de melhorias do Trama", 02/01). Pilha: 83, depois os PRs `fix/check-shell-and-tmp`, `feat/in-place-adoption`, `feat/spec-index`, `feat/doctor`, `fix/secrets-file`.
+- Ordem de merge: 83 e depois cada PR da pilha acima, na ordem; logo após cada merge, a base do seguinte passa para a `main`. A primeira tag só depois da pilha (decisão 1).
 - Próximo passo: o dono responde às decisões abaixo. Sem elas, procurar no roadmap outro item que não dependa dele; a T-24 e a T-25 esperam as decisões 6 e 7, e a T-27 espera a Q 9.5.
 ## Estado da `main`
-CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
+CI verde, versão 0.1.11 (0.1.12 ou mais na pilha aberta). A `main` exige PR e o check `check` (`make check`). Nenhuma tag de release existe ainda.
 ## Fase 0 · Fundação
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ CI verde, versão 0.1.11. A `main` exige PR e o check `check` (`make check`). Ne
 ## Fase 1 · Núcleo
 | Tarefa | Estado | Observação |
 | --- | --- | --- |
-| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, `segredos.txt`, sem `core/`. Detalhe em `implementation_status.md`. Casos da T-19 cobertos; `trama hooks test` espera a decisão 15 |
+| T-06 a T-19 | Parcial | PRs 4 e 5; abertas: contrato `Approval`, aprovação de teste, Click/Typer, sem `core/`. Detalhe em `implementation_status.md`. Casos da T-19 cobertos; `trama hooks test` espera a decisão 15 |
 ## Fase 2 em diante
 Até 24/12, nenhuma tarefa a partir da T-20 tinha sido feita como o roadmap descreve; "Não conferida" quer dizer que ninguém conferiu o critério "Pronto quando", mesmo que partes existam.
 | Tarefa | Estado | Observação (rótulos de PR que não batem com o roadmap: `implementation_status.md`) |
@@ -67,7 +67,7 @@ Decisões do dono:
 9. Arquivo de objetivos: `docs/spec/01-goals.md` (RN-205) ou `01-objectives.md` (skills `interview`, `rules`, `orchestrate` e `docs/commands.md`)?
 10. Apertar `hooks/scope_guard.py` (aceita `*/<glob>`, contra a RN-406; libera todas as tarefas quando a aprovação não tem a da branch, contra a RN-510), mudando o que o agente edita? O hook também aceita `TRAMA_TEST_BRANCH` fora dos testes, e a variável troca a branch real: tirar?
 11. Forma dos caminhos no plano: relativos a `app/` (RN-406) ou `app/...`? O `trama scope check` aceita as duas (libera dois caminhos em app com pasta `app/`), e `*` atravessa `/`.
-12. O que o `trama doctor` (T-31) deve conferir?
+12. O que o `trama doctor` (T-31) deve conferir? Primeira lista na RN-813 (PR `feat/doctor`), marcada DEFAULT.
 13. Resto da T-31 (`--base` já existe): CI das RN-708/RN-709 (falta checkout da `main` do scaffold e aprovações, T-25), spec no pre-commit (PR 53) e a checagem estrita, que recusa `README.md` e `pyproject.toml` que o hook libera (decisão 10)?
 14. `trama verify-approvals` (RN-507 a e b): lê o último autor, não o criador, libera se o git falha ou não há commit, e ignora `event_id`; a RN-706 só cobre guardas. Mudar a spec?
 15. `trama hooks test` (T-19): o comando precisa gravar uma aprovação de teste numa pasta temporária para checar o guarda de escopo; a RN-509 não abre exceção. Permitir (só em pasta temporária, sem campos de aprovação humana) ou tirar o comando da T-19?
