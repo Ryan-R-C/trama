@@ -90,7 +90,7 @@ Testes: **74 passed** (`_trama_dev/tests/test_secrets_hook.py` — 8 casos; `tes
 
 Cópia do texto de `progresso.md` antes do resumo, para não perder detalhe. É registro histórico: o estado atual e a lista viva de pendências e decisões ficam em `progresso.md`.
 
-Atualizado em 25/12/2026, a partir da `main` em `bd98a0c` (merge do PR 63) e do GitHub; a revisão contra `regras-de-negocio.md` e `_trama_dev/CLAUDE.md` é a de 23/12.
+Atualizado em 25/12/2026, a partir da `main` em `bd98a0c` (merge do PR 63) e do GitHub; a revisão contra as regras de negócio (hoje em `_trama_dev/docs/rules/`) e `_trama_dev/CLAUDE.md` é a de 23/12.
 
 ### Como ler
 

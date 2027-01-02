@@ -29,3 +29,29 @@ def test_every_defined_rule_has_a_row() -> None:
     table = tool.render()
     for rule in tool.defined_rules():
         assert f"| {rule} |" in table
+
+
+def test_rules_are_read_from_the_area_files() -> None:
+    tool = _load()
+    names = [path.name for path in tool.area_files()]
+    assert names, "No area files in _trama_dev/docs/rules/."
+    assert "README.md" not in names
+    assert "traceability.md" not in names
+    # Each area file holds one numbered section, in the file's order.
+    for number, path in enumerate(tool.area_files(), start=1):
+        assert path.name.startswith(f"{number:02d}-")
+        first = path.read_text(encoding="utf-8").splitlines()[0]
+        assert first.startswith(f"## {number}. ")
+
+
+def test_rule_ids_are_unique() -> None:
+    tool = _load()
+    rules = tool.defined_rules()
+    assert len(rules) == len(set(rules))
+
+
+def test_index_lists_every_area_file() -> None:
+    tool = _load()
+    index = (tool.RULES_DIR / "README.md").read_text(encoding="utf-8")
+    for path in tool.area_files():
+        assert f"]({path.name})" in index
